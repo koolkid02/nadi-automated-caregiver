@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Skeleton + Demo Mode
 status: executing
-stopped_at: Phase 1 context gathered
-last_updated: "2026-11-27T16:05:40.653Z"
-last_activity: 2026-11-27
-last_activity_desc: Roadmap created (4 phases, 63/63 v1 requirements mapped)
-state_head: 8fe42728d6be100642cc403a00d5ef98915e9d6c
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-11-27T18:45:05.967Z"
+last_activity: 2026-11-28
+last_activity_desc: Phase 01 execution started
+state_head: 9e901fe0c448aa5bf88dd3f0d55615019947a1a3
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** Photo → voice confirmation → schedule. A caregiver photographs an Indian prescription, Nadi reads each medicine back aloud in Hindi or English, the caregiver confirms or corrects by voice, and a correct schedule comes out.
-**Current focus:** Phase 1 — Skeleton + Demo Mode (Fri 27 Nov)
+**Current focus:** Phase 01 — Skeleton + Demo Mode
 
 ## Current Position
 
-Phase: 01 (Skeleton + Demo Mode) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
+Phase: 01 (Skeleton + Demo Mode) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
-Last activity: 2026-11-27 — Roadmap created (4 phases, 63/63 v1 requirements mapped)
+Last activity: 2026-11-28 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -61,6 +61,11 @@ Progress: [░░░░░░░░░░] 0%
 | - | - | - | - |
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | n/a (resumed session) | 3 tasks | 31 files |
 
 ## Accumulated Context
 
@@ -74,6 +79,8 @@ Recent decisions affecting current work:
 - Roadmap: Upcoming doses on the dashboard (DASH-02) closes Phase 2; today's adherence and alerts (DASH-01, DASH-03) are Phase 3
 - Roadmap: Restart safety and no double calls (INFRA-04) are checked in Phase 3, once dose calls exist; the volume and ticker are built in Phase 1
 - Roadmap: PII scrubbing (SAFE-02) lands with the first external LLM use (correction fallback, Phase 2); if that fallback is cut, SAFE-02 moves with the LLM adapter to Phase 3
+- [Phase 01]: 01-01: consent_recorded_at moves only when a consent changes; upsert uses BEGIN IMMEDIATE to avoid stale reads
+- [Phase 01]: 01-01: measured first clean build 57 s, image 720 MB (pip layer 404 MB)
 
 ### Pending Todos
 
@@ -98,6 +105,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T12:52:29.620Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-skeleton-demo-mode/01-CONTEXT.md
+Last session: 2026-11-27T18:45:05.948Z
+Stopped at: Completed 01-01-PLAN.md
+Resume file: None

@@ -9,17 +9,17 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 ### Infrastructure & Demo Mode
 
-- [ ] **INFRA-01**: A judge can run `docker compose up` on a fresh clone with no `.env` and the app opens at `localhost:8000` in demo mode
-- [ ] **INFRA-02**: User sees a mode badge showing which capabilities (vision, speech-to-text, text-to-speech, LLM) are live and which are demo
+- [x] **INFRA-01**: A judge can run `docker compose up` on a fresh clone with no `.env` and the app opens at `localhost:8000` in demo mode
+- [x] **INFRA-02**: User sees a mode badge showing which capabilities (vision, speech-to-text, text-to-speech, LLM) are live and which are demo
 - [ ] **INFRA-03**: `.env.example` and README list every environment variable; no secret is ever committed
 - [ ] **INFRA-04**: Patients, schedules and adherence survive a container restart (SQLite on a Docker volume), and no dose call fires twice
 - [ ] **INFRA-05**: Demo user can press "time travel" to jump to the next dose slot, and the real scheduler runs that slot
 
 ### Patient Profile
 
-- [ ] **PROF-01**: Caregiver can create a patient profile with name, phone, language (English or Hindi), caregiver name and caregiver phone, on a mobile browser
-- [ ] **PROF-02**: Caregiver can set meal times (defaults: breakfast 8:00, lunch 13:30, dinner 20:30, bedtime 22:00)
-- [ ] **PROF-03**: Caregiver records two separate consents: "patient agrees to calls" and "caregiver may see adherence"
+- [x] **PROF-01**: Caregiver can create a patient profile with name, phone, language (English or Hindi), caregiver name and caregiver phone, on a mobile browser
+- [x] **PROF-02**: Caregiver can set meal times (defaults: breakfast 8:00, lunch 13:30, dinner 20:30, bedtime 22:00)
+- [x] **PROF-03**: Caregiver records two separate consents: "patient agrees to calls" and "caregiver may see adherence"
 
 ### Prescription Capture
 
@@ -157,14 +157,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| INFRA-01 | Phase 1 | Pending |
-| INFRA-02 | Phase 1 | Pending |
+| INFRA-01 | Phase 1 | Complete |
+| INFRA-02 | Phase 1 | Complete |
 | INFRA-03 | Phase 4 | Pending |
 | INFRA-04 | Phase 3 | Pending |
 | INFRA-05 | Phase 1 | Pending |
-| PROF-01 | Phase 1 | Pending |
-| PROF-02 | Phase 1 | Pending |
-| PROF-03 | Phase 1 | Pending |
+| PROF-01 | Phase 1 | Complete |
+| PROF-02 | Phase 1 | Complete |
+| PROF-03 | Phase 1 | Complete |
 | RX-01 | Phase 2 | Pending |
 | RX-02 | Phase 2 | Pending |
 | RX-03 | Phase 1 | Pending |

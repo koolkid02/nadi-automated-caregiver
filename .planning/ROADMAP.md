@@ -33,7 +33,14 @@ Decimal phases appear between their surrounding integers in numeric order.
   5. Day-1 live probe results are saved in `.planning/` with a go or fallback decision for each: Sarvam Document AI extract on the 3 samples (output shape, per-field confidence, latency), Saaras on audio recorded in the browser (Chrome desktop, Android Chrome, iPhone Safari), and Bulbul English and Hindi speakers
 **Also builds**: SQLite on the `nadi-data` volume, clock with persisted time-travel offset, single 5 s scheduler tick, provider interfaces (Vision, STT, TTS, LLM, Telephony) with demo implementations, stubbed data files (`drugs.csv`, `shorthand.json`, `sound_alike.csv`, `phrases_{hi,en}.json`, `warning_words.json`, `intents_*.json`), `.gitignore` / `.dockerignore` / `.env.example` in the first commit. Demo fixtures are the real recorded probe outputs.
 **Workflow**: `/gsd-plan-phase 1 --skip-research --skip-verify`; YOLO mode for this phase only
-**Plans**: TBD
+**Plans**: 1/7 plans executed
+- [x] 01-01-PLAN.md
+- [ ] 01-02-PLAN.md
+- [ ] 01-03-PLAN.md
+- [ ] 01-04-PLAN.md
+- [ ] 01-05-PLAN.md
+- [ ] 01-06-PLAN.md
+- [ ] 01-07-PLAN.md
 **UI hint**: yes
 
 ### Phase 2: Setup Flow
@@ -90,7 +97,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Skeleton + Demo Mode | 0/TBD | Not started | - |
+| 1. Skeleton + Demo Mode | 1/7 | In Progress | - |
 | 2. Setup Flow | 0/TBD | Not started | - |
 | 3. Calls, Ask Nadi & Dashboard | 0/TBD | Not started | - |
 | 4. Ship | 0/TBD | Not started | - |
