@@ -1,0 +1,231 @@
+"""Load and validate every reference data file in one place.
+
+Reads drugs.csv, sound_alike.csv, shorthand.json, phrases_{en,hi}.json,
+warning_words.json and intents_{en,hi}.json. Any problem raises
+`ReferenceDataError` naming the file, so a bad edit fails loudly at startup or in
+a test, never as a silent gap during a call. Keys starting with "_" (such as
+"_meta") are ignored everywhere.
+"""
+
+import csv
+import functools
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
+
+LANGUAGES = ("en", "hi")
+DRUG_COLUMNS = (
+    "brand",
+    "generic_ingredients",
+    "strength",
+    "form",
+    "patient_purpose",
+    "sensitivity",
+    "source",
+    "verified_by",
+)
+SOUND_ALIKE_COLUMNS = ("brand_a", "brand_b", "kind", "note", "source")
+
+
+class ReferenceDataError(Exception):
+    def __init__(self, file: str, reason: str) -> None:
+        super().__init__(f"{file}: {reason}")
+        self.file = file
+        self.reason = reason
+
+
+class Drug(BaseModel):
+    brand: str
+    generic_ingredients: str
+    strength: str
+    form: str
+    patient_purpose: str
+    sensitivity: str
+    source: str
+    verified_by: str = ""
+
+
+class SoundAlikePair(BaseModel):
+    brand_a: str
+    brand_b: str
+    kind: str
+    note: str
+    source: str
+
+
+@dataclass(frozen=True)
+class ReferenceData:
+    drugs: tuple[Drug, ...]
+    drugs_by_brand: dict[str, Drug]  # lowercased brand -> Drug
+    sound_alike: tuple[SoundAlikePair, ...]
+    shorthand: dict[str, Any]
+    phrases: dict[str, dict[str, str]]  # lang -> {phrase id: text}
+    warning_words: dict[str, Any]
+    intents: dict[str, dict[str, list[str]]]  # lang -> {intent: [phrases]}
+
+
+def _visible(data: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in data.items() if not k.startswith("_")}
+
+
+def _read_json(data_dir: Path, name: str) -> dict[str, Any]:
+    path = data_dir / name
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ReferenceDataError(name, "file not found") from None
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        raise ReferenceDataError(name, f"cannot read as UTF-8 JSON ({exc})") from None
+    if not isinstance(data, dict):
+        raise ReferenceDataError(name, "top level must be a JSON object")
+    return data
+
+
+def _read_csv(data_dir: Path, name: str, columns: tuple[str, ...]) -> list[dict[str, str]]:
+    path = data_dir / name
+    try:
+        with path.open(encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            if tuple(reader.fieldnames or ()) != columns:
+                raise ReferenceDataError(
+                    name, f"header must be exactly {','.join(columns)} (found {','.join(reader.fieldnames or ())})"
+                )
+            rows = list(reader)
+    except FileNotFoundError:
+        raise ReferenceDataError(name, "file not found") from None
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ReferenceDataError(name, f"cannot read as UTF-8 CSV ({exc})") from None
+    for number, row in enumerate(rows, start=2):
+        if None in row or any(value is None for value in row.values()):
+            raise ReferenceDataError(name, f"line {number} has the wrong number of columns")
+    return rows
+
+
+def _load_drugs(data_dir: Path) -> tuple[tuple[Drug, ...], dict[str, Drug]]:
+    drugs: list[Drug] = []
+    by_brand: dict[str, Drug] = {}
+    for row in _read_csv(data_dir, "drugs.csv", DRUG_COLUMNS):
+        try:
+            drug = Drug(**row)
+        except ValidationError as exc:
+            raise ReferenceDataError("drugs.csv", f"invalid row {row.get('brand')!r}: {exc.errors()[0]['msg']}") from None
+        if not drug.brand.strip():
+            raise ReferenceDataError("drugs.csv", "a row has an empty brand")
+        key = drug.brand.strip().lower()
+        if key in by_brand:
+            raise ReferenceDataError("drugs.csv", f"duplicate brand {drug.brand!r}")
+        by_brand[key] = drug
+        drugs.append(drug)
+    return tuple(drugs), by_brand
+
+
+def _load_sound_alike(data_dir: Path, by_brand: dict[str, Drug]) -> tuple[SoundAlikePair, ...]:
+    pairs: list[SoundAlikePair] = []
+    for row in _read_csv(data_dir, "sound_alike.csv", SOUND_ALIKE_COLUMNS):
+        try:
+            pair = SoundAlikePair(**row)
+        except ValidationError as exc:
+            raise ReferenceDataError("sound_alike.csv", f"invalid row: {exc.errors()[0]['msg']}") from None
+        for brand in (pair.brand_a, pair.brand_b):
+            if brand.strip().lower() not in by_brand:
+                raise ReferenceDataError("sound_alike.csv", f"brand {brand!r} is not in drugs.csv")
+        pairs.append(pair)
+    return tuple(pairs)
+
+
+def _load_phrases(data_dir: Path) -> dict[str, dict[str, str]]:
+    phrases: dict[str, dict[str, str]] = {}
+    for lang in LANGUAGES:
+        name = f"phrases_{lang}.json"
+        entries = _visible(_read_json(data_dir, name))
+        for phrase_id, text in entries.items():
+            if not isinstance(text, str) or not text.strip():
+                raise ReferenceDataError(name, f"phrase {phrase_id!r} must be a non-empty string")
+        phrases[lang] = dict(entries)
+    reference_ids = set(phrases[LANGUAGES[0]])
+    for lang in LANGUAGES[1:]:
+        ids = set(phrases[lang])
+        if ids != reference_ids:
+            missing = sorted(reference_ids - ids)
+            extra = sorted(ids - reference_ids)
+            raise ReferenceDataError(
+                f"phrases_{lang}.json",
+                f"phrase ids differ from phrases_{LANGUAGES[0]}.json (missing {missing}, extra {extra})",
+            )
+    return phrases
+
+
+def _load_warning_words(data_dir: Path) -> dict[str, Any]:
+    name = "warning_words.json"
+    data = _read_json(data_dir, name)
+    categories = data.get("categories")
+    if not isinstance(categories, dict) or not categories:
+        raise ReferenceDataError(name, "needs a non-empty 'categories' object")
+    cleaned: dict[str, dict[str, list[str]]] = {}
+    for category, by_lang in _visible(categories).items():
+        if not isinstance(by_lang, dict) or set(by_lang) != set(LANGUAGES):
+            raise ReferenceDataError(name, f"category {category!r} must have exactly the languages {list(LANGUAGES)}")
+        for lang, words in by_lang.items():
+            if not isinstance(words, list) or not words or not all(isinstance(w, str) and w.strip() for w in words):
+                raise ReferenceDataError(name, f"category {category!r} [{lang}] must be a non-empty list of strings")
+        cleaned[category] = {lang: list(by_lang[lang]) for lang in LANGUAGES}
+    return {**data, "categories": cleaned}
+
+
+def _load_intents(data_dir: Path) -> dict[str, dict[str, list[str]]]:
+    intents: dict[str, dict[str, list[str]]] = {}
+    for lang in LANGUAGES:
+        name = f"intents_{lang}.json"
+        block = _read_json(data_dir, name).get("intents")
+        if not isinstance(block, dict) or not block:
+            raise ReferenceDataError(name, "needs a non-empty 'intents' object")
+        entries = _visible(block)
+        for intent, words in entries.items():
+            if not isinstance(words, list) or not words or not all(isinstance(w, str) and w.strip() for w in words):
+                raise ReferenceDataError(name, f"intent {intent!r} must be a non-empty list of strings")
+        intents[lang] = {k: list(v) for k, v in entries.items()}
+    reference = set(intents[LANGUAGES[0]])
+    for lang in LANGUAGES[1:]:
+        names = set(intents[lang])
+        if names != reference:
+            raise ReferenceDataError(
+                f"intents_{lang}.json",
+                f"intent names differ from intents_{LANGUAGES[0]}.json "
+                f"(missing {sorted(reference - names)}, extra {sorted(names - reference)})",
+            )
+    return intents
+
+
+def load_reference_data(data_dir: Path | str) -> ReferenceData:
+    data_dir = Path(data_dir)
+    drugs, by_brand = _load_drugs(data_dir)
+    return ReferenceData(
+        drugs=drugs,
+        drugs_by_brand=by_brand,
+        sound_alike=_load_sound_alike(data_dir, by_brand),
+        shorthand=_read_json(data_dir, "shorthand.json"),
+        phrases=_load_phrases(data_dir),
+        warning_words=_load_warning_words(data_dir),
+        intents=_load_intents(data_dir),
+    )
+
+
+@functools.lru_cache(maxsize=8)
+def _cached(resolved_dir: str) -> ReferenceData:
+    return load_reference_data(Path(resolved_dir))
+
+
+def get_reference_data(data_dir: Path | str) -> ReferenceData:
+    """Load once per directory; the same object comes back on later calls."""
+    return _cached(str(Path(data_dir).resolve()))
+
+
+get_reference_data.cache_clear = _cached.cache_clear  # type: ignore[attr-defined]
+
+
+def phrase(ref: ReferenceData, lang: str, phrase_id: str) -> str:
+    """Return Nadi's spoken line; KeyError for an unknown language or phrase id."""
+    return ref.phrases[lang][phrase_id]

@@ -1,0 +1,13 @@
+{
+  "_meta": {"language": "hi", "review": "not native-reviewed; Phase 3 completes and orders these (negation-first matching is a Phase 3 concern)"},
+  "intents": {
+    "ack": ["ok", "theek hai", "ठीक है"],
+    "yes": ["haan", "ji", "हाँ"],
+    "no": ["nahi", "नहीं"],
+    "taken": ["le li", "kha li"],
+    "not_yet": ["abhi nahi", "baad mein"],
+    "repeat": ["phir se bolo", "dobara"],
+    "which_one": ["kaun si", "ye kya hai"],
+    "stop_calls": ["band karo", "call mat karo"]
+  }
+}

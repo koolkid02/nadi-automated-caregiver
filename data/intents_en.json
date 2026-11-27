@@ -1,0 +1,13 @@
+{
+  "_meta": {"language": "en", "review": "author-written; Phase 3 completes and orders these (negation-first matching is a Phase 3 concern)"},
+  "intents": {
+    "ack": ["ok", "okay"],
+    "yes": ["yes", "correct"],
+    "no": ["no", "wrong"],
+    "taken": ["taken", "I took it", "done"],
+    "not_yet": ["not yet", "later"],
+    "repeat": ["repeat", "say again"],
+    "which_one": ["which one", "what is this"],
+    "stop_calls": ["stop calling me"]
+  }
+}

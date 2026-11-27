@@ -1,0 +1,25 @@
+{
+  "_meta": {"review": "not native-reviewed; completed in Phase 3"},
+  "categories": {
+    "breathing": {
+      "en": ["breathing trouble", "can't breathe", "short of breath"],
+      "hi": ["saans nahi aa rahi", "सांस लेने में दिक्कत"]
+    },
+    "chest_pain": {
+      "en": ["chest pain"],
+      "hi": ["seene mein dard", "छाती में दर्द"]
+    },
+    "swelling": {
+      "en": ["swelling"],
+      "hi": ["sujan", "सूजन"]
+    },
+    "bleeding": {
+      "en": ["bleeding"],
+      "hi": ["khoon", "खून"]
+    },
+    "fainting": {
+      "en": ["fainted", "fainting", "passed out"],
+      "hi": ["behosh", "बेहोश"]
+    }
+  }
+}
