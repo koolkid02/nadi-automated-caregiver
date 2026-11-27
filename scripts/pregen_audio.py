@@ -174,7 +174,8 @@ def main(argv: list[str] | None = None, *, transport: Any = None) -> int:
         speakers["en"] = args.speaker_en
     if args.speaker_hi:
         speakers["hi"] = args.speaker_hi
-    wants_pin = speakers != voice.speakers
+    # Naming a speaker is the choice, even when it matches the default.
+    wants_pin = bool(args.speaker_en or args.speaker_hi)
     voice = voice.model_copy(update={"speakers": speakers})
     phrases = fixed_phrases(data_dir)
     audio_dir = data_dir / "audio"

@@ -141,7 +141,10 @@ def test_answer_returns_the_english_test_line_and_logs_a_turn(client, settings):
     assert res.status_code == 200
     turn = res.json()
     assert turn["say"][0]["text"] == "Hello, this is Nadi. This is a test call."
-    assert turn["say"][0]["lang"] == "en" and turn["say"][0]["audio_url"] is None
+    assert turn["say"][0]["lang"] == "en"
+    # Committed Bulbul audio is served once data/audio/ holds it; browser voice (None) otherwise.
+    audio_url = turn["say"][0]["audio_url"]
+    assert audio_url is None or audio_url.startswith("/audio/")
     assert turn["expects"] == "reply" and turn["quick_replies"] == ["OK"] and turn["ended"] is False
     assert client.get("/api/phone/state").json()["call"]["state"] == "active"
     turns = db_rows(settings, "SELECT speaker, phrase_id FROM call_turns ORDER BY seq")

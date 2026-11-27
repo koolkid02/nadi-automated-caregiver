@@ -224,6 +224,14 @@ def test_dry_run_marks_existing_files(data_dir, probes_file, with_key, capsys):
     assert out.count("exists") == 4 and "missing" not in out
 
 
+def test_choosing_the_default_speakers_still_pins_them(data_dir, probes_file, with_key):
+    assert _pregen(data_dir, probes_file, MockBulbul(), "--speaker-en", "priya", "--speaker-hi", "ritu") == 0
+
+    cfg = load_voice_config(data_dir)
+    assert cfg.speakers == {"en": "priya", "hi": "ritu"}
+    assert cfg.pinned is True and cfg.pinned_at
+
+
 def test_dry_run_does_not_pin_the_speakers(data_dir, probes_file, capsys):
     assert _pregen(data_dir, probes_file, MockBulbul(), "--dry-run", "--speaker-en", "kavitha") == 0
     capsys.readouterr()
