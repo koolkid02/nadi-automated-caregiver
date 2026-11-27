@@ -1,0 +1,30 @@
+{
+  "_meta": {
+    "purpose": "Prescription shorthand the extractor and matcher normalise: dose patterns, food relation, forms.",
+    "note": "Slot mapping for OD/BD/TDS/QID/HS is defined by the schedule engine in Phase 2, not here.",
+    "review": "team-entered; not clinically reviewed"
+  },
+  "patterns": {
+    "1-0-0": {"meaning_en": "one in the morning", "aliases": ["morning only"]},
+    "0-1-0": {"meaning_en": "one at noon", "aliases": ["afternoon only"]},
+    "0-0-1": {"meaning_en": "one at night", "aliases": ["night only"]},
+    "1-0-1": {"meaning_en": "one in the morning and one at night", "aliases": ["morning and night"]},
+    "1-1-1": {"meaning_en": "one in the morning, one at noon and one at night", "aliases": ["three times a day"]},
+    "OD": {"meaning_en": "once a day", "aliases": ["o.d.", "od", "once daily"]},
+    "BD": {"meaning_en": "twice a day", "aliases": ["BID", "b.d.", "bd", "twice daily"]},
+    "TDS": {"meaning_en": "three times a day", "aliases": ["TID", "t.d.s.", "tds", "thrice daily"]},
+    "QID": {"meaning_en": "four times a day", "aliases": ["q.i.d.", "qid", "four times daily"]},
+    "HS": {"meaning_en": "at bedtime", "aliases": ["h.s.", "hs", "at bedtime"]},
+    "SOS": {"meaning_en": "only if needed", "aliases": ["s.o.s.", "sos", "as needed"]}
+  },
+  "food": {
+    "AC": {"meaning_en": "before food", "aliases": ["a.c.", "before breakfast", "before food"]},
+    "PC": {"meaning_en": "after food", "aliases": ["p.c.", "after food", "after meals"]}
+  },
+  "forms": {
+    "Tab.": "tablet",
+    "Tab": "tablet",
+    "Cap.": "capsule",
+    "Cap": "capsule"
+  }
+}

@@ -17,3 +17,9 @@ data/runtime/
 .DS_Store
 .vscode/
 .idea/
+
+# Raw sample photos (may carry EXIF/GPS)
+data/samples/raw/
+
+# Probe scratch output
+scripts/probes/out/

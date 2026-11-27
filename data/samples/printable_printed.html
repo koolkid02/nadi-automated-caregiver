@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample prescription 1 (printed) - fictional</title>
+<style>
+  @page { size: A5; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    color: #111;
+    background: #fff;
+    margin: 0;
+    padding: 24px;
+  }
+  .sheet { max-width: 148mm; margin: 0 auto; }
+  header { border-bottom: 2px solid #111; padding-bottom: 8px; margin-bottom: 14px; }
+  h1 { font-size: 22pt; margin: 0 0 2px; }
+  .doctor { font-size: 12pt; margin: 0; }
+  .meta { display: flex; justify-content: space-between; font-size: 12pt; margin: 10px 0 18px; }
+  .rx { font-size: 26pt; font-weight: bold; margin: 0 0 8px; }
+  ol { font-size: 15pt; line-height: 1.9; padding-left: 28px; margin: 0; }
+  footer { margin-top: 40px; font-size: 9pt; color: #555; border-top: 1px solid #999; padding-top: 6px; }
+  @media print {
+    body { padding: 0; }
+    .sheet { max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <h1>Sunrise Family Clinic</h1>
+    <p class="doctor">Dr. A. Rao, MBBS</p>
+  </header>
+  <div class="meta">
+    <span>Patient: Kamla Devi, 68 F</span>
+    <span>Date: 25/11/2026</span>
+  </div>
+  <p class="rx">Rx</p>
+  <ol>
+    <li>Tab. Dolo 650 - 1-0-1 - after food (PC) - x 5 days</li>
+    <li>Tab. Pan 40 - 1-0-0 - before breakfast (AC) - x 14 days</li>
+    <li>Tab. Combiflam - SOS for pain - after food (PC)</li>
+  </ol>
+  <footer>Fictional sample for the Nadi demo. Not a real prescription.</footer>
+</div>
+</body>
+</html>
