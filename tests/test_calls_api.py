@@ -1,0 +1,246 @@
+import sqlite3
+from datetime import timedelta
+
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+
+HINT = "Save a patient profile with call consent to get calls."
+
+
+def profile(**over):
+    return {
+        "name": "Kamla Devi",
+        "phone": "9876543210",
+        "language": "en",
+        "caregiver_name": "Asha Rao",
+        "caregiver_phone": "9123456780",
+        "consent_calls": True,
+        "consent_caregiver_view": False,
+        **over,
+    }
+
+
+def save(client, **over):
+    res = client.put("/api/patient", json=profile(**over))
+    assert res.status_code == 200, res.text
+
+
+def ring(client, **over):
+    save(client, **over)
+    res = client.post("/api/demo/time-travel")
+    assert res.status_code == 200
+    assert res.json()["rang"] is True
+    return res.json()["call_id"]
+
+
+def db_rows(settings, sql):
+    conn = sqlite3.connect(settings.db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        return conn.execute(sql).fetchall()
+    finally:
+        conn.close()
+
+
+# ---- time travel ---------------------------------------------------------------
+
+
+def test_clock_endpoint_shape_when_not_shifted(client):
+    body = client.get("/api/clock").json()
+    assert set(body) == {"now_iso", "now_label", "offset_seconds", "offset_label"}
+    assert body["offset_seconds"] == 0 and body["offset_label"] == ""
+    assert body["now_label"].endswith(" IST")
+
+
+def test_time_travel_with_consent_rings_the_phone(client):
+    save(client)
+    res = client.post("/api/demo/time-travel").json()
+    assert res["rang"] is True and res["hint"] is None
+    assert res["jumped_to"]["label"] in {"Breakfast", "Lunch", "Dinner", "Bedtime"}
+    assert res["jumped_to"]["at_label"].endswith(" IST")
+    assert res["clock"]["offset_label"] != ""
+
+    state = client.get("/api/phone/state").json()["call"]
+    assert state["state"] == "ringing" and state["id"] == res["call_id"]
+    assert state["language"] == "en"
+
+    shifted = client.get("/api/clock").json()
+    assert shifted["offset_seconds"] != 0 and shifted["offset_label"] != ""
+
+
+def test_time_travel_publishes_events(client):
+    save(client)
+    queue = client.app.state.bus.subscribe()
+    client.post("/api/demo/time-travel")
+    types = []
+    while not queue.empty():
+        types.append(queue.get_nowait()["type"])
+    assert "call.incoming" in types and "clock.changed" in types
+
+
+def test_time_travel_without_consent_moves_the_clock_but_never_rings(client, settings):
+    save(client, consent_calls=False)
+    res = client.post("/api/demo/time-travel").json()
+    assert res["rang"] is False and res["call_id"] is None
+    assert res["hint"] == HINT
+    assert res["clock"]["offset_seconds"] != 0
+    assert client.get("/api/phone/state").json() == {"call": None}
+    assert db_rows(settings, "SELECT * FROM calls") == []
+
+
+def test_time_travel_with_no_profile_moves_the_clock_with_the_hint(client, settings):
+    res = client.post("/api/demo/time-travel").json()
+    assert res["rang"] is False and res["hint"] == HINT
+    assert res["clock"]["offset_seconds"] != 0
+    assert db_rows(settings, "SELECT * FROM calls") == []
+
+
+def test_each_press_goes_to_the_next_slot(client):
+    save(client)
+    first = client.post("/api/demo/time-travel").json()
+    second = client.post("/api/demo/time-travel").json()
+    assert first["jumped_to"]["at_label"] != second["jumped_to"]["at_label"]
+    assert second["clock"]["offset_seconds"] > first["clock"]["offset_seconds"]
+
+
+def test_reset_clears_offset_and_calls_but_keeps_the_profile(client, settings):
+    call_id = ring(client)
+    client.post(f"/api/calls/{call_id}/answer")
+    queue = client.app.state.bus.subscribe()
+
+    res = client.post("/api/demo/reset")
+    assert res.status_code == 200
+    assert res.json()["offset_seconds"] == 0 and res.json()["offset_label"] == ""
+    assert client.get("/api/clock").json()["offset_seconds"] == 0
+    assert db_rows(settings, "SELECT * FROM calls") == []
+    assert db_rows(settings, "SELECT * FROM call_turns") == []
+    assert client.get("/api/patient").json()["patient"]["name"] == "Kamla Devi"
+    types = []
+    while not queue.empty():
+        types.append(queue.get_nowait()["type"])
+    assert "calls.reset" in types and "clock.changed" in types
+
+
+def test_the_offset_survives_an_app_restart(settings):
+    with TestClient(create_app(settings)) as first:
+        first.post("/api/demo/time-travel")
+        offset = first.get("/api/clock").json()["offset_seconds"]
+    assert offset != 0
+    with TestClient(create_app(settings)) as second:
+        assert abs(second.get("/api/clock").json()["offset_seconds"] - offset) < 5
+
+
+# ---- answer / reply / decline --------------------------------------------------
+
+
+def test_answer_returns_the_english_test_line_and_logs_a_turn(client, settings):
+    call_id = ring(client)
+    res = client.post(f"/api/calls/{call_id}/answer")
+    assert res.status_code == 200
+    turn = res.json()
+    assert turn["say"][0]["text"] == "Hello, this is Nadi. This is a test call."
+    assert turn["say"][0]["lang"] == "en" and turn["say"][0]["audio_url"] is None
+    assert turn["expects"] == "reply" and turn["quick_replies"] == ["OK"] and turn["ended"] is False
+    assert client.get("/api/phone/state").json()["call"]["state"] == "active"
+    turns = db_rows(settings, "SELECT speaker, phrase_id FROM call_turns ORDER BY seq")
+    assert [(t["speaker"], t["phrase_id"]) for t in turns] == [("nadi", "test_call")]
+
+
+def test_answer_uses_the_hindi_line_for_a_hindi_profile(client):
+    call_id = ring(client, language="hi")
+    turn = client.post(f"/api/calls/{call_id}/answer").json()
+    assert turn["say"][0]["lang"] == "hi"
+    assert turn["say"][0]["text"] == "नमस्ते, यह Nadi है। यह एक टेस्ट कॉल है।"
+
+
+def test_reply_ok_records_an_ack_turn_and_ends_the_call(client, settings):
+    call_id = ring(client)
+    client.post(f"/api/calls/{call_id}/answer")
+    res = client.post(f"/api/calls/{call_id}/reply", json={"type": "choice", "value": "OK"})
+    assert res.status_code == 200
+    turn = res.json()
+    assert turn["ended"] is True and turn["expects"] == "none"
+    assert turn["received"] == {"kind": "tap", "text": "OK", "note": "Reply received"}
+    patient_turn = db_rows(settings, "SELECT * FROM call_turns WHERE speaker = 'patient'")[0]
+    assert (patient_turn["intent"], patient_turn["intent_source"], patient_turn["text"]) == ("ack", "tap", "OK")
+    call = db_rows(settings, "SELECT * FROM calls")[0]
+    assert (call["state"], call["outcome"]) == ("ended", "replied")
+    assert client.get("/api/phone/state").json() == {"call": None}
+
+
+def test_reply_value_outside_the_quick_replies_is_rejected(client):
+    call_id = ring(client)
+    client.post(f"/api/calls/{call_id}/answer")
+    res = client.post(f"/api/calls/{call_id}/reply", json={"type": "choice", "value": "Taken"})
+    assert res.status_code == 422
+    assert client.get("/api/phone/state").json()["call"]["state"] == "active"
+
+
+def test_reply_on_a_call_that_was_not_answered_is_409(client):
+    call_id = ring(client)
+    res = client.post(f"/api/calls/{call_id}/reply", json={"type": "choice", "value": "OK"})
+    assert res.status_code == 409
+
+
+def test_second_answer_is_409(client):
+    call_id = ring(client)
+    assert client.post(f"/api/calls/{call_id}/answer").status_code == 200
+    res = client.post(f"/api/calls/{call_id}/answer")
+    assert res.status_code == 409 and res.json()["detail"] == "call is no longer ringing"
+
+
+def test_unknown_call_is_404(client):
+    save(client)
+    assert client.post("/api/calls/999/answer").status_code == 404
+    assert client.post("/api/calls/999/decline").status_code == 404
+
+
+def test_decline_ends_the_call_as_declined(client, settings):
+    call_id = ring(client)
+    queue = client.app.state.bus.subscribe()
+    res = client.post(f"/api/calls/{call_id}/decline")
+    assert res.status_code == 200 and res.json()["outcome"] == "declined"
+    call = db_rows(settings, "SELECT * FROM calls")[0]
+    assert (call["state"], call["outcome"]) == ("ended", "declined")
+    assert queue.get_nowait()["type"] == "call.ended"
+    assert client.get("/api/phone/state").json() == {"call": None}
+    assert client.post(f"/api/calls/{call_id}/answer").status_code == 409
+
+
+def test_a_call_ringing_past_the_timeout_cannot_be_answered(client, settings):
+    call_id = ring(client)
+    client.app.state.clock.offset_seconds += 31  # 31 s of app time pass
+    res = client.post(f"/api/calls/{call_id}/answer")
+    assert res.status_code == 409
+    call = db_rows(settings, "SELECT * FROM calls")[0]
+    assert (call["state"], call["outcome"]) == ("ended", "no_answer")
+
+
+def test_phone_state_does_not_show_a_stale_ring(client):
+    ring(client)
+    client.app.state.clock.offset_seconds += 31
+    assert client.get("/api/phone/state").json() == {"call": None}
+
+
+# ---- the scheduler -------------------------------------------------------------
+
+
+def test_scheduler_has_exactly_one_five_second_tick_job(tmp_path):
+    settings = Settings(
+        nadi_runtime_dir=tmp_path / "runtime",
+        sarvam_api_key="",
+        nadi_scheduler_enabled=True,
+    )
+    with TestClient(create_app(settings)) as c:
+        jobs = c.app.state.scheduler.get_jobs()
+        assert [j.id for j in jobs] == ["tick"]
+        job = jobs[0]
+        assert job.max_instances == 1
+        assert job.coalesce is True
+        assert job.trigger.interval == timedelta(seconds=5)
+
+
+def test_scheduler_is_off_when_disabled(client):
+    assert client.app.state.scheduler is None
