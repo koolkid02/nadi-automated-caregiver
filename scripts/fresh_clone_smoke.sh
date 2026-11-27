@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Prove a fresh clone with NO keys and no .env runs the whole Phase 1 path (INFRA-01, ROADMAP SC1-SC4).
+#
+# It clones the committed HEAD (so commit your assets first; a dirty tree is refused),
+# starts Compose project nadi-fresh on port 8766 with SARVAM_API_KEY empty, checks the
+# path with curl, and always tears the project and the temp clone down.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "FAIL: tracked files have uncommitted changes - commit first, the clone only sees commits" >&2
+  exit 1
+fi
+
+export SARVAM_API_KEY=
+export APP_PORT=8766
+export NADI_ENABLE_PROBE=false
+PROJECT=nadi-fresh
+BASE="http://127.0.0.1:${APP_PORT}"
+JSON='Content-Type: application/json'
+
+CLONE=$(mktemp -d)
+cleanup() {
+  (cd "$CLONE/repo" 2>/dev/null && docker compose -p "$PROJECT" down -v >/dev/null 2>&1) || true
+  rm -rf "$CLONE"
+}
+trap cleanup EXIT
+
+git clone --no-local --quiet . "$CLONE/repo"
+cd "$CLONE/repo"
+test ! -e .env || { echo "FAIL: .env is tracked in the repo" >&2; exit 1; }
+
+echo "check: no key value and no credential header name in tracked files"
+if git grep -nE 'SARVAM_API_KEY=[A-Za-z0-9]' >/dev/null; then
+  echo "FAIL: a key value is committed" >&2
+  exit 1
+fi
+if git grep -n 'api-subscription-key' -- data '.planning/phases/*/01-PROBES.md' >/dev/null 2>&1; then
+  echo "FAIL: the credential header name is in a committed demo file" >&2
+  exit 1
+fi
+
+docker compose -p "$PROJECT" up -d --build --wait
+
+echo "check: /api/capabilities has four demo modes and the demo title"
+caps=$(curl -fsS "$BASE/api/capabilities")
+echo "$caps" | grep -q 'demo mode'
+test "$(echo "$caps" | grep -o '"mode":"demo"' | wc -l | tr -d ' ')" = "4"
+
+echo "check: GET / has the demo badge"
+curl -fsS "$BASE/" | grep -q 'id="mode-badge"'
+
+echo "check: samples"
+samples=$(curl -fsS "$BASE/api/samples")
+python3 - "$samples" <<'PY'
+import json, sys
+tiles = json.loads(sys.argv[1])["samples"]
+assert [t["id"] for t in tiles] == ["printed", "neat", "messy"], tiles
+PY
+if [ -f data/samples/fixtures/printed.json ] && [ -f data/samples/fixtures/neat.json ] && [ -f data/samples/fixtures/messy.json ]; then
+  python3 - "$samples" <<'PY'
+import json, sys
+for t in json.loads(sys.argv[1])["samples"]:
+    assert t["has_image"] and t["has_fixture"], t
+PY
+  curl -fsS "$BASE/api/samples/printed" | grep -q 'Recorded Sarvam Document AI output'
+  echo "  recorded fixtures are committed: has_image, has_fixture and the recorded label verified"
+else
+  curl -fsS "$BASE/api/samples/printed" | grep -q '"status":"missing"'
+  echo "  fixtures not recorded yet: the viewer reports status missing (run the Document AI probe)"
+fi
+
+echo "check: PUT /api/patient with call consent"
+curl -fsS -X PUT "$BASE/api/patient" -H "$JSON" \
+  -d '{"name":"Fresh Clone","phone":"9876543210","language":"en","caregiver_name":"Care Giver","caregiver_phone":"9123456780","consent_calls":true,"consent_caregiver_view":true}' \
+  >/dev/null
+
+echo "check: time travel rings the phone"
+curl -fsS -X POST "$BASE/api/demo/time-travel" | grep -q '"rang":true'
+call_id=$(curl -fsS "$BASE/api/phone/state" | python3 -c 'import json,sys; print(json.load(sys.stdin)["call"]["id"])')
+
+echo "check: Answer carries committed Bulbul audio, served as audio/mpeg"
+answer=$(curl -fsS -X POST "$BASE/api/calls/$call_id/answer")
+audio_url=$(echo "$answer" | python3 -c 'import json,sys; print(json.load(sys.stdin)["say"][0]["audio_url"] or "")')
+case "$audio_url" in
+  /audio/*) ;;
+  *) echo "FAIL: answer audio_url is '$audio_url', expected /audio/..." >&2; exit 1 ;;
+esac
+audio_headers=$(curl -fsS -D - -o /dev/null "$BASE$audio_url")
+echo "$audio_headers" | head -1 | grep -q ' 200'
+echo "$audio_headers" | grep -qi 'content-type: audio/mpeg'
+
+echo "check: tap reply OK ends the call"
+curl -fsS -X POST "$BASE/api/calls/$call_id/reply" -H "$JSON" -d '{"type":"choice","value":"OK"}' | grep -q '"ended":true'
+
+echo "check: the probe endpoint is off by default"
+code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE/api/probe/stt")
+test "$code" = "403" || { echo "FAIL: /api/probe/stt answered $code, expected 403" >&2; exit 1; }
+
+echo "FRESH CLONE OK"

@@ -1,0 +1,122 @@
+"""The committed demo assets are valid: pinned voice, demo audio, recorded fixtures and sample photos.
+
+The voice and audio checks always run. The fixture and photo checks turn on by
+themselves once the developer records them (Day-1 probe steps 1-3); until then
+each one is skipped with the probe that has not been run yet named in the reason.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from app.refdata.loader import get_reference_data
+from app.samples import SAMPLES, fixture_path, image_path, normalize_fixture
+from app.voice import load_voice_config, speech_key
+
+DATA = Path("data")
+AUDIO = DATA / "audio"
+MANIFEST = AUDIO / "manifest.json"
+PROBES_MD = Path(".planning/phases/01-skeleton-demo-mode/01-PROBES.md")  # not in the image: skip there
+SAMPLE_IDS = [sid for sid, _label in SAMPLES]
+DOCAI_PROBE = "the Document AI probe (scripts/probes/probe_docai.py)"
+PHOTO_STEP = "the sample photos (prepare_samples.py)"
+KEY_NAME = "api-subscription-key"
+
+
+def fixed_phrases():
+    ref = get_reference_data(DATA)
+    return [
+        (lang, pid, text)
+        for lang in ("en", "hi")
+        for pid, text in ref.phrases[lang].items()
+        if "{" not in text
+    ]
+
+
+# -- pinned voice and demo audio (always run) ------------------------------------
+
+
+def test_voice_is_pinned():
+    voice = load_voice_config(DATA)
+    assert voice.pinned is True
+    assert voice.pinned_at
+
+
+def test_every_fixed_phrase_has_a_committed_mp3_named_by_the_pinned_voice():
+    voice = load_voice_config(DATA)
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    phrases = fixed_phrases()
+    assert phrases, "no fixed phrases found"
+    for lang, phrase_id, text in phrases:
+        key = speech_key(voice, lang, text)
+        mp3 = AUDIO / f"{key}.mp3"
+        assert mp3.is_file(), f"missing {mp3} for {lang}/{phrase_id}: regenerate with pregen_audio.py"
+        assert mp3.stat().st_size > 0
+        assert mp3.read_bytes()[:3] == b"ID3" or mp3.read_bytes()[0] == 0xFF, f"{mp3} does not look like an mp3"
+        assert key in manifest, f"{key} ({lang}/{phrase_id}) is not listed in manifest.json"
+
+
+def test_the_manifest_describes_exactly_the_pinned_voice():
+    voice = load_voice_config(DATA)
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    mp3s = {p.stem for p in AUDIO.glob("*.mp3")}
+    assert set(manifest) == mp3s, "manifest.json and the mp3 files in data/audio disagree"
+    for key, entry in manifest.items():
+        lang = entry["lang"]
+        assert entry["model"] == voice.model and entry["pace"] == voice.pace
+        assert entry["speaker"] == voice.speakers[lang], f"{key} was made with a speaker that is not pinned"
+        assert speech_key(voice, lang, entry["text"]) == key
+
+
+def _committed_text_files():
+    skip = {"runtime", "audio"}
+    for path in DATA.rglob("*"):
+        if path.is_file() and not (set(path.relative_to(DATA).parts) & skip):
+            if path.suffix.lower() in {".json", ".csv", ".md", ".txt", ".html"}:
+                yield path
+    yield MANIFEST
+    if PROBES_MD.is_file():
+        yield PROBES_MD
+
+
+def test_no_credential_header_name_in_committed_demo_files():
+    offenders = [p for p in _committed_text_files() if KEY_NAME in p.read_text(encoding="utf-8", errors="ignore")]
+    assert offenders == []
+
+
+def test_no_key_assignment_in_committed_demo_files():
+    for path in _committed_text_files():
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        assert "SARVAM_API_KEY=" not in text.replace("SARVAM_API_KEY=\n", ""), path
+
+
+# -- recorded fixtures and photos (turn on once recorded) ------------------------
+
+
+@pytest.mark.parametrize("sample_id", SAMPLE_IDS)
+def test_recorded_fixture_is_valid(sample_id):
+    path = fixture_path(DATA, sample_id)
+    if not path.is_file():
+        pytest.skip(f"no recorded fixture for {sample_id}: run {DOCAI_PROBE}")
+    fixture = json.loads(path.read_text(encoding="utf-8"))
+    assert fixture["fixture_version"] == 1
+    assert fixture["sample_id"] == sample_id
+    assert fixture["provenance"]["kind"] == "recorded"
+    view = normalize_fixture(fixture, sample_id)  # must not raise
+    assert view.status in ("ok", "error")
+    if view.status == "ok":
+        assert len(view.medicines) >= 1
+    assert KEY_NAME not in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("sample_id", SAMPLE_IDS)
+def test_sample_photo_is_exif_free_and_at_most_2000_px(sample_id):
+    path = image_path(DATA, sample_id)
+    if not path.is_file():
+        pytest.skip(f"no photo for {sample_id}: make {PHOTO_STEP}")
+    with Image.open(path) as img:
+        assert len(img.getexif()) == 0, "photo still carries EXIF metadata"
+        assert "exif" not in img.info
+        assert max(img.size) <= 2000
