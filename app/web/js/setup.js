@@ -73,6 +73,12 @@ export function mountSetup(el) {
     field("Bedtime", times.bedtime, "bedtime"),
   );
 
+  // Model-level meal-time errors (wrong order) arrive with loc "meal_times".
+  const mealError = document.createElement("div");
+  mealError.className = "field-error";
+  mealError.dataset.errorFor = "meal_times";
+  form.append(mealError);
+
   for (const [input, textEl] of [[consentCalls, callsText], [consentView, viewText]]) {
     const row = document.createElement("label");
     row.className = "consent-row";
