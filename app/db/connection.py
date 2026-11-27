@@ -1,0 +1,32 @@
+"""SQLite connection helpers. One connection per request/job; WAL + busy timeout."""
+
+import sqlite3
+from pathlib import Path
+
+SCHEMA_VERSION = 1
+
+_SCHEMA_FILE = Path(__file__).with_name("schema.sql")
+
+
+def connect(db_path: Path | str) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(db_path), timeout=5.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=5000")
+    return conn
+
+
+def init_db(db_path: Path | str) -> None:
+    """Create the parent dir and apply schema.sql idempotently."""
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    conn = connect(db_path)
+    try:
+        conn.executescript(_SCHEMA_FILE.read_text(encoding="utf-8"))
+        conn.execute(
+            "INSERT OR IGNORE INTO app_state (key, value) VALUES ('schema_version', ?)",
+            (str(SCHEMA_VERSION),),
+        )
+        conn.commit()
+    finally:
+        conn.close()

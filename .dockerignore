@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.git
+.planning
+.claude
+data/runtime
+data/samples/raw
+scripts/probes/out
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.venv
+venv
+.DS_Store
+nadi_gsd_brief.md

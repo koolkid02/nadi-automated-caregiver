@@ -1,0 +1,26 @@
+services:
+  nadi:
+    build: .
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
+    environment:
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      NADI_ENABLE_PROBE: ${NADI_ENABLE_PROBE:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WEB_CONCURRENCY: "1"
+    volumes:
+      - nadi-data:/code/data/runtime
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+volumes:
+  nadi-data:
