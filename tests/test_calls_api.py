@@ -244,3 +244,61 @@ def test_scheduler_has_exactly_one_five_second_tick_job(tmp_path):
 
 def test_scheduler_is_off_when_disabled(client):
     assert client.app.state.scheduler is None
+
+
+# ---- the caregiver call log (PROF-03) -----------------------------------------
+
+
+def test_recent_calls_is_404_without_a_profile(client):
+    assert client.get("/api/calls/recent").status_code == 404
+
+
+def test_recent_calls_is_403_when_caregiver_view_consent_is_off(client):
+    ring(client, consent_caregiver_view=False)
+    res = client.get("/api/calls/recent")
+    assert res.status_code == 403
+    assert res.json()["detail"] == "Caregiver view is off in the consent settings"
+
+
+def test_recent_calls_lists_a_replied_call_when_consent_is_on(client):
+    call_id = ring(client, consent_caregiver_view=True)
+    ringing = client.get("/api/calls/recent").json()["calls"][0]
+    assert ringing["outcome"] is None and ringing["reply"] is None
+
+    client.post(f"/api/calls/{call_id}/answer")
+    client.post(f"/api/calls/{call_id}/reply", json={"type": "choice", "value": "OK"})
+    calls = client.get("/api/calls/recent").json()["calls"]
+    assert len(calls) == 1
+    row = calls[0]
+    assert row["id"] == call_id and row["kind"] == "test"
+    assert row["outcome"] == "replied" and row["reply"] == "OK"
+    assert row["slot_label"] in {"breakfast", "lunch", "dinner", "bedtime"}
+    assert row["started_label"].endswith(" IST")
+
+
+def test_recent_calls_shows_declined_and_no_answer_outcomes_newest_first(client):
+    first = ring(client, consent_caregiver_view=True)
+    client.post(f"/api/calls/{first}/decline")
+    second = client.post("/api/demo/time-travel").json()["call_id"]
+    client.app.state.clock.offset_seconds += 31
+    client.get("/api/phone/state")  # the stale ring is ended on read
+    calls = client.get("/api/calls/recent").json()["calls"]
+    assert [c["id"] for c in calls] == [second, first]
+    assert [c["outcome"] for c in calls] == ["no_answer", "declined"]
+
+
+def test_recent_calls_is_empty_after_reset(client):
+    ring(client, consent_caregiver_view=True)
+    client.post("/api/demo/reset")
+    res = client.get("/api/calls/recent")
+    assert res.status_code == 200 and res.json() == {"calls": []}
+
+
+def test_recent_calls_is_capped_at_ten(client):
+    save(client, consent_caregiver_view=True)
+    for _ in range(12):
+        client.post("/api/demo/time-travel")
+        state = client.get("/api/phone/state").json()["call"]
+        if state:
+            client.post(f"/api/calls/{state['id']}/decline")
+    assert len(client.get("/api/calls/recent").json()["calls"]) == 10

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import sqlite3
+from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -10,7 +11,9 @@ from pydantic import BaseModel
 
 from app.calls.orchestrator import end_call, expire_ringing
 from app.calls.turns import TEST_CALL_QUICK_REPLIES, Received, TurnOut, closing_turn, opening_turn
+from app.clock import format_ist
 from app.db.connection import connect
+from app.db.repo import get_patient
 from app.refdata.loader import ReferenceData, get_reference_data
 
 router = APIRouter()
@@ -178,3 +181,41 @@ async def decline_call(call_id: int, request: Request) -> dict:
         conn.close()
     state.bus.publish("call.ended", {"call_id": call_id, "outcome": "declined"})
     return {"call_id": call_id, "outcome": "declined"}
+
+
+RECENT_LIMIT = 10
+
+
+@router.get("/api/calls/recent")
+def recent_calls(request: Request) -> dict:
+    """Newest calls for the caregiver dashboard, only with the caregiver-view consent (PROF-03)."""
+    conn = _open(request)
+    try:
+        patient = get_patient(conn)
+        if patient is None:
+            raise HTTPException(status_code=404, detail="no patient profile")
+        if not patient["consent_caregiver_view"]:
+            raise HTTPException(status_code=403, detail="Caregiver view is off in the consent settings")
+        rows = conn.execute(
+            "SELECT id, kind, slot_label, created_at, outcome FROM calls ORDER BY id DESC LIMIT ?",
+            (RECENT_LIMIT,),
+        ).fetchall()
+        calls = []
+        for row in rows:
+            reply = conn.execute(
+                "SELECT text FROM call_turns WHERE call_id = ? AND speaker = 'patient' ORDER BY seq LIMIT 1",
+                (row["id"],),
+            ).fetchone()
+            calls.append(
+                {
+                    "id": row["id"],
+                    "kind": row["kind"],
+                    "slot_label": row["slot_label"],
+                    "started_label": format_ist(datetime.fromisoformat(row["created_at"])),
+                    "outcome": row["outcome"],
+                    "reply": reply["text"] if reply else None,
+                }
+            )
+    finally:
+        conn.close()
+    return {"calls": calls}

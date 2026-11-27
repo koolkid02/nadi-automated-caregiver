@@ -364,3 +364,7 @@ form { display: flex; flex-direction: column; gap: 12px; }
 }
 .yesno--yes { color: var(--ok); }
 .yesno--no { color: var(--danger); }
+
+/* Recent calls (01-04) */
+.call-log { margin: 0; padding-left: 20px; }
+.call-log li { margin-bottom: 8px; }

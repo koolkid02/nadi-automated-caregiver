@@ -1,5 +1,7 @@
-// Caregiver dashboard: saved profile, caregiver and the two separate consents.
+// Caregiver dashboard: saved profile, caregiver, the two separate consents and the
+// recent test calls (shown only with the caregiver-view consent, PROF-03).
 // DOM is built with createElement/textContent only.
+import { onEvent } from "./sse.js";
 
 const LANGUAGE_NAMES = { en: "English", hi: "Hindi" };
 const MEALS = [
@@ -67,6 +69,59 @@ function card(title, body) {
   return c;
 }
 
+const CALLS_OFF_TEXT =
+  "Caregiver view is off. Turn on 'Caregiver may see adherence' in the profile to see calls.";
+
+function capitalize(text) {
+  const t = String(text || "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+// Outcome wording is limited to what happened on the phone: no claim that anything
+// was checked by anyone.
+function outcomeText(call) {
+  switch (call.outcome) {
+    case "replied":
+      return call.reply ? "Replied: " + call.reply : "Replied";
+    case "no_answer":
+      return "No answer";
+    case "declined":
+      return "Declined";
+    case "abandoned":
+      return "Ended without a reply";
+    default:
+      return "In progress";
+  }
+}
+
+function callRow(call) {
+  const label = capitalize(call.slot_label) + " " + call.kind + " call";
+  return node("li", "", call.started_label + " · " + label + " · " + outcomeText(call));
+}
+
+async function loadCalls(box) {
+  box.textContent = "";
+  try {
+    const res = await fetch("/api/calls/recent");
+    if (res.status === 403 || res.status === 404) {
+      box.append(node("p", "notice", CALLS_OFF_TEXT));
+      return;
+    }
+    if (!res.ok) throw new Error("calls " + res.status);
+    const { calls } = await res.json();
+    if (!calls.length) {
+      box.append(node("p", "muted", "No calls yet. Press Next slot to ring the phone."));
+      return;
+    }
+    const list = node("ul", "call-log");
+    for (const call of calls) list.append(callRow(call));
+    box.append(list);
+  } catch (err) {
+    console.error(err);
+    box.append(node("p", "notice", "Could not load recent calls."));
+  }
+}
+
 function renderDashboard(body, data) {
   const p = data.patient;
   if (!p) {
@@ -98,6 +153,16 @@ function renderDashboard(body, data) {
       ]),
     ),
   );
+
+  const callsBox = node("div", "");
+  callsBox.id = "recent-calls";
+  body.append(card("Recent calls", callsBox));
+  loadCalls(callsBox);
+  for (const type of ["call.incoming", "call.ended", "calls.reset"]) {
+    onEvent(type, () => {
+      if (callsBox.isConnected) loadCalls(callsBox);
+    });
+  }
 }
 
 export async function mountDashboard(el) {
