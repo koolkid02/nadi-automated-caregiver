@@ -88,13 +88,25 @@ export function mountSetup(el) {
 
   const save = document.createElement("button");
   save.type = "submit";
-  save.className = "pill";
+  save.className = "btn btn--primary";
   save.textContent = "Save profile";
   const status = document.createElement("div");
   status.className = "status";
   status.setAttribute("aria-live", "polite");
   form.append(save, status);
-  el.append(form);
+
+  // Profile form lives in a card; plan 01-06 mounts the sample viewer in #samples-section.
+  const card = document.createElement("section");
+  card.className = "card";
+  const heading = document.createElement("h2");
+  heading.textContent = "Patient profile";
+  card.append(heading, form);
+  const samples = document.createElement("section");
+  samples.id = "samples-section";
+  const stack = document.createElement("div");
+  stack.className = "stack";
+  stack.append(card, samples);
+  el.append(stack);
 
   function clearErrors() {
     for (const e of form.querySelectorAll(".field-error")) e.textContent = "";
