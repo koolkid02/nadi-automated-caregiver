@@ -103,7 +103,7 @@ Built for the Wispr Flow hackathon, by voice with Wispr Flow.
 - **Matching**: rapidfuzz + metaphone vs `drugs.csv`; sound-alike pairs from `sound_alike.csv` always confirmed
 - **PII**: Presidio (IN_AADHAAR, IN_PAN, custom IN_ABHA, IN_MOBILE) before any text goes to an external LLM; prescription photo stored only until confirmation, then deleted
 - **Telephony**: Simulated in-browser phone (incoming + outgoing) is the core demo; real calls (Sarvam Samvaad / Exotel) optional behind provider interface when keys exist
-- **Data**: `/data` holds `drugs.csv`, `shorthand.json`, `sound_alike.csv`, `phrases_{ta,hi,en}.json`, `warning_words.json`, `intents_*.json` — only publishable data
+- **Data**: `/data` holds `drugs.csv`, `shorthand.json`, `sound_alike.csv`, `phrases_{hi,en}.json` (ta/kn later), `warning_words.json`, `intents_*.json` — only publishable data
 - **Languages**: English + Hindi are v1 (polished, tested). Tamil, then Kannada, only if time allows — never claimed in the deck unless built and tested
 
 ## Key Decisions
@@ -120,6 +120,12 @@ Built for the Wispr Flow hackathon, by voice with Wispr Flow.
 | Schedule engine deterministic + unit-tested | Dose timing errors are the highest-harm failure | — Pending |
 | Separate git repo in `WisprFlow Challenge/` (home dir is also a git repo) | Needs its own public GitHub repo | — Pending |
 | Hindi is the second language (with English); Tamil, then Kannada, are stretch | Polish two languages well rather than claim untested coverage; Hindi has the widest reach | — Pending |
+| Telephony is simulated in the browser only for v1; real calls are v2 | Research: Exotel/Samvaad setup + TRAI rules don't fit 4 days | — Pending |
+| Meal check-in is conversational ("Did you have lunch?" → "What did you have?" → scripted warm reply); after-food dose 30 min later | Elderly patients like the feeling of talking; replies stay templated for safety | — Pending |
+| One check-in per meal slot; missed = dose call + re-call end without "taken" ("not eaten yet" call-back is not a miss) | User decision during requirements | — Pending |
+| Two consent boxes + welcome-call agreement + opt-out intent | Research P13; patient's own "no" is honoured | — Pending |
+| Warning reply: "Please see a doctor right now. If it is serious, call 108." | User decision | — Pending |
+| Drop spaCy `en_core_web_sm`; Presidio with no NLP model | India PII checks are pattern-based; faster build and startup | — Pending |
 | Cut order if short (Phase 3): real telephony → caregiver query → days left | Protect core value | — Pending |
 
 ## Evolution
