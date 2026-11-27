@@ -10,7 +10,7 @@ Built for the Wispr Flow hackathon, by voice with Wispr Flow.
 
 ## Core Value
 
-**Photo → voice confirmation → schedule.** A caregiver photographs an Indian prescription, Nadi reads each medicine back aloud in Tamil/Hindi/English, the caregiver confirms or corrects by voice, and a correct schedule comes out. If everything else is cut, this must work end to end.
+**Photo → voice confirmation → schedule.** A caregiver photographs an Indian prescription, Nadi reads each medicine back aloud in Hindi or English, the caregiver confirms or corrects by voice, and a correct schedule comes out. If everything else is cut, this must work end to end.
 
 ## Business Context
 
@@ -28,7 +28,7 @@ Built for the Wispr Flow hackathon, by voice with Wispr Flow.
 ### Active
 
 **A. Setup (caregiver, web, mobile-first)**
-- [ ] Patient profile: name, phone, language (ta/hi/en minimum), meal times (defaults breakfast 8:00, lunch 13:30, dinner 20:30, bedtime 22:00), caregiver name + phone, consent checkbox
+- [ ] Patient profile: name, phone, language (en/hi in v1; ta, kn stretch), meal times (defaults breakfast 8:00, lunch 13:30, dinner 20:30, bedtime 22:00), caregiver name + phone, consent checkbox
 - [ ] Upload/take prescription photo → vision model extracts per-medicine JSON {brand, strength, form, dose_count, pattern, food, duration_days, per-field confidence}
 - [ ] Match each brand against `drugs.csv` (rapidfuzz + metaphone); attach generic ingredients (incl. FDC composition), patient_purpose, sensitivity
 - [ ] Voice confirmation loop: TTS read-back per medicine in caregiver's language; "correct / haan / aamaa" or spoken corrections ("500, not 650", "afternoon also", "5 days") parsed into the JSON; low-confidence/unmatched fields asked, never guessed; typed edit fallback
@@ -104,7 +104,7 @@ Built for the Wispr Flow hackathon, by voice with Wispr Flow.
 - **PII**: Presidio (IN_AADHAAR, IN_PAN, custom IN_ABHA, IN_MOBILE) before any text goes to an external LLM; prescription photo stored only until confirmation, then deleted
 - **Telephony**: Simulated in-browser phone (incoming + outgoing) is the core demo; real calls (Sarvam Samvaad / Exotel) optional behind provider interface when keys exist
 - **Data**: `/data` holds `drugs.csv`, `shorthand.json`, `sound_alike.csv`, `phrases_{ta,hi,en}.json`, `warning_words.json`, `intents_*.json` — only publishable data
-- **Languages**: Tamil, Hindi, English minimum
+- **Languages**: English + Hindi are v1 (polished, tested). Tamil, then Kannada, only if time allows — never claimed in the deck unless built and tested
 
 ## Key Decisions
 
@@ -119,6 +119,7 @@ Built for the Wispr Flow hackathon, by voice with Wispr Flow.
 | Deterministic phrase matching first, LLM intent classifier only as fallback; no free-form LLM answers | Patient safety; predictable behaviour | — Pending |
 | Schedule engine deterministic + unit-tested | Dose timing errors are the highest-harm failure | — Pending |
 | Separate git repo in `WisprFlow Challenge/` (home dir is also a git repo) | Needs its own public GitHub repo | — Pending |
+| Hindi is the second language (with English); Tamil, then Kannada, are stretch | Polish two languages well rather than claim untested coverage; Hindi has the widest reach | — Pending |
 | Cut order if short (Phase 3): real telephony → caregiver query → days left | Protect core value | — Pending |
 
 ## Evolution
