@@ -1,0 +1,38 @@
+{
+  "77af8f950a90ade9": {
+    "phrase_id": "test_call",
+    "lang": "en",
+    "text": "Hello, this is Nadi. This is a test call.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-27T23:52:39.930460+00:00"
+  },
+  "a24bb39453f71e4e": {
+    "phrase_id": "test_call_end",
+    "lang": "en",
+    "text": "Thank you. Goodbye.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-27T23:52:40.571603+00:00"
+  },
+  "cd270b493e6ce9a0": {
+    "phrase_id": "test_call",
+    "lang": "hi",
+    "text": "नमस्ते, यह Nadi है। यह एक टेस्ट कॉल है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-27T23:52:41.314712+00:00"
+  },
+  "b91861e0c9149595": {
+    "phrase_id": "test_call_end",
+    "lang": "hi",
+    "text": "धन्यवाद। नमस्ते।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-27T23:52:41.815492+00:00"
+  }
+}

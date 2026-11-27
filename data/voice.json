@@ -2,11 +2,22 @@
   "model": "bulbul:v3",
   "pace": 0.9,
   "codec": "mp3",
-  "speakers": {"en": "priya", "hi": "ritu"},
-  "candidates": {
-    "en": ["priya", "kavitha", "shubh"],
-    "hi": ["ritu", "kavitha", "shubh"]
+  "speakers": {
+    "en": "priya",
+    "hi": "ritu"
   },
-  "pinned": false,
-  "pinned_at": null
+  "candidates": {
+    "en": [
+      "priya",
+      "kavitha",
+      "shubh"
+    ],
+    "hi": [
+      "ritu",
+      "kavitha",
+      "shubh"
+    ]
+  },
+  "pinned": true,
+  "pinned_at": "2026-11-27T23:54:06.143881+00:00"
 }
