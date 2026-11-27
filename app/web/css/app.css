@@ -290,6 +290,9 @@ button, input, select {
   font-weight: 700;
 }
 
+#clock-bar .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.clock-reset { color: var(--ink); font-weight: 600; text-decoration: underline; cursor: pointer; }
+
 .toast {
   position: fixed;
   left: 50%;

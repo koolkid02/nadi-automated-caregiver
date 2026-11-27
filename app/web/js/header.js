@@ -1,5 +1,6 @@
-// Header: title, mode pill with capability popover (D-04), page links.
-// DOM is built with createElement/textContent only.
+// Header: title, mode pill with capability popover (D-04), page links, and the
+// time-travel clock bar (D-09). DOM is built with createElement/textContent only.
+import { onEvent } from "./sse.js";
 
 const ORDER = ["vision", "stt", "tts", "llm"];
 const FALLBACK_LABELS = {
@@ -54,6 +55,114 @@ function buildPopover(caps) {
   return pop;
 }
 
+// ---- time-travel clock bar (D-09) -----------------------------------------
+
+const CLOCK_TICK_MS = 30000;
+const TOAST_MS = 6000;
+
+// "Fri 13:29 IST", from a Date, always in Asia/Kolkata.
+function formatIst(date) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const get = (type) => (parts.find((p) => p.type === type) || {}).value || "";
+  return get("weekday") + " " + get("hour") + ":" + get("minute") + " IST";
+}
+
+function showToast(lines) {
+  for (const old of document.querySelectorAll(".toast")) old.remove();
+  const toast = el("div", "toast", lines.filter(Boolean).join(" — "));
+  toast.setAttribute("role", "status");
+  document.body.append(toast);
+  setTimeout(() => toast.remove(), TOAST_MS);
+}
+
+function mountClockBar(bar) {
+  // Server time at the last fetch plus the local time since then, so the label keeps
+  // moving without polling and still shows the app clock, not the browser clock.
+  let serverMs = null;
+  let fetchedAt = 0;
+  let offsetSeconds = 0;
+  let offsetLabel = "";
+
+  const row = el("div", "row");
+  const label = el("strong", "clock-label", "—");
+  label.id = "clock-label";
+  const tag = el("span", "offset-tag");
+  tag.id = "offset-tag";
+  const reset = el("a", "clock-reset", "Reset");
+  reset.href = "#";
+  reset.setAttribute("role", "button");
+  const next = el("button", "btn btn--primary", "⏩ Next slot");
+  next.type = "button";
+  next.id = "next-slot";
+  row.append(label, tag, reset, next);
+  bar.append(row);
+
+  function render() {
+    if (serverMs === null) return;
+    label.textContent = formatIst(new Date(serverMs + (Date.now() - fetchedAt)));
+    const shifted = offsetSeconds !== 0;
+    tag.hidden = !shifted;
+    reset.hidden = !shifted;
+    tag.textContent = shifted ? offsetLabel : "";
+  }
+
+  function apply(clock) {
+    serverMs = new Date(clock.now_iso).getTime();
+    fetchedAt = Date.now();
+    offsetSeconds = clock.offset_seconds;
+    offsetLabel = clock.offset_label;
+    render();
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch("/api/clock");
+      if (!res.ok) throw new Error("clock " + res.status);
+      apply(await res.json());
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  next.addEventListener("click", async () => {
+    next.disabled = true;
+    try {
+      const res = await fetch("/api/demo/time-travel", { method: "POST" });
+      if (!res.ok) throw new Error("time-travel " + res.status);
+      const data = await res.json();
+      apply(data.clock);
+      showToast(["Jumped to " + data.jumped_to.label + " · " + data.jumped_to.at_label, data.hint]);
+    } catch (err) {
+      console.error(err);
+      showToast(["Could not move the clock. Try again."]);
+    } finally {
+      next.disabled = false;
+    }
+  });
+
+  reset.addEventListener("click", async (event) => {
+    event.preventDefault();
+    try {
+      const res = await fetch("/api/demo/reset", { method: "POST" });
+      if (!res.ok) throw new Error("reset " + res.status);
+      apply(await res.json());
+      showToast(["Demo reset: clock and calls cleared"]);
+    } catch (err) {
+      console.error(err);
+    }
+  });
+
+  onEvent("clock.changed", apply);
+  setInterval(render, CLOCK_TICK_MS);
+  refresh();
+}
+
 async function buildHeader(headerEl) {
   let caps = null;
   try {
@@ -95,11 +204,11 @@ async function buildHeader(headerEl) {
     nav.append(a);
   }
 
-  // Slot for the time-travel bar (plan 01-04).
   const clockBar = el("div");
   clockBar.id = "clock-bar";
 
   headerEl.append(top, nav, clockBar);
+  mountClockBar(clockBar);
 
   function setOpen(open) {
     popover.hidden = !open;

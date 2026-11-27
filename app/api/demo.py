@@ -1,0 +1,73 @@
+"""Demo controls: the app clock and time travel (INFRA-05, D-09 to D-12)."""
+
+from datetime import timedelta
+
+from fastapi import APIRouter, Request
+
+from app.calls.orchestrator import next_event_after, tick
+from app.clock import format_ist, format_offset
+from app.db.connection import connect
+
+router = APIRouter()
+
+NO_CALLS_HINT = "Save a patient profile with call consent to get calls."
+
+
+def clock_payload(clock) -> dict:
+    now = clock.now()
+    return {
+        "now_iso": now.isoformat(),
+        "now_label": format_ist(now),
+        "offset_seconds": clock.offset_seconds,
+        "offset_label": format_offset(clock.offset_seconds),
+    }
+
+
+@router.get("/api/clock")
+def read_clock(request: Request) -> dict:
+    return clock_payload(request.app.state.clock)
+
+
+@router.post("/api/demo/time-travel")
+async def time_travel(request: Request) -> dict:
+    """Jump to one second past the next event, then run the real tick right away (D-10)."""
+    state = request.app.state
+    db_path = state.settings.db_path
+
+    conn = connect(db_path)
+    try:
+        slot = next_event_after(conn, state.clock.now())
+    finally:
+        conn.close()
+
+    state.clock.jump_to(slot.at + timedelta(seconds=1))
+    result = await tick(db_path=db_path, bus=state.bus, now=state.clock.now())
+
+    payload = clock_payload(state.clock)
+    state.bus.publish("clock.changed", payload)
+    hint = NO_CALLS_HINT if result.reason in ("no_profile", "no_consent") else None
+    return {
+        "clock": payload,
+        "jumped_to": {"label": slot.label.capitalize(), "at_label": format_ist(slot.at)},
+        "rang": result.rang,
+        "call_id": result.call_id,
+        "hint": hint,
+    }
+
+
+@router.post("/api/demo/reset")
+async def reset_demo(request: Request) -> dict:
+    """Clock back to real time and demo call records cleared; the profile is kept (D-11)."""
+    state = request.app.state
+    state.clock.reset()
+    conn = connect(state.settings.db_path)
+    try:
+        conn.execute("DELETE FROM call_turns")
+        conn.execute("DELETE FROM calls")
+        conn.commit()
+    finally:
+        conn.close()
+    payload = clock_payload(state.clock)
+    state.bus.publish("clock.changed", payload)
+    state.bus.publish("calls.reset", {})
+    return payload

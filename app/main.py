@@ -6,17 +6,23 @@ attribute), so adding a router never means editing this file.
 
 import importlib
 import logging
+import os
 import pkgutil
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 import app.api as api_package
+from app.calls.bus import EventBus
+from app.calls.orchestrator import tick
 from app.clock import Clock
 from app.config import Settings, has_sarvam_key
 from app.db.connection import init_db
+from app.refdata.loader import get_reference_data
 
 log = logging.getLogger("nadi")
 
@@ -31,6 +37,28 @@ def include_api_routers(app: FastAPI) -> None:
             app.include_router(router)
 
 
+def build_scheduler(app: FastAPI, settings: Settings) -> AsyncIOScheduler:
+    """The one and only scheduler job: the heartbeat that calls the same tick() as time travel."""
+
+    async def tick_job() -> None:
+        try:
+            await tick(db_path=settings.db_path, bus=app.state.bus, now=app.state.clock.now())
+        except Exception:  # a failed tick must never stop the heartbeat
+            log.exception("tick failed")
+
+    scheduler = AsyncIOScheduler(timezone="UTC")
+    scheduler.add_job(
+        tick_job,
+        IntervalTrigger(seconds=5),
+        id="tick",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=5,
+        replace_existing=True,
+    )
+    return scheduler
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
 
@@ -43,13 +71,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.nadi_runtime_dir.mkdir(parents=True, exist_ok=True)
         init_db(settings.db_path)
         app.state.settings = settings
-        app.state.clock = Clock()
-        yield
+        app.state.ref = get_reference_data(settings.nadi_data_dir)  # fails fast on bad data
+        app.state.clock = Clock(db_path=settings.db_path)  # offset survives a restart
+        app.state.bus = EventBus()
+        app.state.scheduler = None
+        if settings.nadi_scheduler_enabled:
+            scheduler = build_scheduler(app, settings)
+            scheduler.start()
+            app.state.scheduler = scheduler
+            log.info("scheduler started pid=%s", os.getpid())
+        try:
+            yield
+        finally:
+            if app.state.scheduler is not None:
+                app.state.scheduler.shutdown(wait=False)
 
     app = FastAPI(title="Nadi", lifespan=lifespan)
     # Also set eagerly so routes work even when lifespan is not run.
     app.state.settings = settings
     app.state.clock = Clock()
+    app.state.bus = EventBus()
+    app.state.scheduler = None
     include_api_routers(app)
     app.mount("/static", StaticFiles(directory=_WEB), name="static")
     return app
