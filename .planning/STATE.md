@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Skeleton + Demo Mode
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-11-27T18:50:37.880Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-11-27T20:28:04.784Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 01 execution started
-state_head: 28a3eefbf8761aa162ce4ed040be5eb4230b8e5f
+state_head: 63aa05e19e93625587c90dc19746534c1cf82a79
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 01 (Skeleton + Demo Mode) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 01 execution started
 
@@ -67,6 +67,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P01 | n/a (resumed session) | 3 tasks | 31 files |
 | Phase 01 P02 | 4 min | 2 tasks | 10 files |
+| Phase 01 P03 | 66 min | 3 tasks | 24 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,8 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-01: measured first clean build 57 s, image 720 MB (pip layer 404 MB)
 - [Phase 01]: Static header markup stays in the HTML as the safe demo-mode default; header.js rebuilds it and the pill reads Live only if the server and all four capability rows are live
 - [Phase 01]: Phase 1 ships no ring sound (D-05 discretion): browsers block audio before the Answer tap
+- [Phase 01]: 01-03: a 4xx on Document AI submit picks its fallback order from the error message (schema -> flat schema first, otherwise one-image ZIP first), at most two fallbacks, variant recorded in the fixture
+- [Phase 01]: 01-03: only the probe writes provenance kind 'recorded', and only after a live call in that run; hand-made fixtures must say 'hand_written'
 
 ### Pending Todos
 
@@ -108,6 +111,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T18:50:37.861Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-11-27T20:28:04.766Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None

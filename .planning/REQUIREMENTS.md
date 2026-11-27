@@ -25,7 +25,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 - [ ] **RX-01**: Caregiver can upload or take a photo of a prescription from a mobile browser
 - [ ] **RX-02**: Nadi extracts each medicine (brand, strength, form, dose count, pattern, food relation, duration) with a confidence for every field
-- [ ] **RX-03**: In demo mode, caregiver picks one of 3 self-made sample prescriptions (printed, neat handwriting, messy), each with recorded extraction output
+- [x] **RX-03**: In demo mode, caregiver picks one of 3 self-made sample prescriptions (printed, neat handwriting, messy), each with recorded extraction output
 - [ ] **RX-04**: Each brand is matched against `drugs.csv` and shown with its generic ingredients (including FDC composition); unmatched names are flagged, never guessed
 - [ ] **RX-05**: The prescription photo is deleted once the schedule is confirmed
 
@@ -167,7 +167,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PROF-03 | Phase 1 | Complete |
 | RX-01 | Phase 2 | Pending |
 | RX-02 | Phase 2 | Pending |
-| RX-03 | Phase 1 | Pending |
+| RX-03 | Phase 1 | Complete |
 | RX-04 | Phase 2 | Pending |
 | RX-05 | Phase 2 | Pending |
 | CONF-01 | Phase 2 | Pending |
