@@ -33,7 +33,7 @@ def cached_audio_path(runtime_dir: Path, key: str) -> Path:
     return Path(runtime_dir) / "tts_cache" / f"{key}.mp3"
 
 
-def _write_atomic(path: Path, audio: bytes) -> None:
+def write_audio_atomic(path: Path, audio: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
@@ -72,7 +72,7 @@ async def resolve_audio_url(
             ),
             timeout=TTS_TIMEOUT_SECONDS,
         )
-        _write_atomic(cached, audio)
+        write_audio_atomic(cached, audio)
     except SarvamError as exc:
         log.warning("tts failed status=%s", exc.status)
         return None
