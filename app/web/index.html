@@ -7,12 +7,14 @@
   <link rel="stylesheet" href="/static/css/app.css">
 </head>
 <body>
-  <header class="app-header">
+  <!-- header.js rebuilds this header; the static content is the safe "demo mode" default. -->
+  <header id="app-header" class="app-header">
     <h1 id="app-title">Nadi — demo mode</h1>
     <button id="mode-badge" class="pill" type="button">Demo mode</button>
   </header>
-  <main>
-    <section id="setup-pane" aria-label="Patient setup"></section>
+  <main class="shell">
+    <section id="caregiver-pane" class="pane pane--caregiver" aria-label="Caregiver"></section>
+    <aside id="phone-pane" class="pane pane--phone" aria-label="Patient's phone"></aside>
   </main>
   <script type="module" src="/static/js/app.js"></script>
 </body>
