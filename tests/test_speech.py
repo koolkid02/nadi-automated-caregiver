@@ -100,7 +100,7 @@ def test_voice_config_defaults_match_the_plan(voice):
     assert voice.pace == 0.9
     assert voice.codec == "mp3"
     assert voice.speakers == {"en": "priya", "hi": "ritu"}
-    assert voice.pinned is False and voice.pinned_at is None
+    assert voice.pinned == (voice.pinned_at is not None)  # pinned_at is set exactly when pinned
     assert LANG_CODES == {"en": "en-IN", "hi": "hi-IN"}
 
 

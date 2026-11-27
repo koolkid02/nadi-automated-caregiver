@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.voice import load_voice_config, speech_key
+from app.voice import load_voice_config, save_voice_config, speech_key
 from scripts import pregen_audio
 from scripts.probes import probe_tts
 
@@ -29,6 +29,9 @@ def with_key(monkeypatch):
 def data_dir(tmp_path):
     target = tmp_path / "data"
     shutil.copytree("data", target, ignore=shutil.ignore_patterns("samples", "audio", "runtime"))
+    # The committed voice.json is pinned; these tests start from the never-pinned state.
+    cfg = load_voice_config(target)
+    save_voice_config(target, cfg.model_copy(update={"pinned": False, "pinned_at": None}))
     return target
 
 
