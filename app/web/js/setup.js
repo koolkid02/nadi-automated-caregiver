@@ -1,4 +1,5 @@
 // Patient profile form. DOM is built with createElement/textContent/input.value only.
+import { mountSamples } from "./samples.js";
 
 const DEFAULT_TIMES = { breakfast: "08:00", lunch: "13:30", dinner: "20:30", bedtime: "22:00" };
 
@@ -95,7 +96,7 @@ export function mountSetup(el) {
   status.setAttribute("aria-live", "polite");
   form.append(save, status);
 
-  // Profile form lives in a card; plan 01-06 mounts the sample viewer in #samples-section.
+  // Profile form lives in a card; the sample viewer mounts in #samples-section.
   const card = document.createElement("section");
   card.className = "card";
   const heading = document.createElement("h2");
@@ -107,6 +108,7 @@ export function mountSetup(el) {
   stack.className = "stack";
   stack.append(card, samples);
   el.append(stack);
+  mountSamples(samples);
 
   function clearErrors() {
     for (const e of form.querySelectorAll(".field-error")) e.textContent = "";

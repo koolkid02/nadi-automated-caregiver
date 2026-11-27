@@ -226,6 +226,16 @@ button, input, select {
 }
 .tile--selected { border-color: var(--accent); background: var(--accent-soft); }
 .thumb { display: block; width: 100%; height: auto; border-radius: 12px; cursor: zoom-in; }
+.sample-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.tile__img { display: block; width: 100%; max-height: 96px; object-fit: cover; border-radius: 8px; }
+.sample-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 560px) {
+  .sample-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; }
+}
+@media (max-width: 420px) {
+  .sample-tiles { gap: 6px; }
+  .tile { padding: 6px; font-size: 0.9rem; }
+}
 .overlay {
   position: fixed;
   inset: 0;

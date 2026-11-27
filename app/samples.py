@@ -1,0 +1,298 @@
+"""The three sample prescriptions and their recorded Document AI output.
+
+Fixtures are whatever the probe recorded, errors included (decision D-14).
+This module only reads and presents them: it never corrects, guesses or fills
+in a value, and it labels anything that is not recorded output as such.
+
+Fixture JSON contract (fixture_version 1, written by scripts/probes/probe_docai.py):
+sample_id, provenance{kind, provider, recorded_at, latency_ms, schema_variant,
+image_sha256, ...}, request_schema, response, error.
+
+Nothing here builds a filesystem path from input that has not first been
+checked against SAMPLES (threat T-01-24).
+"""
+
+import json
+import re
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from app.clock import IST
+
+SAMPLES: tuple[tuple[str, str], ...] = (
+    ("printed", "Printed"),
+    ("neat", "Neat handwriting"),
+    ("messy", "Messy handwriting"),
+)
+
+FIELDS: tuple[str, ...] = (
+    "brand",
+    "strength",
+    "form",
+    "dose_count",
+    "pattern",
+    "food",
+    "duration_days",
+)
+
+NOT_READ = "not read"
+RECORDED_LABEL = "Recorded Sarvam Document AI output"
+HAND_WRITTEN_LABEL = "Hand-written fixture (not recorded output)"
+HIGH_AT = 0.8
+MEDIUM_AT = 0.5
+_MAX_DISPLAY_CHARS = 200
+
+Level = Literal["high", "medium", "low", "none"]
+
+
+class UnknownSampleError(KeyError):
+    """The id is not one of the three samples."""
+
+
+class SampleTile(BaseModel):
+    id: str
+    label: str
+    has_image: bool
+    has_fixture: bool
+    image_url: str
+
+
+class ProvenanceView(BaseModel):
+    kind: str
+    label: str
+    recorded_on: str | None
+    latency: str | None
+    line: str
+
+
+class FieldView(BaseModel):
+    value: Any
+    display: str
+    confidence: float | None
+    level: Level
+
+
+class MedicineCard(BaseModel):
+    position: int
+    title: str
+    fields: dict[str, FieldView]
+    summary: str
+
+
+class SampleView(BaseModel):
+    sample_id: str
+    label: str
+    status: Literal["ok", "missing", "error"]
+    message: str | None
+    provenance: ProvenanceView | None
+    medicines: list[MedicineCard]
+
+
+# -- allowlist, files ------------------------------------------------------
+
+
+def sample_label(sample_id: str) -> str:
+    for known_id, label in SAMPLES:
+        if known_id == sample_id:
+            return label
+    raise UnknownSampleError(sample_id)
+
+
+def fixture_path(data_dir: Path | str, sample_id: str) -> Path:
+    sample_label(sample_id)  # allowlist check before any path is built
+    return Path(data_dir) / "samples" / "fixtures" / f"{sample_id}.json"
+
+
+def image_path(data_dir: Path | str, sample_id: str) -> Path:
+    sample_label(sample_id)
+    return Path(data_dir) / "samples" / f"{sample_id}.jpg"
+
+
+def load_fixture(data_dir: Path | str, sample_id: str) -> dict[str, Any] | None:
+    """The parsed fixture, or None when there is no fixture file yet.
+
+    Raises UnknownSampleError for an id outside SAMPLES and ValueError for a
+    file that is not a JSON object.
+    """
+    path = fixture_path(data_dir, sample_id)
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValueError(f"fixture for {sample_id} is not valid JSON") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"fixture for {sample_id} is not a JSON object")
+    return data
+
+
+def list_samples(data_dir: Path | str) -> list[SampleTile]:
+    return [
+        SampleTile(
+            id=sample_id,
+            label=label,
+            has_image=image_path(data_dir, sample_id).is_file(),
+            has_fixture=fixture_path(data_dir, sample_id).is_file(),
+            image_url=f"/api/samples/{sample_id}/image",
+        )
+        for sample_id, label in SAMPLES
+    ]
+
+
+# -- presentation ----------------------------------------------------------
+
+
+def confidence_level(confidence: float | None) -> Level:
+    if confidence is None:
+        return "none"
+    if confidence >= HIGH_AT:
+        return "high"
+    if confidence >= MEDIUM_AT:
+        return "medium"
+    return "low"
+
+
+def _as_confidence(node: Any) -> float | None:
+    """A confidence in 0..1 from {"confidence": x} or a bare number, else None."""
+    if isinstance(node, dict):
+        node = node.get("confidence")
+    if isinstance(node, bool) or not isinstance(node, (int, float)):
+        return None
+    if not 0 <= node <= 1:
+        return None  # not a 0-1 score: never reinterpret it
+    return float(node)
+
+
+def _display(value: Any) -> str:
+    if value is None:
+        return NOT_READ
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    text = str(value).strip() if not isinstance(value, (dict, list)) else json.dumps(value, ensure_ascii=False)
+    if not text:
+        return NOT_READ
+    return text if len(text) <= _MAX_DISPLAY_CHARS else text[: _MAX_DISPLAY_CHARS - 1] + "…"
+
+
+def _result_body(response: Any) -> Any:
+    if not isinstance(response, dict):
+        return None
+    for key in ("result", "results", "output", "data"):
+        if isinstance(response.get(key), dict):
+            return response[key]
+    return response
+
+
+def _medicine_items(response: Any) -> list[dict[str, Any]]:
+    body = _result_body(response)
+    items = body.get("medicines") if isinstance(body, dict) else None
+    if not isinstance(items, list):
+        return []
+    return [item for item in items if isinstance(item, dict)]
+
+
+def _confidence_for(response: Any, index: int, name: str) -> float | None:
+    annotations = response.get("annotations") if isinstance(response, dict) else None
+    if not isinstance(annotations, dict):
+        return None
+    medicines = annotations.get("medicines")
+    if isinstance(medicines, list) and index < len(medicines) and isinstance(medicines[index], dict):
+        return _as_confidence(medicines[index].get(name))
+    return None
+
+
+def _summary(values: dict[str, Any]) -> str:
+    parts = [
+        _display(values.get("pattern")) if values.get("pattern") not in (None, "") else "pattern not read",
+        _display(values.get("food")) if values.get("food") not in (None, "") else "food not read",
+    ]
+    if values.get("duration_days") not in (None, ""):
+        parts.append(f"{_display(values['duration_days'])} days")
+    return " · ".join(parts)
+
+
+def _title(values: dict[str, Any]) -> str:
+    brand = values.get("brand")
+    if brand in (None, ""):
+        return "Brand not read"
+    strength = values.get("strength")
+    if strength in (None, ""):
+        return _display(brand)
+    # "Dolo 650" + strength 650 reads "Dolo 650", not "Dolo 650 650". Display only:
+    # both fields stay as recorded in the card body.
+    number = re.match(r"\s*(\d+(?:\.\d+)?)", str(strength))
+    if number and re.search(rf"(?<![\d.]){re.escape(number.group(1))}(?![\d.])", str(brand)):
+        return _display(brand)
+    return f"{_display(brand)} {_display(strength)}"
+
+
+def _format_recorded_on(recorded_at: Any) -> str | None:
+    if not isinstance(recorded_at, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(recorded_at.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        return None  # a naive time cannot be shown in IST honestly
+    ist = moment.astimezone(IST)
+    return f"{ist.day} {ist:%b %Y}"
+
+
+def _format_latency(latency_ms: Any) -> str | None:
+    if isinstance(latency_ms, bool) or not isinstance(latency_ms, (int, float)) or latency_ms < 0:
+        return None
+    return f"{latency_ms / 1000:.1f} s"
+
+
+def _provenance(fixture: dict[str, Any]) -> ProvenanceView:
+    raw = fixture.get("provenance")
+    raw = raw if isinstance(raw, dict) else {}
+    kind = str(raw.get("kind") or "unknown")
+    if kind != "recorded":
+        # D-14: anything that is not recorded output says so, always.
+        return ProvenanceView(kind=kind, label=HAND_WRITTEN_LABEL, recorded_on=None, latency=None, line=HAND_WRITTEN_LABEL)
+    provider = raw.get("provider")
+    label = RECORDED_LABEL if provider == "sarvam-docai" else f"Recorded output from {provider or 'an unnamed provider'}"
+    recorded_on = _format_recorded_on(raw.get("recorded_at"))
+    latency = _format_latency(raw.get("latency_ms"))
+    line = " · ".join(part for part in (label, recorded_on, latency) if part)
+    return ProvenanceView(kind=kind, label=label, recorded_on=recorded_on, latency=latency, line=line)
+
+
+def _cards(response: Any) -> list[MedicineCard]:
+    cards: list[MedicineCard] = []
+    for index, item in enumerate(_medicine_items(response)):
+        fields: dict[str, FieldView] = {}
+        for name in FIELDS:
+            value = item.get(name)
+            confidence = _confidence_for(response, index, name)
+            fields[name] = FieldView(
+                value=value,
+                display=_display(value),
+                confidence=confidence,
+                level=confidence_level(confidence),
+            )
+        cards.append(
+            MedicineCard(position=index + 1, title=_title(item), fields=fields, summary=_summary(item))
+        )
+    return cards
+
+
+def normalize_fixture(fixture: dict[str, Any], sample_id: str | None = None) -> SampleView:
+    """Turn a recorded fixture into the view the Setup page shows. Never alters a value.
+
+    The route passes the id it looked the file up by; otherwise the fixture's own id is used.
+    """
+    sample_id = sample_id or str(fixture.get("sample_id") or "")
+    return SampleView(
+        sample_id=sample_id,
+        label=sample_label(sample_id),
+        status="ok",
+        message=None,
+        provenance=_provenance(fixture),
+        medicines=_cards(fixture.get("response")),
+    )

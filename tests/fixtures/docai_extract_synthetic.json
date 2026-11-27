@@ -1,0 +1,81 @@
+{
+  "fixture_version": 1,
+  "sample_id": "printed",
+  "provenance": {
+    "kind": "hand_written",
+    "provider": "synthetic-test",
+    "endpoint": "/doc-ai/v1/job/extract",
+    "recorded_at": "2026-11-27T10:15:00+00:00",
+    "latency_ms": 8400,
+    "job_status": "completed",
+    "job_id": null,
+    "upload": "image",
+    "schema_variant": "array"
+  },
+  "request_schema": {},
+  "response": {
+    "result": {
+      "medicines": [
+        {
+          "brand": "Dolo 650",
+          "strength": "650",
+          "form": "tablet",
+          "dose_count": 1,
+          "pattern": "1-0-1",
+          "food": "PC",
+          "duration_days": 5
+        },
+        {
+          "brand": "Pan 40",
+          "strength": "40 mg",
+          "form": "tablet",
+          "dose_count": 1,
+          "pattern": "1-0-0",
+          "food": "AC",
+          "duration_days": 14
+        },
+        {
+          "brand": "Combiflam",
+          "strength": null,
+          "form": "tablet",
+          "dose_count": 1,
+          "pattern": "SOS",
+          "food": "PC",
+          "duration_days": null
+        }
+      ]
+    },
+    "annotations": {
+      "medicines": [
+        {
+          "brand": {"confidence": 0.93},
+          "strength": {"confidence": 0.9},
+          "form": {"confidence": 0.88},
+          "dose_count": {"confidence": 0.81},
+          "pattern": {"confidence": 0.85},
+          "food": {"confidence": 0.8},
+          "duration_days": {"confidence": 0.7}
+        },
+        {
+          "brand": {"confidence": 0.62},
+          "strength": {"confidence": 0.58},
+          "form": {"confidence": 0.9},
+          "dose_count": {"confidence": 0.5},
+          "pattern": {"confidence": 0.62},
+          "food": {"confidence": 0.49},
+          "duration_days": {"confidence": 0.55}
+        },
+        {
+          "brand": {"confidence": 0.31},
+          "strength": {"confidence": 0},
+          "form": {"confidence": 0.77},
+          "dose_count": {"confidence": 0.4},
+          "pattern": {"confidence": 0.31},
+          "food": {"confidence": 0.45},
+          "duration_days": {"confidence": 0}
+        }
+      ]
+    }
+  },
+  "error": null
+}
