@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Skeleton + Demo Mode
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-11-27T20:28:04.784Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-11-27T20:38:22.460Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 01 execution started
-state_head: 63aa05e19e93625587c90dc19746534c1cf82a79
+state_head: 137aed7402f82011a5c92f8cc198061a1a5a79f7
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 01 (Skeleton + Demo Mode) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 01 execution started
 
@@ -68,6 +68,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P01 | n/a (resumed session) | 3 tasks | 31 files |
 | Phase 01 P02 | 4 min | 2 tasks | 10 files |
 | Phase 01 P03 | 66 min | 3 tasks | 24 files |
+| Phase 01 P04 | 8min | 3 tasks | 20 files |
 
 ## Accumulated Context
 
@@ -87,6 +88,10 @@ Recent decisions affecting current work:
 - [Phase 01]: Phase 1 ships no ring sound (D-05 discretion): browsers block audio before the Answer tap
 - [Phase 01]: 01-03: a 4xx on Document AI submit picks its fallback order from the error message (schema -> flat schema first, otherwise one-image ZIP first), at most two fallbacks, variant recorded in the fixture
 - [Phase 01]: 01-03: only the probe writes provenance kind 'recorded', and only after a live call in that run; hand-made fixtures must say 'hand_written'
+- [Phase 01]: Persisted app clock offset; Next slot jumps to one second past the next meal slot and runs the same tick() as the 5 s scheduler job
+- [Phase 01]: ACTIVE_TIMEOUT 5 min ends answered-but-abandoned calls as abandoned so they cannot block later slots
+- [Phase 01]: Stale rings are expired on answer, decline, reply and phone-state reads as well as on the tick
+- [Phase 01]: CALL-01 left pending: voice reply and committed Bulbul audio arrive in plan 01-07
 
 ### Pending Todos
 
@@ -111,6 +116,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T20:28:04.766Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-11-27T20:38:22.442Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None

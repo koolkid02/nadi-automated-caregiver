@@ -13,7 +13,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [x] **INFRA-02**: User sees a mode badge showing which capabilities (vision, speech-to-text, text-to-speech, LLM) are live and which are demo
 - [ ] **INFRA-03**: `.env.example` and README list every environment variable; no secret is ever committed
 - [ ] **INFRA-04**: Patients, schedules and adherence survive a container restart (SQLite on a Docker volume), and no dose call fires twice
-- [ ] **INFRA-05**: Demo user can press "time travel" to jump to the next dose slot, and the real scheduler runs that slot
+- [x] **INFRA-05**: Demo user can press "time travel" to jump to the next dose slot, and the real scheduler runs that slot
 
 ### Patient Profile
 
@@ -161,7 +161,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INFRA-02 | Phase 1 | Complete |
 | INFRA-03 | Phase 4 | Pending |
 | INFRA-04 | Phase 3 | Pending |
-| INFRA-05 | Phase 1 | Pending |
+| INFRA-05 | Phase 1 | Complete |
 | PROF-01 | Phase 1 | Complete |
 | PROF-02 | Phase 1 | Complete |
 | PROF-03 | Phase 1 | Complete |
