@@ -42,16 +42,50 @@ function medicineCard(medicine) {
   return card;
 }
 
+// Full-screen zoom: tap anywhere or press Escape to close; focus goes back to the thumbnail.
+function openZoom(tile, opener) {
+  const overlay = el("div", "overlay");
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", tile.label + " sample prescription, full size. Tap or press Escape to close.");
+  overlay.tabIndex = -1;
+  const img = el("img");
+  img.src = tile.image_url;
+  img.alt = tile.label + " sample prescription, full size";
+  overlay.append(img);
+
+  function close() {
+    document.removeEventListener("keydown", onKey, true);
+    overlay.remove();
+    opener.focus();
+  }
+  function onKey(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    }
+  }
+  overlay.addEventListener("click", close);
+  document.addEventListener("keydown", onKey, true);
+  document.body.append(overlay);
+  overlay.focus();
+}
+
 function photoColumn(tile) {
   const column = el("div", "sample-photo");
   if (!tile.has_image) {
     column.append(el("p", "muted", "Photo not added yet"));
     return column;
   }
+  const opener = el("button", "thumb-btn");
+  opener.type = "button";
+  opener.setAttribute("aria-label", "Zoom the " + tile.label + " sample prescription");
   const img = el("img", "thumb");
   img.src = tile.image_url;
   img.alt = tile.label + " sample prescription";
-  column.append(img);
+  opener.append(img);
+  opener.addEventListener("click", () => openZoom(tile, opener));
+  column.append(opener, el("p", "hint", "Tap the photo to zoom"));
   return column;
 }
 

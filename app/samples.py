@@ -41,6 +41,8 @@ FIELDS: tuple[str, ...] = (
 NOT_READ = "not read"
 RECORDED_LABEL = "Recorded Sarvam Document AI output"
 HAND_WRITTEN_LABEL = "Hand-written fixture (not recorded output)"
+ERROR_PREFIX = "Recorded result: extraction failed"
+_SLOT_KEY = re.compile(r"^m(\d+)_")
 HIGH_AT = 0.8
 MEDIUM_AT = 0.5
 _MAX_DISPLAY_CHARS = 200
@@ -186,21 +188,57 @@ def _result_body(response: Any) -> Any:
     return response
 
 
-def _medicine_items(response: Any) -> list[dict[str, Any]]:
-    body = _result_body(response)
+def _is_flat(fixture: dict[str, Any], body: Any) -> bool:
+    """The flat six-slot schema: recorded as schema_variant "flat", or m1_ keys in the result."""
+    if not isinstance(body, dict) or isinstance(body.get("medicines"), list):
+        return False
+    provenance = fixture.get("provenance")
+    variant = provenance.get("schema_variant") if isinstance(provenance, dict) else None
+    return variant == "flat" or any(f"m1_{name}" in body for name in FIELDS)
+
+
+def _array_items(body: Any) -> list[tuple[int, dict[str, Any]]]:
     items = body.get("medicines") if isinstance(body, dict) else None
     if not isinstance(items, list):
         return []
-    return [item for item in items if isinstance(item, dict)]
+    # The index is the item's place in the recorded array, which is what annotations use.
+    return [(index, item) for index, item in enumerate(items) if isinstance(item, dict)]
 
 
-def _confidence_for(response: Any, index: int, name: str) -> float | None:
+def _flat_items(body: Any) -> list[tuple[int, dict[str, Any]]]:
+    """One (slot_index, medicine) per slot that has any non-null field, in slot order."""
+    if not isinstance(body, dict):
+        return []
+    slots = sorted({int(m.group(1)) for key in body if (m := _SLOT_KEY.match(str(key)))})
+    items: list[tuple[int, dict[str, Any]]] = []
+    for slot in slots:
+        medicine = {name: body.get(f"m{slot}_{name}") for name in FIELDS}
+        if any(value not in (None, "") for value in medicine.values()):
+            items.append((slot - 1, medicine))
+    return items
+
+
+def _confidence_for(response: Any, index: int, name: str, flat: bool) -> float | None:
+    """Per-field confidence, trying each shape Document AI might use for array items.
+
+    Nested annotations.medicines[i][field], dotted "medicines[i].field" and
+    "medicines.i.field", and for the flat schema annotations["m{slot}_{field}"].
+    Each entry may be {"confidence": x} or a bare number. Never invented.
+    """
     annotations = response.get("annotations") if isinstance(response, dict) else None
     if not isinstance(annotations, dict):
         return None
+    if flat:
+        return _as_confidence(annotations.get(f"m{index + 1}_{name}"))
     medicines = annotations.get("medicines")
     if isinstance(medicines, list) and index < len(medicines) and isinstance(medicines[index], dict):
-        return _as_confidence(medicines[index].get(name))
+        found = _as_confidence(medicines[index].get(name))
+        if found is not None:
+            return found
+    for key in (f"medicines[{index}].{name}", f"medicines.{index}.{name}"):
+        found = _as_confidence(annotations.get(key))
+        if found is not None:
+            return found
     return None
 
 
@@ -263,36 +301,62 @@ def _provenance(fixture: dict[str, Any]) -> ProvenanceView:
     return ProvenanceView(kind=kind, label=label, recorded_on=recorded_on, latency=latency, line=line)
 
 
-def _cards(response: Any) -> list[MedicineCard]:
+def _cards(fixture: dict[str, Any]) -> list[MedicineCard]:
+    response = fixture.get("response")
+    body = _result_body(response)
+    flat = _is_flat(fixture, body)
+    items = _flat_items(body) if flat else _array_items(body)
     cards: list[MedicineCard] = []
-    for index, item in enumerate(_medicine_items(response)):
+    for position, (index, item) in enumerate(items, start=1):
         fields: dict[str, FieldView] = {}
         for name in FIELDS:
             value = item.get(name)
-            confidence = _confidence_for(response, index, name)
+            confidence = _confidence_for(response, index, name, flat)
             fields[name] = FieldView(
                 value=value,
                 display=_display(value),
                 confidence=confidence,
                 level=confidence_level(confidence),
             )
-        cards.append(
-            MedicineCard(position=index + 1, title=_title(item), fields=fields, summary=_summary(item))
-        )
+        cards.append(MedicineCard(position=position, title=_title(item), fields=fields, summary=_summary(item)))
     return cards
+
+
+def _error_message(error: dict[str, Any]) -> str:
+    status, message = error.get("status"), error.get("message")
+    detail = ""
+    if isinstance(status, int) and not isinstance(status, bool):
+        detail = f"HTTP {status}"
+    if message not in (None, ""):
+        detail = f"{detail}: {message}" if detail else str(message)
+    return f"{ERROR_PREFIX} ({detail})" if detail else ERROR_PREFIX
 
 
 def normalize_fixture(fixture: dict[str, Any], sample_id: str | None = None) -> SampleView:
     """Turn a recorded fixture into the view the Setup page shows. Never alters a value.
 
     The route passes the id it looked the file up by; otherwise the fixture's own id is used.
+    A recorded error is shown as recorded: no cards, no substitute data (D-14).
     """
     sample_id = sample_id or str(fixture.get("sample_id") or "")
+    label = sample_label(sample_id)
+    provenance = _provenance(fixture)
+    error = fixture.get("error")
+    if error:
+        error = error if isinstance(error, dict) else {"message": str(error)}
+        return SampleView(
+            sample_id=sample_id,
+            label=label,
+            status="error",
+            message=_error_message(error),
+            provenance=provenance,
+            medicines=[],
+        )
     return SampleView(
         sample_id=sample_id,
-        label=sample_label(sample_id),
+        label=label,
         status="ok",
         message=None,
-        provenance=_provenance(fixture),
-        medicines=_cards(fixture.get("response")),
+        provenance=provenance,
+        medicines=_cards(fixture),
     )
