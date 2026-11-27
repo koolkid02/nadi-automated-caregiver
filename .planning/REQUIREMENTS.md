@@ -157,13 +157,75 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (filled by roadmapper) | | |
+| INFRA-01 | Phase 1 | Pending |
+| INFRA-02 | Phase 1 | Pending |
+| INFRA-03 | Phase 4 | Pending |
+| INFRA-04 | Phase 3 | Pending |
+| INFRA-05 | Phase 1 | Pending |
+| PROF-01 | Phase 1 | Pending |
+| PROF-02 | Phase 1 | Pending |
+| PROF-03 | Phase 1 | Pending |
+| RX-01 | Phase 2 | Pending |
+| RX-02 | Phase 2 | Pending |
+| RX-03 | Phase 1 | Pending |
+| RX-04 | Phase 2 | Pending |
+| RX-05 | Phase 2 | Pending |
+| CONF-01 | Phase 2 | Pending |
+| CONF-02 | Phase 2 | Pending |
+| CONF-03 | Phase 2 | Pending |
+| CONF-04 | Phase 2 | Pending |
+| CONF-05 | Phase 2 | Pending |
+| CONF-06 | Phase 2 | Pending |
+| CONF-07 | Phase 2 | Pending |
+| CONF-08 | Phase 2 | Pending |
+| SCHED-01 | Phase 2 | Pending |
+| SCHED-02 | Phase 2 | Pending |
+| SCHED-03 | Phase 2 | Pending |
+| SCHED-04 | Phase 2 | Pending |
+| SCHED-05 | Phase 2 | Pending |
+| SCHED-06 | Phase 2 | Pending |
+| CALL-01 | Phase 1 | Pending |
+| CALL-02 | Phase 3 | Pending |
+| CALL-03 | Phase 3 | Pending |
+| CALL-04 | Phase 3 | Pending |
+| CALL-05 | Phase 3 | Pending |
+| CALL-06 | Phase 3 | Pending |
+| CALL-07 | Phase 3 | Pending |
+| CALL-08 | Phase 3 | Pending |
+| CALL-09 | Phase 3 | Pending |
+| CALL-10 | Phase 3 | Pending |
+| CALL-11 | Phase 3 | Pending |
+| ESC-01 | Phase 3 | Pending |
+| ESC-02 | Phase 3 | Pending |
+| ASK-01 | Phase 3 | Pending |
+| ASK-02 | Phase 3 | Pending |
+| ASK-03 | Phase 3 | Pending |
+| ASK-04 | Phase 3 | Pending |
+| ASK-05 | Phase 3 | Pending |
+| ASK-06 | Phase 3 | Pending |
+| ASK-07 | Phase 3 | Pending |
+| ASK-08 | Phase 3 | Pending |
+| ASK-09 | Phase 3 | Pending |
+| ASK-10 | Phase 3 | Pending |
+| SAFE-01 | Phase 3 | Pending |
+| SAFE-02 | Phase 2 | Pending |
+| VOICE-01 | Phase 2 | Pending |
+| VOICE-02 | Phase 2 | Pending |
+| VOICE-03 | Phase 2 | Pending |
+| DASH-01 | Phase 3 | Pending |
+| DASH-02 | Phase 2 | Pending |
+| DASH-03 | Phase 3 | Pending |
+| EVAL-01 | Phase 4 | Pending |
+| EVAL-02 | Phase 4 | Pending |
+| EVAL-03 | Phase 4 | Pending |
+| EVAL-04 | Phase 4 | Pending |
+| EVAL-05 | Phase 4 | Pending |
 
 **Coverage:**
 - v1 requirements: 63 total
-- Mapped to phases: 0
-- Unmapped: 63 ⚠️
+- Mapped to phases: 63 (Phase 1: 8, Phase 2: 23, Phase 3: 26, Phase 4: 6)
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-11-27*
-*Last updated: 2026-11-27 after initial definition*
+*Last updated: 2026-11-27 after roadmap creation*

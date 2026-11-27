@@ -1,0 +1,98 @@
+# Roadmap: Nadi
+
+## Overview
+
+Four days, four vertical slices, one per day from Fri 27 to Mon 30 Nov 2026 (code freeze Mon 2 PM IST, deadline 11:59 PM IST). Each phase ends with something you can click through in the browser. Phase 1 makes a no-keys `docker compose up` open a working shell: demo badge, patient profile, a sample prescription, and a simulated phone that rings. Phase 2 delivers the core value: photo, voice read-back and correction, then a confirmed, unit-tested schedule. Phase 3 brings the patient side to life with welcome, meal check-in and dose calls in English and Hindi, plus escalation, Ask Nadi, warning words and the caregiver dashboard. Phase 4 measures and packages what was built so every deck claim is backed by code or a test. Tamil, Kannada and real telephony are v2 and are not in this roadmap.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3, 4): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Skeleton + Demo Mode** - A no-keys `docker compose up` opens "Nadi — demo mode" with profile, sample prescriptions, time travel and a simulated phone that rings (Fri 27 Nov)
+- [ ] **Phase 2: Setup Flow** - Photo to matched medicines to voice read-back and correction to a confirmed, unit-tested schedule (Sat 28 Nov)
+- [ ] **Phase 3: Calls, Ask Nadi & Dashboard** - Welcome, meal check-in and dose calls in English and Hindi, escalation, Ask Nadi, warning words and the caregiver dashboard (Sun 29 Nov)
+- [ ] **Phase 4: Ship** - Eval script, README, claims table and a fresh-clone test before the 2 PM IST code freeze (Mon 30 Nov)
+
+## Phase Details
+
+### Phase 1: Skeleton + Demo Mode
+**Goal**: A judge with no API keys runs one command and clicks through a working Nadi shell: demo badge, patient profile, a sample prescription, and a simulated phone that rings when time-travelled to the next meal slot
+**Mode:** mvp
+**Depends on**: Nothing (first phase)
+**Target day**: Fri 27 Nov
+**Requirements**: INFRA-01, INFRA-02, INFRA-05, PROF-01, PROF-02, PROF-03, RX-03, CALL-01
+**Success Criteria** (what must be TRUE):
+  1. On a fresh clone with no `.env`, `docker compose up` opens `localhost:8000` showing "Nadi — demo mode", with a badge marking vision, speech-to-text, text-to-speech and LLM each as demo (each turns live when its key is present), and links to the Setup, Phone and Dashboard pages
+  2. On a phone-sized browser the caregiver can save a patient profile (name, phone, English or Hindi, caregiver name and phone, meal times prefilled 8:00 / 13:30 / 20:30 / 22:00, two separate consent boxes), and it is still there after a page reload
+  3. The caregiver can pick one of the 3 self-made sample prescriptions (printed, neat handwriting, messy) and see the photo next to its recorded extraction output
+  4. Pressing "time travel" moves the clock to the next meal slot, the real scheduler picks it up, the simulated phone rings, the patient taps Answer, hears Nadi speak a test line, and taps a reply that the app shows as received
+  5. Day-1 live probe results are saved in `.planning/` with a go or fallback decision for each: Sarvam Document AI extract on the 3 samples (output shape, per-field confidence, latency), Saaras on audio recorded in the browser (Chrome desktop, Android Chrome, iPhone Safari), and Bulbul English and Hindi speakers
+**Also builds**: SQLite on the `nadi-data` volume, clock with persisted time-travel offset, single 5 s scheduler tick, provider interfaces (Vision, STT, TTS, LLM, Telephony) with demo implementations, stubbed data files (`drugs.csv`, `shorthand.json`, `sound_alike.csv`, `phrases_{hi,en}.json`, `warning_words.json`, `intents_*.json`), `.gitignore` / `.dockerignore` / `.env.example` in the first commit. Demo fixtures are the real recorded probe outputs.
+**Workflow**: `/gsd-plan-phase 1 --skip-research --skip-verify`; YOLO mode for this phase only
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 2: Setup Flow
+**Goal**: A caregiver turns a prescription photo into a correct, confirmed dose schedule by listening to Nadi read each medicine back in English or Hindi and confirming or correcting it by voice or tap (the core value, end to end)
+**Mode:** mvp
+**Depends on**: Phase 1
+**Target day**: Sat 28 Nov
+**Requirements**: RX-01, RX-02, RX-04, RX-05, CONF-01, CONF-02, CONF-03, CONF-04, CONF-05, CONF-06, CONF-07, CONF-08, SCHED-01, SCHED-02, SCHED-03, SCHED-04, SCHED-05, SCHED-06, VOICE-01, VOICE-02, VOICE-03, SAFE-02, DASH-02
+**Success Criteria** (what must be TRUE):
+  1. The caregiver uploads or takes a prescription photo (live) or picks a sample (demo) and sees every medicine with brand, strength, form, dose count, pattern, food relation and duration, each with its confidence, plus the matched generic ingredients (including FDC composition); a name not in `drugs.csv` is flagged "I can't find that name", never guessed
+  2. Nadi reads each medicine aloud, one at a time, in the caregiver's language (English or Hindi) beside the photo; the caregiver holds to talk (up to 15 s) and says "correct / haan / theek hai" or a correction like "500, not 650", "afternoon also" or "5 days" (or types or taps instead), and Nadi reads the updated medicine back
+  3. Nadi never guesses: low-confidence, unmatched or sound-alike fields are asked as a closed choice ("500 or 650?") that a bare "yes" cannot pass, a missing duration is asked ("ongoing" is accepted), and unsupported patterns (weekly, tapering, insulin, drops, syrups) get "I can't schedule this — please ask your doctor or pharmacist"
+  4. If two medicines share an ingredient, Nadi speaks only the caution ("Two medicines contain paracetamol — please confirm with your doctor"); the caregiver then confirms a summary whose dose times come from the patient's meal times in IST (grouped per meal slot, SOS with no reminder and a one-time explanation, end dates shown), the dashboard lists upcoming doses, and the photo is deleted
+  5. Running the tests shows the schedule engine passing the hand-written expectation table (including under a UTC container clock), and shows that Aadhaar, PAN, ABHA, mobile numbers and the patient's name are removed from any text before it reaches the LLM
+**Workflow**: `/gsd-plan-phase 2` (research on, plan check on); interactive mode
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 3: Calls, Ask Nadi & Dashboard
+**Goal**: The patient gets safe, warm calls in English or Hindi at the right times and can ask Nadi about this prescription any time; the caregiver sees what was confirmed and is alerted when doses are missed or a warning symptom is mentioned
+**Mode:** mvp
+**Depends on**: Phase 2
+**Target day**: Sun 29 Nov
+**Requirements**: CALL-02, CALL-03, CALL-04, CALL-05, CALL-06, CALL-07, CALL-08, CALL-09, CALL-10, CALL-11, ESC-01, ESC-02, ASK-01, ASK-02, ASK-03, ASK-04, ASK-05, ASK-06, ASK-07, ASK-08, ASK-09, ASK-10, SAFE-01, DASH-01, DASH-03, INFRA-04
+**Success Criteria** (what must be TRUE):
+  1. After the schedule is confirmed, the patient's phone rings with the welcome call: Nadi says it is an automated assistant set up by the family and asks the patient to agree before naming any medicine; "yes" leads to each medicine with plain timing and a safe purpose plus how dose calls and Ask Nadi work, while "no" (or later "stop calling me" / "band karo") stops all calls and notifies the caregiver
+  2. Time-travelling to a meal slot rings a conversational check-in ("Did you have your lunch?", then "What did you have?", then a warm scripted reply); "not eaten" reads out any before-food medicines and calls back once 30 minutes later, "eaten" leads to a dose call 30 minutes later that names each medicine due, how many to take and the food relation, and "taken" gets "Thank you" and is recorded
+  3. On a dose call, "not yet" gets one re-call after 15 minutes, "which one?" gets the brand and generic, "repeat" repeats, silence or an unclear reply is never recorded as taken (after 2 unclear replies tap buttons appear), and any warning word (breathing trouble, chest pain, swelling, bleeding, fainting) in any call or in Ask Nadi gets "Please see a doctor right now. If it is serious, call 108." plus a caregiver alert and a dashboard flag
+  4. The caregiver dashboard shows today's doses as "confirmed by patient on call", pending, missed or no response, and alerts that can be acknowledged; two missed slots in a row (dose call and re-call both ending without "taken") raise exactly one alert, and after a container restart nothing is lost and no call rings twice
+  5. In Ask Nadi, by voice or typing, the patient gets template answers from this prescription to "which tablet now?", "read me the strip" (Nadi repeats the brand it heard; only an exact match is "yes"), "before or after food?", "what is it for?", "I took it" and "how many days left?"; the caregiver can ask "Did Amma take her medicines today?"; anything else (missed dose, side effects, stopping, other medicines) gets "Please ask your doctor or pharmacist." (phrase lists first; the LLM only picks from the fixed intent list, live mode only)
+**Cut order if short**: ASK-08 (caregiver query) first, then ASK-07 (days left)
+**Workflow**: `/gsd-plan-phase 3` (research on, plan check on); interactive mode
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 4: Ship
+**Goal**: A judge can clone the public repo, run it with no keys, and check every claim in the deck against a number or test the code produces, all before the 2 PM IST code freeze on 30 Nov
+**Mode:** mvp
+**Depends on**: Phase 3
+**Target day**: Mon 30 Nov (code freeze 2 PM IST; deadline 11:59 PM IST)
+**Requirements**: INFRA-03, EVAL-01, EVAL-02, EVAL-03, EVAL-04, EVAL-05
+**Success Criteria** (what must be TRUE):
+  1. `python scripts/eval.py` prints per-field extraction accuracy on the 3 sample prescriptions before and after voice confirmation, intent accuracy on 30 labelled utterances (deterministic and LLM fallback reported separately, n stated), a pass for the schedule tests and the drug-matcher negative set (sound-alike and subset names), and p50/p95 latency per stage on the live path
+  2. The README (written by voice) explains how to run and try the demo, both the README and `.env.example` list every environment variable, and a secret scan of the repo and its git history finds no key
+  3. A claims table maps every deck claim to the code or test that proves it, and any claim without proof is dropped from the deck
+  4. A fresh clone from GitHub with no `.env` runs `docker compose up --build` and the full demo path works end to end: sample prescription, voice confirmation, welcome call, dose call, Ask Nadi and caregiver adherence
+**Workflow**: `/gsd-plan-phase 4 --skip-research --skip-verify`; interactive mode; fixes found after Phase 3 go through `/gsd-quick`. Deck and video are outside GSD.
+**Plans**: TBD
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Skeleton + Demo Mode | 0/TBD | Not started | - |
+| 2. Setup Flow | 0/TBD | Not started | - |
+| 3. Calls, Ask Nadi & Dashboard | 0/TBD | Not started | - |
+| 4. Ship | 0/TBD | Not started | - |
+
+**Coverage:** 63/63 v1 requirements mapped (see REQUIREMENTS.md Traceability)
