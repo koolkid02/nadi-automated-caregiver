@@ -1,5 +1,7 @@
+import asyncio
+import copy
+import hashlib
 import json
-import shutil
 from pathlib import Path
 
 import pytest
@@ -158,3 +160,221 @@ def test_unreadable_fixture_file_is_an_error_view_not_a_crash(api, data_dir):
     body = api.get("/api/samples/printed").json()
     assert body["status"] == "error"
     assert body["medicines"] == []
+
+
+# -- Task 2: every recorded shape, and the demo Vision provider ---------------
+
+DEMO_MESSAGE = "Demo mode: pick one of the sample prescriptions, or add an API key to read your own."
+
+
+def _confidences(view):
+    return [{name: f.confidence for name, f in card.fields.items()} for card in view.medicines]
+
+
+def _array_fixture_with_annotations(annotations):
+    fixture = json.loads(SYNTHETIC.read_text(encoding="utf-8"))
+    fixture["response"]["annotations"] = annotations
+    return fixture
+
+
+def _dotted(prefix_fmt):
+    nested = json.loads(SYNTHETIC.read_text(encoding="utf-8"))["response"]["annotations"]["medicines"]
+    return {
+        prefix_fmt.format(i=i, name=name): spec
+        for i, medicine in enumerate(nested)
+        for name, spec in medicine.items()
+    }
+
+
+@pytest.mark.parametrize("fmt", ["medicines[{i}].{name}", "medicines.{i}.{name}"])
+def test_dotted_annotation_keys_give_the_same_confidences_as_nested(fmt):
+    nested = normalize_fixture(json.loads(SYNTHETIC.read_text(encoding="utf-8")))
+    dotted = normalize_fixture(_array_fixture_with_annotations(_dotted(fmt)))
+    assert _confidences(dotted) == _confidences(nested)
+    assert dotted.medicines[0].fields["brand"].level == "high"
+
+
+def _flat_fixture(annotations):
+    result = {}
+    slots = [
+        ("Dolo 650", "650", "tablet", 1, "1-0-1", "PC", 5),
+        ("Pan 40", "40 mg", "tablet", 1, "1-0-0", "AC", 14),
+        (None, None, None, None, None, None, None),
+        ("Combiflam", None, "tablet", 1, "SOS", "PC", None),
+    ]
+    for number, values in enumerate(slots, start=1):
+        for name, value in zip(FIELDS, values):
+            result[f"m{number}_{name}"] = value
+    return {
+        "fixture_version": 1,
+        "sample_id": "neat",
+        "provenance": {"kind": "recorded", "provider": "sarvam-docai", "schema_variant": "flat"},
+        "response": {"result": result, "annotations": annotations},
+        "error": None,
+    }
+
+
+def test_flat_schema_gives_one_card_per_non_empty_slot_in_slot_order():
+    annotations = {
+        "m1_brand": {"confidence": 0.9, "sources": []},
+        "m2_brand": 0.55,  # a bare number is accepted too
+        "m4_brand": {"confidence": 0.2},
+        "m4_strength": {"confidence": 0},
+    }
+    view = normalize_fixture(_flat_fixture(annotations))
+    assert [c.title for c in view.medicines] == ["Dolo 650", "Pan 40", "Combiflam"]
+    assert [c.position for c in view.medicines] == [1, 2, 3]
+    assert view.medicines[0].fields["brand"].level == "high"
+    assert view.medicines[1].fields["brand"].confidence == 0.55
+    assert view.medicines[2].fields["brand"].level == "low"
+    assert view.medicines[2].fields["strength"].display == "not read"
+    assert view.medicines[0].fields["pattern"].level == "none"  # no annotation for it: not invented
+
+
+def test_flat_schema_is_detected_from_m1_keys_when_variant_is_not_recorded():
+    fixture = _flat_fixture({})
+    del fixture["provenance"]["schema_variant"]
+    assert len(normalize_fixture(fixture).medicines) == 3
+
+
+def test_recorded_error_becomes_an_error_view_with_no_cards():
+    fixture = _array_fixture_with_annotations({})
+    fixture["response"] = None
+    fixture["error"] = {"status": 400, "message": "Unsupported file"}
+    view = normalize_fixture(fixture)
+    assert view.status == "error"
+    assert view.message == "Recorded result: extraction failed (HTTP 400: Unsupported file)"
+    assert view.medicines == []
+
+
+def test_recorded_error_without_http_status_still_reads_honestly():
+    fixture = _array_fixture_with_annotations({})
+    fixture["response"] = None
+    fixture["error"] = {"status": None, "message": "Document AI job job-1 not finished after 90s"}
+    view = normalize_fixture(fixture)
+    assert view.status == "error"
+    assert "Document AI job job-1 not finished after 90s" in view.message
+    assert "HTTP None" not in view.message
+
+
+def test_error_view_is_served_by_the_api(api, data_dir):
+    def make_error(fixture):
+        fixture["response"] = None
+        fixture["error"] = {"status": 400, "message": "Unsupported file"}
+
+    _install(data_dir, mutate=make_error)
+    body = api.get("/api/samples/printed").json()
+    assert body["status"] == "error"
+    assert body["message"] == "Recorded result: extraction failed (HTTP 400: Unsupported file)"
+    assert body["medicines"] == []
+
+
+def test_no_annotations_means_every_level_is_none_and_nothing_is_invented():
+    fixture = json.loads(SYNTHETIC.read_text(encoding="utf-8"))
+    del fixture["response"]["annotations"]
+    view = normalize_fixture(fixture)
+    assert len(view.medicines) == 3
+    for card in view.medicines:
+        for field in card.fields.values():
+            assert field.level == "none"
+            assert field.confidence is None
+
+
+@pytest.mark.parametrize("bad", [1.7, -0.2, True, "0.9", None, {"confidence": "high"}])
+def test_a_confidence_that_is_not_a_zero_to_one_number_is_not_given(bad):
+    fixture = json.loads(SYNTHETIC.read_text(encoding="utf-8"))
+    fixture["response"]["annotations"]["medicines"][0]["brand"] = bad
+    assert normalize_fixture(fixture).medicines[0].fields["brand"].level == "none"
+
+
+def test_fixture_values_are_never_corrected():
+    fixture = json.loads(SYNTHETIC.read_text(encoding="utf-8"))
+    fixture["response"]["result"]["medicines"][0]["brand"] = "Dolo 65O"  # an OCR slip stays as recorded
+    view = normalize_fixture(fixture)
+    assert view.medicines[0].fields["brand"].value == "Dolo 65O"
+    assert view.medicines[0].fields["brand"].display == "Dolo 65O"
+
+
+def test_medicine_order_is_the_arrays_order_not_sorted():
+    fixture = json.loads(SYNTHETIC.read_text(encoding="utf-8"))
+    fixture["response"]["result"]["medicines"].reverse()
+    fixture["response"]["annotations"]["medicines"].reverse()
+    assert [c.title for c in normalize_fixture(fixture).medicines] == ["Combiflam", "Pan 40", "Dolo 650"]
+
+
+# RecordedVisionProvider: canned output for the three samples only (T-01-22).
+
+
+def _demo():
+    # Imported on use so the viewer tests above still run if the provider module is broken.
+    from app.providers import demo_vision
+
+    return demo_vision
+
+
+def _provider_for(data_dir, with_hash=None):
+    def add_hash(fixture):
+        if with_hash:
+            fixture["provenance"]["image_sha256"] = hashlib.sha256(with_hash).hexdigest()
+
+    fixture = _install(data_dir, "printed", mutate=add_hash)
+    return _demo().RecordedVisionProvider(data_dir), fixture
+
+
+def test_provider_returns_the_recorded_response_for_a_sample_id(data_dir):
+    provider, fixture = _provider_for(data_dir)
+    assert provider.name == "recorded"
+    assert asyncio.run(provider.extract(sample_id="printed")) == fixture["response"]
+
+
+def test_provider_refuses_an_unknown_sample_id(data_dir):
+    provider, _ = _provider_for(data_dir)
+    with pytest.raises(_demo().NotASampleError) as err:
+        asyncio.run(provider.extract(sample_id="other"))
+    assert str(err.value) == DEMO_MESSAGE
+
+
+def test_provider_refuses_a_sample_that_has_no_fixture_yet(data_dir):
+    provider, _ = _provider_for(data_dir)
+    with pytest.raises(_demo().NotASampleError):
+        asyncio.run(provider.extract(sample_id="neat"))
+
+
+def test_provider_matches_exact_image_bytes_by_sha256(data_dir):
+    photo = b"\xff\xd8 the printed sample photo"
+    provider, fixture = _provider_for(data_dir, with_hash=photo)
+    assert asyncio.run(provider.extract(image_bytes=photo)) == fixture["response"]
+
+
+def test_provider_refuses_any_other_bytes(data_dir):
+    photo = b"\xff\xd8 the printed sample photo"
+    provider, _ = _provider_for(data_dir, with_hash=photo)
+    for other in (photo + b"x", b"", b"someone's own prescription"):
+        with pytest.raises(_demo().NotASampleError) as err:
+            asyncio.run(provider.extract(image_bytes=other))
+        assert str(err.value) == DEMO_MESSAGE
+
+
+def test_provider_refuses_when_nothing_is_given_or_no_hash_is_recorded(data_dir):
+    provider, _ = _provider_for(data_dir)  # synthetic fixture carries no image_sha256
+    with pytest.raises(_demo().NotASampleError):
+        asyncio.run(provider.extract())
+    with pytest.raises(_demo().NotASampleError):
+        asyncio.run(provider.extract(image_bytes=b"anything"))
+
+
+def test_provider_never_returns_a_recorded_error_as_output(data_dir):
+    def make_error(fixture):
+        fixture["response"] = None
+        fixture["error"] = {"status": 400, "message": "Unsupported file"}
+
+    _install(data_dir, "printed", mutate=make_error)
+    with pytest.raises(_demo().NotASampleError):
+        asyncio.run(_demo().RecordedVisionProvider(data_dir).extract(sample_id="printed"))
+
+
+def test_viewer_js_has_zoom_overlay_that_closes_on_tap_or_escape(client):
+    js = client.get("/static/js/samples.js").text
+    assert "overlay" in js
+    assert "Escape" in js
+    assert "innerHTML" not in js
