@@ -41,7 +41,13 @@ async def time_travel(request: Request) -> dict:
         conn.close()
 
     state.clock.jump_to(slot.at + timedelta(seconds=1))
-    result = await tick(db_path=db_path, bus=state.bus, now=state.clock.now())
+    result = await tick(
+        db_path=db_path,
+        bus=state.bus,
+        now=state.clock.now(),
+        providers=getattr(state, "providers", None),
+        ref=getattr(state, "ref", None),
+    )
 
     payload = clock_payload(state.clock)
     state.bus.publish("clock.changed", payload)

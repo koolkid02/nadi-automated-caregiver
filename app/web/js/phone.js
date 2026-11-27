@@ -3,11 +3,16 @@
 // says; this module only shows captions and speaks them.
 // DOM is built with createElement/textContent only.
 import { onEvent, onReconnect } from "./sse.js";
+import { canRecord, startRecording } from "./recorder.js";
 
 const LANGUAGE_NAMES = { en: "English", hi: "Hindi" };
 const SPEECH_LANG = { en: "en-IN", hi: "hi-IN" };
 const IDLE_AFTER_MS = 4000;
 const VOICE_WAIT_MS = 1500;
+const MAX_RECORD_MS = 15000;
+// A safety net so a line that never reports "ended" cannot keep the mic disabled forever.
+const MAX_PLAY_MS = 30000;
+const VOICE_HINT = "Voice needs localhost or HTTPS — tap a reply instead";
 // A silent 0.1 s WAV. Playing it inside the Answer tap unlocks audio for later playback.
 const SILENT_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
@@ -81,13 +86,53 @@ function voiceFor(lang) {
   });
 }
 
-// Speaks one say item. Returns true if it was spoken, false if only the caption shows.
+// Plays one audio file to the end. Rejects if the file cannot be played.
+function playUrl(url) {
+  return new Promise((resolve, reject) => {
+    if (!audioEl) audioEl = new Audio();
+    const el = audioEl;
+    let timer = null;
+    const done = (err) => {
+      clearTimeout(timer);
+      el.removeEventListener("ended", onEnded);
+      el.removeEventListener("error", onError);
+      if (err) reject(err);
+      else resolve();
+    };
+    const onEnded = () => done();
+    const onError = () => done(new Error("audio error"));
+    el.addEventListener("ended", onEnded);
+    el.addEventListener("error", onError);
+    timer = setTimeout(() => done(), MAX_PLAY_MS);
+    el.src = url;
+    const p = el.play();
+    if (p && p.catch) p.catch((err) => done(err));
+  });
+}
+
+// Speaks the browser voice to the end (or until the safety timeout).
+function speakWithBrowserVoice(say, voice) {
+  return new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(say.text);
+    u.voice = voice;
+    u.lang = voice.lang || SPEECH_LANG[say.lang] || say.lang;
+    const timer = setTimeout(resolve, MAX_PLAY_MS);
+    const finish = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    u.onend = finish;
+    u.onerror = finish;
+    window.speechSynthesis.speak(u);
+  });
+}
+
+// Speaks one say item and waits for it to finish. Returns true if it was spoken,
+// false if only the caption shows. Order (D-06): the Bulbul audio_url, else the browser voice.
 async function speak(say) {
   if (say.audio_url) {
     try {
-      if (!audioEl) audioEl = new Audio();
-      audioEl.src = say.audio_url;
-      await audioEl.play();
+      await playUrl(say.audio_url);
       return true;
     } catch (err) {
       console.error(err);
@@ -95,10 +140,7 @@ async function speak(say) {
   }
   const voice = await voiceFor(say.lang);
   if (!voice) return false;
-  const u = new SpeechSynthesisUtterance(say.text);
-  u.voice = voice;
-  u.lang = voice.lang || SPEECH_LANG[say.lang] || say.lang;
-  window.speechSynthesis.speak(u);
+  await speakWithBrowserVoice(say, voice);
   return true;
 }
 
@@ -180,8 +222,22 @@ async function renderActive(call, turn) {
   for (const label of turn.quick_replies) {
     replies.append(button(label, "btn--primary", () => onReply(call, label, card, lines, replies)));
   }
+  let mic = null;
+  if (canRecord()) {
+    mic = node("button", "mic-btn", "Hold to talk");
+    mic.type = "button";
+    mic.disabled = true; // half-duplex: no recording while Nadi is speaking
+    const countdown = node("span", "countdown", "");
+    countdown.setAttribute("aria-live", "off");
+    replies.append(mic, countdown);
+    wireMic(call, mic, countdown, card, lines, replies);
+  } else {
+    card.append(node("p", "hint", VOICE_HINT));
+  }
   card.append(replies);
   await showAndSpeak(lines, turn.say);
+  // The call may have ended or moved on while Nadi was speaking.
+  if (mic && current && current.id === call.id && current.state === "active") mic.disabled = false;
 }
 
 // ---- actions -------------------------------------------------------------
@@ -213,8 +269,26 @@ async function onDecline(call) {
   }
 }
 
+// Shows what was received and plays Nadi's closing line, then returns to idle.
+async function finishCall(call, turn, lines, replies) {
+  current = { id: call.id, state: "ended" };
+  replies.remove();
+  const rec = turn.received;
+  let note = "Reply received";
+  if (rec) {
+    note = rec.kind === "voice" && rec.text ? "You said: " + rec.text : rec.note + (rec.text ? ": " + rec.text : "");
+  }
+  lines.append(node("p", "call-card__status", note));
+  await showAndSpeak(lines, turn.say);
+  idleLater();
+}
+
+function setReplyControls(replies, disabled) {
+  for (const b of replies.querySelectorAll("button")) b.disabled = disabled;
+}
+
 async function onReply(call, value, card, lines, replies) {
-  for (const b of replies.querySelectorAll("button")) b.disabled = true;
+  setReplyControls(replies, true);
   try {
     const res = await fetch("/api/calls/" + call.id + "/reply", {
       method: "POST",
@@ -222,19 +296,98 @@ async function onReply(call, value, card, lines, replies) {
       body: JSON.stringify({ type: "choice", value }),
     });
     if (!res.ok) throw new Error("reply " + res.status);
-    const turn = await res.json();
-    current = { id: call.id, state: "ended" };
-    replies.remove();
-    const rec = turn.received;
-    const note = rec ? rec.note + (rec.text ? ": " + rec.text : "") : "Reply received";
-    lines.append(node("p", "call-card__status", note));
-    await showAndSpeak(lines, turn.say);
-    idleLater();
+    await finishCall(call, await res.json(), lines, replies);
   } catch (err) {
     console.error(err);
-    for (const b of replies.querySelectorAll("button")) b.disabled = false;
+    setReplyControls(replies, false);
     card.append(node("p", "notice", "Could not send the reply. Try again."));
   }
+}
+
+async function sendVoice(call, recorded) {
+  const form = new FormData();
+  form.append("audio", recorded.blob, "rec." + recorded.ext);
+  form.append("duration_ms", String(recorded.durationMs));
+  const res = await fetch("/api/calls/" + call.id + "/reply-voice", { method: "POST", body: form });
+  if (!res.ok) throw new Error("reply-voice " + res.status);
+  return res.json();
+}
+
+// Hold to talk. `pressed` guards against releasing before the microphone has opened.
+function wireMic(call, mic, countdown, card, lines, replies) {
+  let pressed = false;
+  let recording = null;
+
+  async function begin() {
+    if (pressed || mic.disabled) return;
+    pressed = true;
+    try {
+      const controller = await startRecording({
+        maxMs: MAX_RECORD_MS,
+        onTick: (remaining) => {
+          countdown.textContent = Math.ceil(remaining / 1000) + " s left";
+          if (remaining <= 0) end(); // the 15 s cap: send what was recorded
+        },
+      });
+      if (!pressed) {
+        // Released while the permission prompt was open: nothing to send.
+        controller.cancel();
+        countdown.textContent = "";
+        return;
+      }
+      recording = controller;
+      mic.classList.add("mic-btn--recording");
+      mic.textContent = "Recording... release to send";
+    } catch (err) {
+      pressed = false;
+      console.error(err);
+      card.append(
+        node(
+          "p",
+          "notice",
+          err && err.name === "NotAllowedError"
+            ? "Microphone permission was denied. Tap a reply instead."
+            : "Could not start recording. Tap a reply instead.",
+        ),
+      );
+    }
+  }
+
+  async function end() {
+    pressed = false;
+    if (!recording) return;
+    const controller = recording;
+    recording = null;
+    mic.classList.remove("mic-btn--recording");
+    mic.textContent = "Hold to talk";
+    countdown.textContent = "";
+    setReplyControls(replies, true);
+    try {
+      const turn = await sendVoice(call, await controller.stop());
+      await finishCall(call, turn, lines, replies);
+    } catch (err) {
+      console.error(err);
+      setReplyControls(replies, false);
+      card.append(node("p", "notice", "Could not send the voice reply. Try again or tap a reply."));
+    }
+  }
+
+  mic.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    begin();
+  });
+  for (const name of ["pointerup", "pointerleave", "pointercancel"]) {
+    mic.addEventListener(name, end);
+  }
+  mic.addEventListener("keydown", (event) => {
+    if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+      event.preventDefault();
+      begin();
+    }
+  });
+  mic.addEventListener("keyup", (event) => {
+    if (event.key === " " || event.key === "Enter") end();
+  });
 }
 
 // ---- server sync ---------------------------------------------------------

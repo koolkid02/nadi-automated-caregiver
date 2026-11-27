@@ -20,8 +20,9 @@ import app.api as api_package
 from app.calls.bus import EventBus
 from app.calls.orchestrator import tick
 from app.clock import Clock
-from app.config import Settings, has_sarvam_key
+from app.config import Settings
 from app.db.connection import init_db
+from app.providers.registry import build_providers, log_providers
 from app.refdata.loader import get_reference_data
 
 log = logging.getLogger("nadi")
@@ -42,7 +43,13 @@ def build_scheduler(app: FastAPI, settings: Settings) -> AsyncIOScheduler:
 
     async def tick_job() -> None:
         try:
-            await tick(db_path=settings.db_path, bus=app.state.bus, now=app.state.clock.now())
+            await tick(
+                db_path=settings.db_path,
+                bus=app.state.bus,
+                now=app.state.clock.now(),
+                providers=app.state.providers,
+                ref=getattr(app.state, "ref", None),
+            )
         except Exception:  # a failed tick must never stop the heartbeat
             log.exception("tick failed")
 
@@ -66,14 +73,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         logging.basicConfig(level=settings.log_level.upper())
         logging.getLogger().setLevel(settings.log_level.upper())
-        # Log presence only, never the value.
-        log.info("Sarvam key present: %s", "yes" if has_sarvam_key(settings) else "no")
         settings.nadi_runtime_dir.mkdir(parents=True, exist_ok=True)
         init_db(settings.db_path)
         app.state.settings = settings
         app.state.ref = get_reference_data(settings.nadi_data_dir)  # fails fast on bad data
         app.state.clock = Clock(db_path=settings.db_path)  # offset survives a restart
         app.state.bus = EventBus()
+        app.state.providers = build_providers(settings, app.state.bus)  # the only live-vs-demo switch
+        log_providers(settings, app.state.providers)
         app.state.scheduler = None
         if settings.nadi_scheduler_enabled:
             scheduler = build_scheduler(app, settings)
@@ -91,6 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.clock = Clock()
     app.state.bus = EventBus()
+    app.state.providers = build_providers(settings, app.state.bus)
     app.state.scheduler = None
     include_api_routers(app)
     app.mount("/static", StaticFiles(directory=_WEB), name="static")

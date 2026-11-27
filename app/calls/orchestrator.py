@@ -10,6 +10,8 @@ Events are published only after the transaction is committed, and no transaction
 ever held across an await.
 """
 
+import asyncio
+import logging
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -19,6 +21,10 @@ from app.calls.bus import EventBus
 from app.calls.slots import DEFAULT_MEAL_TIMES, MEAL_LABELS, Slot, latest_due_slot, next_meal_slot
 from app.db.connection import connect
 from app.db.repo import get_patient
+from app.providers.base import Providers
+from app.refdata.loader import ReferenceData, phrase
+
+log = logging.getLogger("nadi")
 
 RING_TIMEOUT = timedelta(seconds=30)
 SLOT_GRACE = timedelta(minutes=10)
@@ -87,7 +93,34 @@ def next_event_after(conn: sqlite3.Connection, now: datetime) -> Slot:
     return next_meal_slot(now, _meal_times(get_patient(conn)))
 
 
-async def tick(*, db_path: Path | str, bus: EventBus, now: datetime) -> TickResult:
+# Strong references so a prefetch task is not garbage-collected while it runs.
+_prefetch_tasks: set[asyncio.Task] = set()
+
+
+def _prefetch_test_call(providers: Providers, ref: ReferenceData, lang: str) -> None:
+    """Warm the live TTS cache for the opening line so Answer is instant (best effort)."""
+    if not providers.tts.live:
+        return
+
+    async def warm() -> None:
+        try:
+            await providers.tts.audio_url(phrase(ref, lang, "test_call"), lang)
+        except Exception:  # a failed warm-up only costs the browser-voice fallback
+            log.warning("tts prefetch failed")
+
+    task = asyncio.get_running_loop().create_task(warm())
+    _prefetch_tasks.add(task)
+    task.add_done_callback(_prefetch_tasks.discard)
+
+
+async def tick(
+    *,
+    db_path: Path | str,
+    bus: EventBus,
+    now: datetime,
+    providers: Providers | None = None,
+    ref: ReferenceData | None = None,
+) -> TickResult:
     conn = connect(db_path)
     try:
         expire_ringing(conn, bus, now)
@@ -120,8 +153,15 @@ async def tick(*, db_path: Path | str, bus: EventBus, now: datetime) -> TickResu
 
     if not inserted:
         return TickResult(False, None, "already_called")
-    bus.publish(
-        "call.incoming",
-        {"call_id": call_id, "kind": TEST_KIND, "language": patient["language"], "slot_label": slot.label},
-    )
+    if providers is not None:
+        if ref is not None:
+            _prefetch_test_call(providers, ref, patient["language"])
+        await providers.telephony.place_call(
+            call_id=call_id, kind=TEST_KIND, language=patient["language"], slot_label=slot.label
+        )
+    else:
+        bus.publish(
+            "call.incoming",
+            {"call_id": call_id, "kind": TEST_KIND, "language": patient["language"], "slot_label": slot.label},
+        )
     return TickResult(True, call_id, "rang")

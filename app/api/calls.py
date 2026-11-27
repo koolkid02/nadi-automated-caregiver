@@ -2,19 +2,27 @@
 
 import asyncio
 import json
+import logging
 import sqlite3
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from starlette.datastructures import UploadFile
 
+from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.calls.orchestrator import end_call, expire_ringing
 from app.calls.turns import TEST_CALL_QUICK_REPLIES, Received, TurnOut, closing_turn, opening_turn
 from app.clock import format_ist
 from app.db.connection import connect
 from app.db.repo import get_patient
+from app.providers.base import ProviderUnavailable
+from app.providers.sarvam.client import SarvamError
 from app.refdata.loader import ReferenceData, get_reference_data
+from app.voice import LANG_CODES
+
+log = logging.getLogger("nadi")
 
 router = APIRouter()
 
@@ -29,6 +37,14 @@ def _ref(request: Request) -> ReferenceData:
 
 def _open(request: Request) -> sqlite3.Connection:
     return connect(request.app.state.settings.db_path)
+
+
+async def _voiced(request: Request, turn: TurnOut) -> TurnOut:
+    """Fill every Say.audio_url from the TTS provider: committed or cached Bulbul audio, else None."""
+    tts = request.app.state.providers.tts
+    for say in turn.say:
+        say.audio_url = await tts.audio_url(say.text, say.lang)
+    return turn
 
 
 def _sse_frame(event: dict) -> str:
@@ -96,7 +112,8 @@ async def phone_state(request: Request) -> dict:
         "slot_label": row["slot_label"],
     }
     if row["state"] == "active":
-        call["turn"] = opening_turn(row["id"], _ref(request), row["language"]).model_dump()
+        opening = await _voiced(request, opening_turn(row["id"], _ref(request), row["language"]))
+        call["turn"] = opening.model_dump()
     return {"call": call}
 
 
@@ -124,7 +141,7 @@ async def answer_call(call_id: int, request: Request) -> TurnOut:
         conn.commit()
     finally:
         conn.close()
-    return turn
+    return await _voiced(request, turn)
 
 
 class ReplyIn(BaseModel):
@@ -162,7 +179,91 @@ async def reply_to_call(call_id: int, body: ReplyIn, request: Request) -> TurnOu
     finally:
         conn.close()
     state.bus.publish("call.ended", {"call_id": call_id, "outcome": "replied"})
-    return turn
+    return await _voiced(request, turn)
+
+
+@router.post("/api/calls/{call_id}/reply-voice")
+async def reply_voice(call_id: int, request: Request) -> TurnOut:
+    """The patient held the mic. The audio lives in memory only and is never stored.
+
+    The transcript, when there is one, is shown but not stored (call_turns.text stays
+    NULL), and a voice reply is never recorded as a specific answer such as OK.
+    """
+    state = request.app.state
+    declared = request.headers.get("content-length")
+    if declared is None:
+        raise HTTPException(status_code=411, detail="Content-Length is required.")
+    try:
+        declared_bytes = int(declared)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Bad Content-Length.") from None
+    if declared_bytes > MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Audio is larger than 2 MB.")
+
+    # Check the call before parsing the body so a ringing or ended call never reads audio.
+    conn = _open(request)
+    try:
+        _expire(request, conn)
+        row = _call_row(conn, call_id)
+        if row["state"] != "active":
+            raise HTTPException(status_code=409, detail="call is not active")
+        language = row["language"]
+    finally:
+        conn.close()
+
+    form = await request.form(max_files=1, max_fields=10)
+    try:
+        upload = form.get("audio")
+        if not isinstance(upload, UploadFile):
+            raise HTTPException(status_code=422, detail="Send the recording as multipart field 'audio'.")
+        audio = await upload.read(MAX_AUDIO_BYTES + 1)
+        if len(audio) > MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail="Audio is larger than 2 MB.")
+        mime = (upload.content_type or "").split(";", 1)[0].strip().lower()
+        ext = EXT_BY_MIME.get(mime)
+        if ext is None:
+            raise HTTPException(status_code=415, detail=f"Unsupported audio type {mime or '(none)'}.")
+    finally:
+        await form.close()
+
+    transcript_text: str | None = None
+    try:
+        transcript = await state.providers.stt.transcribe(
+            audio, file_name=f"rec.{ext}", content_type=mime, language_code=LANG_CODES[language]
+        )
+        text = (transcript.text if transcript else "").strip()
+        transcript_text = text or None  # an empty transcript is never shown as a reply
+    except (SarvamError, ProviderUnavailable) as exc:
+        log.warning("voice reply not transcribed status=%s", getattr(exc, "status", type(exc).__name__))
+    finally:
+        del audio  # in memory only; nothing was ever written
+
+    conn = _open(request)
+    try:
+        _expire(request, conn)
+        row = _call_row(conn, call_id)
+        if row["state"] != "active":
+            raise HTTPException(status_code=409, detail="call is not active")
+        now = state.clock.now()
+        now_iso = now.isoformat(timespec="microseconds")
+        received = Received(kind="voice", text=transcript_text, note="Voice reply received")
+        turn = closing_turn(call_id, _ref(request), language, received)
+        conn.execute(
+            "INSERT INTO call_turns (call_id, seq, speaker, intent, intent_source, text, created_at) "
+            "VALUES (?, 2, 'patient', 'voice', ?, NULL, ?)",
+            (call_id, "stt" if transcript_text else "none", now_iso),
+        )
+        conn.execute(
+            "INSERT INTO call_turns (call_id, seq, speaker, phrase_id, text, created_at) "
+            "VALUES (?, 3, 'nadi', ?, ?, ?)",
+            (call_id, turn.say[0].phrase_id, turn.say[0].text, now_iso),
+        )
+        end_call(conn, call_id, "replied", now, ("active",))
+        conn.commit()
+    finally:
+        conn.close()
+    state.bus.publish("call.ended", {"call_id": call_id, "outcome": "replied"})
+    return await _voiced(request, turn)
 
 
 @router.post("/api/calls/{call_id}/decline")
