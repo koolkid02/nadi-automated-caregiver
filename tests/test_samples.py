@@ -393,15 +393,119 @@ def test_vision_detail_claims_no_recorded_output_when_none_is_on_disk(api, data_
     assert "Recorded output for" not in detail
 
 
-def test_vision_detail_counts_the_fixtures_on_disk(api, data_dir):
-    _install(data_dir, "printed")
+def _as_recorded(fixture):
+    fixture["provenance"]["kind"] = "recorded"
+    fixture["provenance"]["provider"] = "sarvam-docai"
+
+
+def test_vision_detail_counts_recorded_fixtures_on_disk(api, data_dir):
+    _install(data_dir, "printed", mutate=_as_recorded)
     assert _vision_detail(api) == "Recorded output for 1 of 3 sample prescriptions"
+    _install(data_dir, "neat", mutate=_as_recorded)
+    _install(data_dir, "messy", mutate=_as_recorded)
+    assert _vision_detail(api) == "Recorded output for 3 of 3 sample prescriptions"
+
+
+def test_hand_written_fixtures_are_never_counted_as_recorded_output(api, data_dir):
+    _install(data_dir, "printed")  # the synthetic fixture is kind hand_written
+    detail = _vision_detail(api)
+    assert detail == "Hand-written fixtures for 1 of 3 sample prescriptions (not recorded output)"
+    assert "Recorded output for" not in detail
     _install(data_dir, "neat")
     _install(data_dir, "messy")
-    assert _vision_detail(api) == "Recorded output for 3 of 3 sample prescriptions"
+    detail = _vision_detail(api)
+    assert detail == "Hand-written fixtures for 3 of 3 sample prescriptions (not recorded output)"
+    assert "Recorded output for" not in detail
+
+
+def test_mixed_recorded_and_hand_written_fixtures_are_each_counted_honestly(api, data_dir):
+    _install(data_dir, "printed", mutate=_as_recorded)
+    _install(data_dir, "neat")
+    _install(data_dir, "messy")
+    assert _vision_detail(api) == (
+        "Recorded output for 1 of 3 sample prescriptions; hand-written fixtures for 2 (not recorded output)"
+    )
+
+
+def test_counts_only_look_at_the_kind_not_the_provider(data_dir):
+    from app.samples import hand_written_count, recorded_count
+
+    def odd(fixture):
+        fixture["provenance"]["kind"] = "synthetic"
+        fixture["provenance"]["provider"] = "sarvam-docai"
+
+    _install(data_dir, "printed", mutate=odd)
+    assert recorded_count(data_dir) == 0
+    assert hand_written_count(data_dir) == 1
 
 
 def test_a_recorded_error_or_unreadable_fixture_is_not_counted(api, data_dir):
     _install(data_dir, "printed", mutate=lambda f: f.update(error={"status": 500, "message": "boom"}))
     (data_dir / "samples" / "fixtures" / "neat.json").write_text("not json", encoding="utf-8")
     assert _vision_detail(api) == "Sample prescriptions: recorded output not yet available"
+
+
+# -- the committed hand-written fixtures, through the real data dir (D-16) ---------
+
+
+@pytest.fixture
+def real_api(tmp_path):
+    settings = Settings(
+        nadi_data_dir=Path("data"),
+        nadi_runtime_dir=tmp_path / "runtime",
+        sarvam_api_key="",
+        nadi_scheduler_enabled=False,
+    )
+    return TestClient(create_app(settings))
+
+
+def test_real_printed_sample_has_three_labelled_hand_written_cards(real_api):
+    body = real_api.get("/api/samples/printed").json()
+    assert body["status"] == "ok"
+    assert [m["title"] for m in body["medicines"]] == ["Dolo 650", "Pan 40", "Combiflam"]
+    assert body["provenance"]["label"] == HAND_WRITTEN
+    assert body["provenance"]["kind"] == "hand_written"
+    dolo = body["medicines"][0]["fields"]
+    assert dolo["strength"]["level"] == "medium" and dolo["strength"]["confidence"] == 0.55
+
+
+def test_real_samples_carry_the_deliberate_doubt_from_the_sample_scripts(real_api):
+    neat = real_api.get("/api/samples/neat").json()["medicines"]
+    assert [m["title"] for m in neat] == ["Glucomet 500", "Telma 40", "Atorva 10"]
+    assert neat[0]["fields"]["brand"]["level"] == "medium"  # the Glucomet misread
+    assert neat[1]["fields"]["food"]["value"] is None  # food-independent: nothing written
+    assert neat[2]["fields"]["duration_days"]["value"] is None  # missing Atorva duration
+    messy = real_api.get("/api/samples/messy").json()["medicines"]
+    assert [m["title"] for m in messy] == ["Augmentin 625 Duo", "Pan-D 40", "Shelcal 500"]
+    assert messy[0]["fields"]["pattern"]["level"] == "low"
+    assert messy[1]["fields"]["food"]["level"] == "medium"
+    assert all(f["level"] == "high" for f in messy[2]["fields"].values())
+    printed = real_api.get("/api/samples/printed").json()["medicines"]
+    assert printed[2]["fields"]["pattern"]["value"] == "SOS"
+    assert printed[2]["fields"]["duration_days"]["value"] is None
+
+
+@pytest.mark.parametrize("sample_id", ["printed", "neat", "messy"])
+def test_every_real_field_has_a_confidence_level(real_api, sample_id):
+    for card in real_api.get(f"/api/samples/{sample_id}").json()["medicines"]:
+        assert list(card["fields"]) == list(FIELDS)
+        assert all(f["confidence"] is not None and f["level"] != "none" for f in card["fields"].values())
+
+
+def test_real_capabilities_never_call_the_hand_written_fixtures_recorded(real_api):
+    detail = real_api.get("/api/capabilities").json()["capabilities"]["vision"]["detail"]
+    assert detail == "Hand-written fixtures for 3 of 3 sample prescriptions (not recorded output)"
+    assert "Recorded output for" not in detail
+
+
+def test_recorded_provider_still_answers_only_for_the_sample_ids(data_dir):
+    import shutil
+
+    shutil.copytree(Path("data") / "samples" / "fixtures", data_dir / "samples" / "fixtures", dirs_exist_ok=True)
+    provider = _demo().RecordedVisionProvider(data_dir)
+    assert asyncio.run(provider.extract(sample_id="printed"))["result"]["medicines"][0]["brand"] == "Dolo 650"
+    with pytest.raises(_demo().NotASampleError):
+        asyncio.run(provider.extract(sample_id="other"))
+    # no image_sha256 in a hand-written fixture, so no photo can ever match
+    with pytest.raises(_demo().NotASampleError):
+        asyncio.run(provider.extract(image_bytes=b"someone's own prescription"))

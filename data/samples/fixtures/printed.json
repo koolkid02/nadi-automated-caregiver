@@ -1,0 +1,83 @@
+{
+  "fixture_version": 1,
+  "sample_id": "printed",
+  "provenance": {
+    "kind": "hand_written",
+    "provider": "hand-written from data/samples/SAMPLE_SCRIPTS.md",
+    "endpoint": null,
+    "recorded_at": null,
+    "latency_ms": null,
+    "job_status": null,
+    "job_id": null,
+    "upload": null,
+    "schema_variant": "array",
+    "image_sha256": null,
+    "note": "Hand-written fixture with deliberately doubtful fields, written from data/samples/SAMPLE_SCRIPTS.md. It is not recorded output; replace it with recorded Document AI output when the probe runs."
+  },
+  "request_schema": {},
+  "response": {
+    "result": {
+      "medicines": [
+        {
+          "brand": "Dolo 650",
+          "strength": "650",
+          "form": "tablet",
+          "dose_count": 1,
+          "pattern": "1-0-1",
+          "food": "PC",
+          "duration_days": 5
+        },
+        {
+          "brand": "Pan 40",
+          "strength": "40 mg",
+          "form": "tablet",
+          "dose_count": 1,
+          "pattern": "1-0-0",
+          "food": "AC",
+          "duration_days": 14
+        },
+        {
+          "brand": "Combiflam",
+          "strength": null,
+          "form": "tablet",
+          "dose_count": 1,
+          "pattern": "SOS",
+          "food": "PC",
+          "duration_days": null
+        }
+      ]
+    },
+    "annotations": {
+      "medicines": [
+        {
+          "brand": {"confidence": 0.93},
+          "strength": {"confidence": 0.55},
+          "form": {"confidence": 0.9},
+          "dose_count": {"confidence": 0.88},
+          "pattern": {"confidence": 0.91},
+          "food": {"confidence": 0.87},
+          "duration_days": {"confidence": 0.86}
+        },
+        {
+          "brand": {"confidence": 0.91},
+          "strength": {"confidence": 0.88},
+          "form": {"confidence": 0.9},
+          "dose_count": {"confidence": 0.86},
+          "pattern": {"confidence": 0.89},
+          "food": {"confidence": 0.85},
+          "duration_days": {"confidence": 0.87}
+        },
+        {
+          "brand": {"confidence": 0.92},
+          "strength": {"confidence": 0.0},
+          "form": {"confidence": 0.89},
+          "dose_count": {"confidence": 0.86},
+          "pattern": {"confidence": 0.88},
+          "food": {"confidence": 0.86},
+          "duration_days": {"confidence": 0.0}
+        }
+      ]
+    }
+  },
+  "error": null
+}

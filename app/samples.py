@@ -131,17 +131,33 @@ def load_fixture(data_dir: Path | str, sample_id: str) -> dict[str, Any] | None:
     return data
 
 
-def recorded_count(data_dir: Path | str) -> int:
-    """How many samples have usable recorded output on disk (a fixture with a response and no error)."""
-    count = 0
+def _usable_kinds(data_dir: Path | str) -> list[str]:
+    """provenance.kind of every sample that has usable output on disk (a response and no error)."""
+    kinds: list[str] = []
     for sample_id, _label in SAMPLES:
         try:
             fixture = load_fixture(data_dir, sample_id)
         except ValueError:
             continue
         if fixture and not fixture.get("error") and fixture.get("response") is not None:
-            count += 1
-    return count
+            provenance = fixture.get("provenance")
+            kind = provenance.get("kind") if isinstance(provenance, dict) else None
+            kinds.append(kind if isinstance(kind, str) else "")
+    return kinds
+
+
+def recorded_count(data_dir: Path | str) -> int:
+    """How many samples have usable RECORDED output on disk.
+
+    Only provenance.kind exactly "recorded" counts: a hand-written fixture is
+    never recorded output, however complete it is (D-16, threat T-02-06).
+    """
+    return sum(1 for kind in _usable_kinds(data_dir) if kind == "recorded")
+
+
+def hand_written_count(data_dir: Path | str) -> int:
+    """How many samples have a usable fixture that is not recorded output (hand-written)."""
+    return sum(1 for kind in _usable_kinds(data_dir) if kind != "recorded")
 
 
 def list_samples(data_dir: Path | str) -> list[SampleTile]:

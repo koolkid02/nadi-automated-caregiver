@@ -12,7 +12,7 @@ import pytest
 from PIL import Image
 
 from app.refdata.loader import get_reference_data
-from app.samples import SAMPLES, fixture_path, image_path, normalize_fixture
+from app.samples import HAND_WRITTEN_LABEL, SAMPLES, fixture_path, image_path, normalize_fixture
 from app.voice import load_voice_config, speech_key
 
 DATA = Path("data")
@@ -96,17 +96,24 @@ def test_no_key_assignment_in_committed_demo_files():
 
 
 @pytest.mark.parametrize("sample_id", SAMPLE_IDS)
-def test_recorded_fixture_is_valid(sample_id):
+def test_sample_fixture_is_valid_and_labelled(sample_id):
     path = fixture_path(DATA, sample_id)
     if not path.is_file():
-        pytest.skip(f"no recorded fixture for {sample_id}: run {DOCAI_PROBE}")
+        pytest.skip(f"no fixture for {sample_id}: run {DOCAI_PROBE}")
     fixture = json.loads(path.read_text(encoding="utf-8"))
     assert fixture["fixture_version"] == 1
     assert fixture["sample_id"] == sample_id
-    assert fixture["provenance"]["kind"] == "recorded"
+    kind = fixture["provenance"]["kind"]
+    assert kind in ("recorded", "hand_written")
     view = normalize_fixture(fixture, sample_id)  # must not raise
     assert view.status in ("ok", "error")
-    if view.status == "ok":
+    if kind == "hand_written":
+        # D-16: a hand-written fixture is never passed off as recorded output.
+        assert view.status == "ok"
+        assert len(view.medicines) >= 1
+        assert view.provenance.label == HAND_WRITTEN_LABEL
+        assert fixture["provenance"].get("image_sha256") is None
+    elif view.status == "ok":
         assert len(view.medicines) >= 1
     assert KEY_NAME not in path.read_text(encoding="utf-8")
 

@@ -14,7 +14,7 @@ from typing import Literal
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.samples import SAMPLES, recorded_count
+from app.samples import SAMPLES, hand_written_count, recorded_count
 
 
 class Settings(BaseSettings):
@@ -99,8 +99,17 @@ def resolve_capabilities(settings: Settings) -> dict[str, CapabilityStatus]:
             if name == "vision" and not has_key:
                 # Claim only what is on disk (review WR-04).
                 recorded = recorded_count(settings.nadi_data_dir)
-                if recorded:
-                    detail = f"Recorded output for {recorded} of {len(SAMPLES)} sample prescriptions"
+                hand_written = hand_written_count(settings.nadi_data_dir)
+                total = len(SAMPLES)
+                if recorded and hand_written:
+                    detail = (
+                        f"Recorded output for {recorded} of {total} sample prescriptions; "
+                        f"hand-written fixtures for {hand_written} (not recorded output)"
+                    )
+                elif recorded:
+                    detail = f"Recorded output for {recorded} of {total} sample prescriptions"
+                elif hand_written:
+                    detail = f"Hand-written fixtures for {hand_written} of {total} sample prescriptions (not recorded output)"
         caps[name] = CapabilityStatus(mode=mode, label=_LABELS[name], detail=detail)
     return caps
 
