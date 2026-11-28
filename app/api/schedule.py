@@ -20,6 +20,7 @@ from app.clock import format_ist
 from app.db.connection import connect
 from app.db.repo import get_patient
 from app.rx import store
+from app.rx.machine import ADDED_LABEL
 from app.rx.readback import short_date, when_label
 from app.schedule.engine import RingGroup, upcoming
 
@@ -54,7 +55,9 @@ def _count_label(count: float, form: str | None) -> str:
 
 def _entry(row: dict[str, Any], **extra: Any) -> dict[str, Any]:
     kind = row["provenance_kind"]
-    return {"name": _name(row), "provenance_kind": kind, "provenance_label": store.provenance_label(kind), **extra}
+    # A medicine the caregiver typed in is not fixture data: it says so, as the summary card does (plan 02-06).
+    label = ADDED_LABEL if row["origin"] == "caregiver" else store.provenance_label(kind)
+    return {"name": _name(row), "provenance_kind": kind, "provenance_label": label, **extra}
 
 
 def _group(group: RingGroup, rows_by_id: dict[str, dict[str, Any]]) -> dict[str, Any]:

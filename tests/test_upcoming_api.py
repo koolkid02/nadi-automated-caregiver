@@ -166,6 +166,24 @@ def test_an_unsupported_medicine_is_not_scheduled_and_never_in_a_group(rx_client
     assert body["not_scheduled"][0]["provenance_label"] == HAND_WRITTEN
 
 
+def test_a_caregiver_added_medicine_is_labelled_as_added_not_as_a_fixture(rx_client, rx_env):
+    from app.db.connection import connect
+    from app.rx import store
+
+    rx_id = start_sample(rx_client, "printed")["prescription_id"]
+    extracted = _weekly_row(1, "Dolo 650", slots_json='[["breakfast", 1]]', start_date="2026-11-29", end_date="2026-12-05")
+    added = _weekly_row(2, "Vitamin D", slots_json='[["dinner", 1]]', start_date="2026-11-28", origin="caregiver")
+    conn = connect(rx_env.db_path)
+    try:
+        store.finalise(conn, rx_id, [extracted, added], "2026-11-28T15:00:00+05:30")
+    finally:
+        conn.close()
+    body = upcoming(rx_client)
+    labels = {m["name"]: m["provenance_label"] for g in body["groups"] for m in g["medicines"]}
+    assert labels == {"Vitamin D": "Added by caregiver", "Dolo 650": HAND_WRITTEN}
+    assert body["provenance_notes"] == ["Added by caregiver", HAND_WRITTEN]
+
+
 def test_the_served_dashboard_modules_show_the_provenance_note(rx_client):
     js = rx_client.get("/static/js/upcoming.js").text
     assert "provenance_label" in js and "provenance_notes" in js and "provenance-note" in js
