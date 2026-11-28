@@ -48,6 +48,7 @@ def run(matcher):
         dose=None,
         food_state="none",
         food=None,
+        positional=(),
     ):
         match = matcher.match(brand, strength)
         values = {"brand": brand, "strength": strength, "form": form, "dose_count": dose, "food": food}
@@ -60,6 +61,7 @@ def run(matcher):
             pattern_code=pattern_code,
             letter_code=letter,
             food_state=food_state,
+            positional_counts=positional,
         )
 
     return _run
@@ -338,3 +340,40 @@ def test_no_option_is_ever_a_bare_yes_and_non_brand_choices_have_two_or_more(run
 def test_doubt_module_does_not_import_the_schedule_package():
     source = (Path(__file__).resolve().parents[1] / "app" / "rx" / "doubt.py").read_text(encoding="utf-8")
     assert "app.schedule" not in source
+
+
+# ---- CR-02: below the threshold is asked for every field that carries a value ---------------------------
+
+
+def test_an_exact_brand_below_the_threshold_offers_the_family_and_its_partners(run):
+    d = only(run("Dolo 650", "650", conf={"brand": 0.3}), "brand")
+    assert d.reason == "low_confidence"
+    assert d.options[0].id == "brand:dolo" and d.options[-1] == NONE_OF_THESE
+    assert all(o.label.casefold() not in BARE_YES for o in d.options)
+
+
+def test_an_exact_brand_at_the_threshold_or_with_no_score_is_not_asked(run):
+    assert only(run("Dolo 650", "650", conf={"brand": 0.8}), "brand") is None
+    assert only(run("Dolo 650", "650", conf={}), "brand") is None  # None means "nothing to judge" here
+
+
+def test_a_single_strength_family_below_the_threshold_asks_its_one_strength(run):
+    d = only(run("Losar 50", "50", conf={"strength": 0.3}), "strength")
+    assert d == Doubt("strength", "low_confidence", (Option("strength:50", "50"),))
+    assert only(run("Losar 50", "50", conf={"strength": 0.9}), "strength") is None
+    assert only(run("Losar 50", None, conf={"strength": 0.0}), "strength") is None  # nothing was read, nothing to doubt
+
+
+def test_a_none_food_below_the_threshold_is_asked_only_when_something_was_written(run):
+    d = only(run("Dolo 650", "650", food_state="none", food="none", conf={"food": 0.3}), "food")
+    assert d is not None and d.reason == "low_confidence"
+    assert only(run("Dolo 650", "650", food_state="none", food=None, conf={"food": 0.0}), "food") is None
+
+
+def test_a_positional_dose_that_disagrees_asks_the_pattern_and_one_that_agrees_does_not(run):
+    asked = only(run("Losar 50", "50", dose=2, conf={"dose_count": 0.3}, positional=(1.0, 1.0)), "pattern")
+    assert asked is not None and asked.reason == "low_confidence" and asked.options[0].id == "pattern:1-0-1"
+    assert only(run("Losar 50", "50", dose=1, conf={"dose_count": 0.3}, positional=(1.0, 1.0)), "pattern") is None
+    assert only(run("Losar 50", "50", dose=2, conf={"dose_count": 0.9}, positional=(1.0, 1.0)), "pattern") is None
+    unreadable = only(run("Losar 50", "50", dose="half", conf={"dose_count": 0.3}, positional=(1.0,)), "pattern")
+    assert unreadable is not None  # a dose that cannot be read against the pattern is asked

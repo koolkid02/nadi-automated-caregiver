@@ -753,3 +753,108 @@ def test_the_llm_is_never_asked_at_a_pending_removal(ctx):
     import asyncio
 
     assert asyncio.run(propose(Boom(), utterance="remove", awaiting=pctx, medicine=None, redact=[], validate=lambda _p: True)) is None
+
+
+# -- CR-02: every field below the confidence threshold is asked, not only the ones the first version listed ------
+
+
+def cards_conf(med, **conf):
+    """One card whose per-field confidences are given; anything not named is confident (0.95)."""
+    base = {"brand": "Losar 50", "strength": "50", "form": "tablet", "dose_count": 1, "pattern": "1-0-0", "food": "PC", "duration_days": 15}
+    base.update(med)
+    scores = {k: conf.get(k, 0.95) if v is not None else 0.0 for k, v in base.items()}
+    return cards_from_response(
+        {"result": {"medicines": [base]}, "annotations": {"medicines": [{k: {"confidence": c} for k, c in scores.items()}]}}
+    )
+
+
+def one(ctx, med=None, lang="en", **conf):
+    return start(make_session(ctx, "hand", lang=lang, cards=cards_conf(med or {}, **conf)), ctx)
+
+
+def test_a_confident_card_goes_straight_to_the_read_back_and_a_bare_yes_confirms_it(ctx):
+    session, turn = one(ctx)
+    assert turn.awaiting.kind == "confirm"
+    assert texts(turn)[-1] == "Losar 50, one tablet, in the morning, after food, for 15 days. Is that correct?"
+    done, _turn = apply(session, ctx, "yes", "m1", type="intent")
+    assert done.medicines[0].status == "confirmed"
+
+
+def test_a_low_confidence_duration_is_asked_with_the_read_value_first_and_never_spoken_as_fact(ctx):
+    session, turn = one(ctx, duration_days=0.2)
+    assert turn.awaiting.kind == "duration" and turn.awaiting.field == "duration_days"
+    assert [o.id for o in turn.awaiting.options] == [
+        "duration:15", "duration:5", "duration:7", "duration:10", "duration:14", "duration:30", "duration:ongoing",
+    ]
+    assert [o.label for o in turn.awaiting.options][:2] == ["15 days", "5 days"]
+    assert not any("15 days" in t or "Is that correct" in t for t in texts(turn))
+    assert next(c for c in turn.view["medicines"] if c["id"] == "m1")["fields"]["duration_days"]["doubtful"] is True
+    # A bare yes cannot pass it; picking the read value (or another) does, and then the sentence says it.
+    again, said = apply(session, ctx, "yes", "m1", type="intent")
+    assert again.awaiting.kind == "duration" and again.medicines[0].status == "pending"
+    assert texts(said) == ["Please choose one: 15 days, 5 days, 7 days, 10 days, 14 days, 30 days or Ongoing."]
+    picked, turn = apply(session, ctx, "duration:15", "m1")
+    assert turn.awaiting.kind == "confirm" and texts(turn)[-1].endswith("for 15 days. Is that correct?")
+    other, turn = apply(session, ctx, "duration:7", "m1")
+    assert texts(turn)[-1].endswith("for 7 days. Is that correct?")
+
+
+def test_a_low_confidence_duration_can_be_answered_in_words_and_survives_a_language_switch(ctx):
+    session, turn = one(ctx, duration_days=0.2)
+    after, turn = say_words(session, ctx, "15 days")
+    assert after.medicines[0].fields["duration_days"].value == 15 and turn.awaiting.kind == "confirm"
+    hindi, turn = relocalise(session, "hi", ctx)
+    assert [o.label for o in turn.awaiting.options][:2] == ["15 दिन", "5 दिन"]
+
+
+def test_ongoing_read_with_low_confidence_leads_the_choice_too(ctx):
+    _session, turn = one(ctx, {"duration_days": "ongoing"}, duration_days=0.3)
+    assert turn.awaiting.kind == "duration" and turn.awaiting.options[0].id == "duration:ongoing"
+
+
+def test_a_confident_duration_is_not_asked(ctx):
+    _session, turn = one(ctx, duration_days=0.8)
+    assert turn.awaiting.kind == "confirm"  # the threshold is "below 0.8"
+
+
+def test_a_low_confidence_exact_brand_is_asked_with_its_family_and_a_bare_yes_cannot_pass(ctx):
+    session, turn = one(ctx, brand=0.3)
+    assert turn.awaiting.kind == "field" and turn.awaiting.field == "brand"
+    assert turn.awaiting.options[0].id.startswith("brand:") and turn.awaiting.options[-1].id == "brand:__none__"
+    assert "Losar 50" not in " ".join(texts(turn)[:-1])
+    again, _turn = apply(session, ctx, "yes", "m1", type="intent")
+    assert again.awaiting.kind == "field" and again.medicines[0].status == "pending"
+    picked, turn = apply(session, ctx, turn.awaiting.options[0].id, "m1")
+    assert turn.awaiting.kind == "confirm" and picked.medicines[0].matched_family is not None
+
+
+def test_a_low_confidence_strength_of_a_single_strength_family_is_asked(ctx):
+    session, turn = one(ctx, strength=0.3)
+    assert turn.awaiting.kind == "field" and turn.awaiting.field == "strength"
+    assert [o.id for o in turn.awaiting.options] == ["strength:50"]
+    again, _turn = apply(session, ctx, "yes", "m1", type="intent")
+    assert again.awaiting.kind == "field"
+    picked, turn = apply(session, ctx, "strength:50", "m1")
+    assert turn.awaiting.kind == "confirm"
+
+
+def test_a_low_confidence_none_food_is_asked_but_an_unwritten_one_is_not(ctx):
+    _session, turn = one(ctx, {"food": "none"}, food=0.3)
+    assert turn.awaiting.kind == "field" and turn.awaiting.field == "food"
+    _session, turn = one(ctx, {"food": None})
+    assert turn.awaiting.kind == "confirm"
+
+
+def test_a_positional_dose_that_disagrees_with_a_barely_legible_dose_asks_the_timing(ctx):
+    _session, turn = one(ctx, {"pattern": "1-0-1", "dose_count": 2}, dose_count=0.3)
+    assert turn.awaiting.kind == "field" and turn.awaiting.field == "pattern"
+    assert turn.awaiting.options[0].id == "pattern:1-0-1"
+    _session, turn = one(ctx, {"pattern": "1-0-1", "dose_count": 1}, dose_count=0.3)  # they agree: nothing to ask
+    assert turn.awaiting.kind == "confirm"
+
+
+def test_a_low_confidence_letter_pattern_dose_and_pattern_are_still_asked(ctx):
+    _session, turn = one(ctx, {"pattern": "BD"}, pattern=0.3)
+    assert turn.awaiting.field == "pattern"
+    _session, turn = one(ctx, {"pattern": "BD"}, dose_count=0.3)
+    assert turn.awaiting.field == "dose_count"

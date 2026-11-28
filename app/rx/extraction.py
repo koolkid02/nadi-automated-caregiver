@@ -14,7 +14,7 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Any
 
-from app.rx.doubt import Doubt, doubts_for
+from app.rx.doubt import CONFIDENCE_AT, Doubt, doubts_for
 from app.rx.ingredients import ingredient_names
 from app.rx.matcher import Match, normalise_brand
 from app.rx.model import Ctx, FieldState, Medicine
@@ -225,9 +225,36 @@ def to_medicines(cards: list[MedicineCard], ctx: Ctx) -> list[Medicine]:
     return medicines
 
 
+def duration_doubt(med: Medicine, ctx: Ctx) -> str | None:
+    """Why the duration must be asked: "missing" (none or unreadable, CONF-05), "low_confidence" (CR-02) or None.
+
+    An SOS or unsupported medicine has no course length. A value the caregiver settled is never asked again. A
+    duration read from the photo below the confidence threshold, or with no confidence at all (WR-06), is asked as a
+    closed choice that lists the value as read, never spoken as fact.
+    """
+    if med.is_sos or med.unsupported_reason is not None:
+        return None
+    state = med.fields["duration_days"]
+    if facts(med, ctx).duration is None:
+        return "missing"
+    if state.by_caregiver:
+        return None
+    return "low_confidence" if low_confidence(state) else None
+
+
 def needs_duration(med: Medicine, ctx: Ctx) -> bool:
-    """A scheduled medicine with no readable duration must be asked (CONF-05)."""
-    return not med.is_sos and med.unsupported_reason is None and facts(med, ctx).duration is None
+    """A scheduled medicine whose duration is missing, unreadable or barely legible must be asked (CONF-05, CR-02)."""
+    return duration_doubt(med, ctx) is not None
+
+
+def policy_confidence(state: FieldState) -> float | None:
+    """The confidence the doubt policy judges: the one read from the photo, else None ("nothing to judge")."""
+    return state.confidence
+
+
+def low_confidence(state: FieldState) -> bool:
+    confidence = policy_confidence(state)
+    return confidence is not None and confidence < CONFIDENCE_AT
 
 
 def medicine_doubts(med: Medicine, ctx: Ctx) -> list[Doubt]:
@@ -235,7 +262,7 @@ def medicine_doubts(med: Medicine, ctx: Ctx) -> list[Doubt]:
     match = match_for(med, ctx)
     f = facts(med, ctx)
     values = values_of(med)
-    confidences = {name: med.fields[name].confidence for name in FIELDS}
+    confidences = {name: policy_confidence(med.fields[name]) for name in FIELDS}
     letter_code = any(count is None for _meal, count in f.pattern.slots)
     pattern_status = "missing" if f.pattern.status == "missing" else "ok" if f.pattern.status in ("ok", "sos") else "other"
     food_state = {"unknown": "unknown", "none": "none"}.get(f.food, "set")
@@ -250,5 +277,6 @@ def medicine_doubts(med: Medicine, ctx: Ctx) -> list[Doubt]:
         pattern_code=f.pattern.code,
         letter_code=letter_code,
         food_state=food_state,
+        positional_counts=tuple(count for _meal, count in f.pattern.slots if count is not None),
     )
     return [d for d in doubts if not med.fields[d.field].by_caregiver]

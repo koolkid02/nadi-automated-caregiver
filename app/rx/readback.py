@@ -77,6 +77,7 @@ OPTION_LABELS: dict[str, dict[str, str]] = {
     },
 }
 _DAYS_LABEL = {"en": "{n} days", "hi": "{n} दिन"}
+_DAY_LABEL = {"en": "1 day", "hi": "1 दिन"}
 
 
 def fill(template: str, **slots: object) -> str:
@@ -97,6 +98,8 @@ def option_label(option_id: str, default: str, lang: str) -> str:
         return labels[option_id]
     if option_id.startswith("duration:"):
         days = option_id.split(":", 1)[1]
+        if days == "1":
+            return _DAY_LABEL.get(lang, _DAY_LABEL["en"])
         return _DAYS_LABEL.get(lang, _DAYS_LABEL["en"]).format(n=days) if days.isdigit() else default
     return default
 

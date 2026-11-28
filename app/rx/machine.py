@@ -20,6 +20,7 @@ from app.rx.doubt import DOSE_CHOICES, FOOD_CHOICES, NONE_OF_THESE, PATTERN_CHOI
 from app.rx.extraction import (
     Facts,
     facts,
+    duration_doubt,
     medicine_doubts,
     needs_duration,
     refresh,
@@ -87,6 +88,19 @@ DURATION_CHOICES: tuple[Option, ...] = (
     *(Option(f"duration:{days}", f"{days} days") for days in (5, 7, 10, 14, 30)),
     Option("duration:ongoing", "Ongoing"),
 )
+
+
+def duration_options(med: Medicine, ctx: Ctx) -> tuple[Option, ...]:
+    """The closed choice for the duration: the standard lengths, led by the value as read when it is only doubtful.
+
+    A missing duration has nothing to lead with. A barely legible one (CR-02) is offered first so one tap keeps it,
+    next to every other length and Ongoing; it is never spoken as fact and a bare yes cannot pick it.
+    """
+    read = facts(med, ctx).duration
+    if read is None or duration_doubt(med, ctx) != "low_confidence":
+        return DURATION_CHOICES
+    first = Option(f"duration:{read}", "Ongoing" if read == "ongoing" else f"{read} days")
+    return (first, *(option for option in DURATION_CHOICES if option.id != first.id))
 
 
 ADDED_LABEL = "Added by caregiver"
@@ -170,6 +184,7 @@ def view(session: Session, ctx: Ctx) -> dict[str, Any]:
     medicines = []
     for med in session.medicines:
         doubtful = {d.field for d in medicine_doubts(med, ctx)} if med.status == "pending" else set()
+        duration_marked = med.status == "pending" and duration_doubt(med, ctx) is not None
         fields = {}
         for name in FIELDS:
             state = med.fields[name]
@@ -182,7 +197,7 @@ def view(session: Session, ctx: Ctx) -> dict[str, Any]:
                 "confidence": state.confidence,
                 "level": confidence_level(state.confidence),
                 "source": state.source,
-                "doubtful": name in doubtful,
+                "doubtful": name in doubtful or (name == "duration_days" and duration_marked),
             }
         medicines.append(
             {
@@ -399,7 +414,7 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[S
             kind="duration",
             medicine_id=med.id,
             field="duration_days",
-            options=localise(DURATION_CHOICES, lang),
+            options=localise(duration_options(med, ctx), lang),
         )
         return lines
     said = sentence(med, lang, ctx, ask=True)
@@ -892,7 +907,7 @@ def _awaiting_options(s: Session, med: Medicine, ctx: Ctx) -> list[OptionOut]:
                 return localise(doubt.options, lang)
         return list(aw.options)  # the doubt is gone: leave the labels as they are rather than guess
     if aw.kind == "duration":
-        return localise(DURATION_CHOICES, lang)
+        return localise(duration_options(med, ctx), lang)
     if aw.kind == "change_field":
         fields = [f for f in _CHANGE_FIELDS if f != "strength" or med.matched_family is not None]
         return _options(fields, lang)
