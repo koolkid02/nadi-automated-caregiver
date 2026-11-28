@@ -22,3 +22,14 @@ def ingredient_names(generic_ingredients: str) -> tuple[str, ...]:
         if name:
             names.append(name)
     return tuple(names)
+
+
+ALLOWED_INGREDIENTS: frozenset[str] = frozenset()  # stub for the RED step
+
+
+class SharedIngredient:  # pragma: no cover - replaced in GREEN
+    pass
+
+
+def shared_ingredients(items):
+    raise NotImplementedError
