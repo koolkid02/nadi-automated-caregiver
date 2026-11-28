@@ -663,3 +663,23 @@ def test_a_failed_photo_write_drops_the_new_upload_and_keeps_the_earlier_setup(r
         conn.close()
     assert states.pop(first["prescription_id"]) == "confirming"
     assert list(states.values()) == ["abandoned"]
+
+
+def test_the_upload_route_imports_nothing_it_does_not_use():
+    """IN-01: pyflakes found `import hashlib` unused here (the sha256 match lives in RecordedVisionProvider)."""
+    import ast
+    from pathlib import Path
+
+    source = Path("app/api/rx_upload.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update((alias.asname or alias.name).split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            imported.update(alias.asname or alias.name for alias in node.names)
+    used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)} | {
+        node.value.id for node in ast.walk(tree) if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+    }
+    assert "hashlib" not in imported
+    assert imported <= used | {"annotations"}, sorted(imported - used)

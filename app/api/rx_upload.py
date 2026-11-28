@@ -13,7 +13,6 @@ key and stores nothing. Only the exact bytes of a recorded sample photo start th
 tapping its tile.
 """
 
-import hashlib
 import logging
 import uuid
 from datetime import datetime
