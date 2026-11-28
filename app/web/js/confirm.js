@@ -285,7 +285,9 @@ function medicineCard(medicine, onReopen, tools) {
           tools.onRemove(medicine.id);
         }),
       );
-      bar.append(edit, remove);
+      // WR-01: a medicine Nadi will not schedule can only be kept without reminders or removed, never edited into a daily one.
+      if (!medicine.locked) bar.append(edit);
+      bar.append(remove);
       card.append(bar);
     }
   }

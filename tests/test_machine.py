@@ -642,3 +642,22 @@ def test_a_none_food_value_from_document_ai_raises_no_food_question(ctx):
     assert {d.field for d in medicine_doubts(session.medicines[0], ctx)} == set()
     assert turn.awaiting.kind == "confirm"
     assert "after food" not in texts(turn)[-1] and "before food" not in texts(turn)[-1]
+
+
+# -- WR-01: the lock holds in the reducer too ----------------------------------------------------------------
+
+
+def test_only_an_unreadable_pattern_leaves_a_medicine_editable(ctx):
+    from app.rx.machine import edit_medicine, is_locked
+
+    weekly, _turn = small(ctx, {"brand": "Losar 50", "strength": "50", "pattern": "once weekly"})
+    assert weekly.medicines[0].unsupported_reason == "weekly" and is_locked(weekly.medicines[0])
+    with pytest.raises(InvalidInput):
+        edit_medicine(weekly, "m1", {"pattern": "OD"}, ctx)
+
+    unreadable, turn = small(ctx, {"brand": "Losar 50", "strength": "50", "pattern": "xyzzy"})
+    assert unreadable.medicines[0].unsupported_reason == "pattern_unreadable"
+    assert not is_locked(unreadable.medicines[0])
+    assert next(c for c in turn.view["medicines"] if c["id"] == "m1")["locked"] is False
+    fixed, _turn = edit_medicine(unreadable, "m1", {"pattern": "OD"}, ctx)  # still read back and needs an explicit yes
+    assert fixed.medicines[0].unsupported_reason is None and fixed.medicines[0].status == "pending"

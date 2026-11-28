@@ -71,6 +71,7 @@ __all__ = [
     "apply_input",
     "edit_medicine",
     "finalise_rows",
+    "is_locked",
     "new_session",
     "next_turn",
     "parse_ctx",
@@ -196,6 +197,7 @@ def view(session: Session, ctx: Ctx) -> dict[str, Any]:
                 "ingredients": list(med.ingredients),
                 "match_tier": med.match_tier,
                 "unsupported_reason": med.unsupported_reason,
+                "locked": is_locked(med),
                 "is_sos": med.is_sos,
                 "pending_edit": med.pending_edit is not None,
                 "note": med.note,
@@ -1061,12 +1063,26 @@ def _apply_typed_brand(med: Medicine, brand: str, values: dict[str, Any], ctx: C
             _set_field_empty(med, "strength")  # a strength of another medicine is not carried over
 
 
+LOCKED_MESSAGE = "Nadi will not schedule this medicine, so it can only be kept without reminders or removed"
+
+
+def is_locked(med: Medicine) -> bool:
+    """A medicine Nadi will not schedule for a clinical reason (weekly, taper, syrup, insulin, ...) is never edited (WR-01).
+
+    No typed edit may turn it into a daily medicine; only Keep without reminders or Remove. An unreadable pattern is the
+    one reason a caregiver can fix, by picking one of the known patterns.
+    """
+    return med.unsupported_reason is not None and med.unsupported_reason not in CORRECTABLE_REASONS
+
+
 def edit_medicine(session: Session, medicine_id: str, fields: dict[str, Any], ctx: Ctx) -> tuple[Session, RxTurn]:
     """Apply a typed correction as a pending edit and read the medicine back (never confirmed without Correct)."""
     s = session.model_copy(deep=True)
     med = _med(s, medicine_id)
     if med.status == "removed":
         raise InvalidInput(f"{medicine_id} was removed")
+    if is_locked(med):
+        raise InvalidInput(LOCKED_MESSAGE)
     values, errors = validate_edit(fields, med, ctx)
     if errors:
         raise EditInvalid(errors)

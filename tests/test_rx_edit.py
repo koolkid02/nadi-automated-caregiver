@@ -305,3 +305,29 @@ def test_a_medicine_the_caregiver_added_needs_a_brand_and_a_pattern():
         "brand": "Type the medicine name",
         "pattern": "Type the timing, for example 1-0-1 or OD",
     }
+
+
+# -- WR-01: a medicine Nadi will not schedule cannot be edited into a scheduled one ------------------------
+
+
+def test_a_weekly_medicine_cannot_be_edited_into_a_daily_one(rx_client):
+    turn = at_dolo_readback(rx_client)
+    turn = edit(rx_client, turn, "m1", {"pattern": "weekly"}).json()
+    assert card(turn, "m1")["unsupported_reason"] == "weekly" and card(turn, "m1")["locked"] is True
+    for fields in ({"pattern": "OD"}, {"form": "tablet"}, {"pattern": "1-0-1", "form": "tablet"}, {"brand": "Dolo 650"}):
+        res = edit(rx_client, turn, "m1", fields)
+        assert res.status_code == 422, (fields, res.text)
+        assert "will not schedule" in res.json()["detail"]
+    after = rx_client.get(f"/api/rx/{turn['prescription_id']}").json()
+    assert card(after, "m1")["unsupported_reason"] == "weekly"
+    assert after["version"] == turn["version"]  # nothing changed, nothing saved
+    # The only ways out are Keep without reminders, Remove, or Undo of the typed "weekly".
+    turn = answer(rx_client, turn, "undo")
+    assert card(turn, "m1")["unsupported_reason"] is None and card(turn, "m1")["locked"] is False
+
+
+def test_a_syrup_cannot_be_edited_to_a_tablet_and_scheduled(rx_client):
+    turn = at_dolo_readback(rx_client)
+    turn = edit(rx_client, turn, "m1", {"form": "syrup"}).json()
+    assert card(turn, "m1")["unsupported_reason"] == "syrup"
+    assert edit(rx_client, turn, "m1", {"form": "tablet"}).status_code == 422
