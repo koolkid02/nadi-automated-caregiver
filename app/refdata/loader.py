@@ -10,6 +10,7 @@ a test, never as a silent gap during a call. Keys starting with "_" (such as
 import csv
 import functools
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 LANGUAGES = ("en", "hi")
+_SLOT = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 DRUG_COLUMNS = (
     "brand",
     "generic_ingredients",
@@ -155,6 +157,15 @@ def _load_phrases(data_dir: Path) -> dict[str, dict[str, str]]:
                 f"phrases_{lang}.json",
                 f"phrase ids differ from phrases_{LANGUAGES[0]}.json (missing {missing}, extra {extra})",
             )
+        # The same {slot} names in every language, so one filler works for all (threat T-02-08).
+        for phrase_id, text in phrases[lang].items():
+            expected = set(_SLOT.findall(phrases[LANGUAGES[0]][phrase_id]))
+            found = set(_SLOT.findall(text))
+            if found != expected:
+                raise ReferenceDataError(
+                    f"phrases_{lang}.json",
+                    f"phrase {phrase_id!r} has slots {sorted(found)} but phrases_{LANGUAGES[0]}.json has {sorted(expected)}",
+                )
     return phrases
 
 

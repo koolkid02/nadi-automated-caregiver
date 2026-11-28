@@ -13,7 +13,7 @@ import json
 from typing import Any
 
 from app.calls.turns import Say
-from app.rx.doubt import Doubt, Option
+from app.rx.doubt import DOSE_CHOICES, FOOD_CHOICES, NONE_OF_THESE, PATTERN_CHOICES, Option
 from app.rx.extraction import (
     Facts,
     facts,
@@ -27,7 +27,7 @@ from app.rx.extraction import (
     written_numbers,
 )
 from app.rx.model import Awaiting, Ctx, FieldState, Input, Medicine, OptionOut, RxTurn, Session
-from app.rx.readback import display_brand, line, localise, option_label, question, sentence
+from app.rx.readback import ask, display_brand, line, localise, option_label, question, reask, sentence
 from app.samples import FIELDS, NOT_READ, MedicineCard, confidence_level
 from app.schedule.engine import course_dates
 from app.schedule.patterns import resolve_slots
@@ -50,6 +50,16 @@ DURATION_CHOICES: tuple[Option, ...] = (
     *(Option(f"duration:{days}", f"{days} days") for days in (5, 7, 10, 14, 30)),
     Option("duration:ongoing", "Ongoing"),
 )
+
+
+NOTE_STRENGTH = "Strength not in Nadi's list \u2014 confirmed by caregiver"
+NOTE_UNMATCHED = "Not in Nadi's medicine list \u2014 ingredients not known"
+_SNAPSHOT_KEYS = {
+    "fields", "matched_family", "matched_brand", "generic_ingredients", "ingredients",
+    "match_tier", "unsupported_reason", "is_sos", "note",
+}  # fmt: skip
+_CHANGE_FIELDS = ("brand", "strength", "pattern", "dose_count", "food", "duration_days")
+_INTENTS = ("yes", "no", "unclear")
 
 
 class InvalidInput(ValueError):
@@ -158,22 +168,44 @@ def view(session: Session, ctx: Ctx) -> dict[str, Any]:
 # -- prompting (what Nadi says and waits for next) ------------------------------
 
 
-def _confirm_options(med: Medicine, lang: str) -> list[OptionOut]:
-    ids = ["correct", "change"] + (["undo"] if med.pending_edit else [])
+def _options(ids: list[str], lang: str) -> list[OptionOut]:
     return [OptionOut(id=i, label=option_label(i, i, lang)) for i in ids]
+
+
+def _confirm_options(med: Medicine, lang: str) -> list[OptionOut]:
+    return _options(["correct", "change"] + (["undo"] if med.pending_edit else []), lang)
+
+
+def _unmatched_lines(session: Session, ctx: Ctx) -> list[Say]:
+    return [line("rb_unmatched", session.lang, ctx), line("ask_unmatched_next", session.lang, ctx)]
+
+
+def _unsupported_lines(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
+    brand = display_brand(med, ctx) or "Brand not read"
+    return [line("unsupported_line", session.lang, ctx, brand=brand), line("ask_unsupported_next", session.lang, ctx)]
 
 
 def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[Say]:
     """Decide what this medicine needs next, set `awaiting` and return the lines to say.
 
     first=True says the sentence (without doubtful fields) before the first question; later
-    questions for the same medicine are asked on their own.
+    questions for the same medicine are asked on their own. Order: unsupported, doubts,
+    missing duration, then the full read-back.
     """
     lang = session.lang
     session.cursor = med.id
+    if med.unsupported_reason is not None:
+        # Nadi never schedules this (SCHED-05). "keep" is the id the screen sends; the label says what it means.
+        options = [OptionOut(id="keep", label=option_label("keep_unsupported", "keep", lang)), *_options(["remove"], lang)]
+        session.awaiting = Awaiting(
+            kind="confirm", medicine_id=med.id, reason="unsupported", options=options
+        )
+        return _unsupported_lines(session, med, ctx)
     doubts = medicine_doubts(med, ctx)
     if doubts:
         doubt = doubts[0]
+        if doubt.field == "brand" and not doubt.options:
+            return _to_brand_free(session, med, ctx, reason="unmatched")
         lines: list[Say] = []
         if first:
             said = sentence(med, lang, ctx, omit={d.field for d in doubts})
@@ -188,9 +220,35 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[S
             options=localise(doubt.options, lang),
         )
         return lines
+    if needs_duration(med, ctx):
+        lines = []
+        said = sentence(med, lang, ctx, omit={"duration_days"})
+        if said is not None:
+            lines.append(said)
+        lines.append(line("ask_duration", lang, ctx))
+        session.awaiting = Awaiting(
+            kind="duration",
+            medicine_id=med.id,
+            field="duration_days",
+            options=localise(DURATION_CHOICES, lang),
+        )
+        return lines
     said = sentence(med, lang, ctx, ask=True)
     session.awaiting = Awaiting(kind="confirm", medicine_id=med.id, options=_confirm_options(med, lang))
     return [said] if said is not None else []
+
+
+def _to_brand_free(session: Session, med: Medicine, ctx: Ctx, *, reason: str) -> list[Say]:
+    """The name is not on Nadi's list (or the caregiver said none of the suggestions): keep it as written or remove it."""
+    session.cursor = med.id
+    session.awaiting = Awaiting(
+        kind="brand_free",
+        medicine_id=med.id,
+        field="brand",
+        reason=reason,
+        options=_options(["keep", "remove"], session.lang),
+    )
+    return _unmatched_lines(session, ctx)
 
 
 def _advance(session: Session, ctx: Ctx) -> list[Say]:
@@ -217,6 +275,10 @@ def _set_field(med: Medicine, name: str, value: Any, source: str) -> None:
     med.fields[name] = FieldState(value=value, confidence=None, source=source, original=med.fields[name].original)
 
 
+def _set_field_empty(med: Medicine, name: str) -> None:
+    med.fields[name] = FieldState(value=None, confidence=None, source="extracted", original=med.fields[name].original)
+
+
 def _apply_option(med: Medicine, option_id: str, ctx: Ctx, source: str) -> None:
     """Set the field an option names. The caller has checked the option is one of the awaiting options."""
     kind, _, rest = option_id.partition(":")
@@ -228,7 +290,7 @@ def _apply_option(med: Medicine, option_id: str, ctx: Ctx, source: str) -> None:
         known = {n for row in ctx.matcher.family(rest) for n in row_numbers(row)}
         written = written_numbers(med.fields["strength"].value)
         if not written or not written <= known:
-            _set_field_empty(med, "strength")
+            _set_field_empty(med, "strength")  # a strength of another family is not carried over
     elif kind == "strength":
         _set_field(med, "strength", rest[len("other:") :] if rest.startswith("other:") else rest, source)
     elif kind == "form":
@@ -246,54 +308,202 @@ def _apply_option(med: Medicine, option_id: str, ctx: Ctx, source: str) -> None:
     refresh(med, ctx)
 
 
-def _set_field_empty(med: Medicine, name: str) -> None:
-    med.fields[name] = FieldState(value=None, confidence=None, source="extracted", original=med.fields[name].original)
-
-
 def _confirm(session: Session, med: Medicine, ctx: Ctx, via: str) -> list[Say]:
     med.status = "confirmed"
     med.confirmed_via = via
     med.pending_edit = None
     if strength_outside_list(med, ctx):
-        med.note = "Strength not in Nadi's list — confirmed by caregiver"
+        med.note = NOTE_STRENGTH
+    elif med.note == NOTE_STRENGTH:
+        med.note = None
     return [line("ack_got_it", session.lang, ctx), *_advance(session, ctx)]
 
 
+def _remove(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
+    med.status = "removed"
+    med.pending_edit = None
+    return [line("rx_removed", session.lang, ctx), *_advance(session, ctx)]
+
+
+def _keep_unmatched(session: Session, med: Medicine, ctx: Ctx, source: str, reason: str | None) -> list[Say]:
+    """Keep the name as written, with no match and no ingredients; it is still read back like any other."""
+    snapshot = _pending_snapshot(med) if reason == "caregiver_change" else None
+    _set_field(med, "brand", med.fields["brand"].value, source)
+    med.matched_family = None
+    refresh(med, ctx)
+    med.note = NOTE_UNMATCHED
+    if snapshot is not None:
+        med.pending_edit = {"field": "brand", "snapshot": snapshot}
+    return _prompt(session, med, ctx, first=False)
+
+
+def _pending_snapshot(med: Medicine) -> dict[str, Any]:
+    """The state to Undo back to: the one before the first change since the last read-back that was Corrected."""
+    if med.pending_edit is not None:
+        return med.pending_edit["snapshot"]
+    return med.model_dump(include=_SNAPSHOT_KEYS)
+
+
+def _undo(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
+    if med.pending_edit is None:
+        raise InvalidInput("there is no change to undo")
+    restored = Medicine.model_validate({**med.model_dump(), **med.pending_edit["snapshot"], "pending_edit": None})
+    session.medicines[session.medicines.index(med)] = restored
+    return _prompt(session, restored, ctx, first=True)
+
+
+def _change_options(med: Medicine, field: str, ctx: Ctx) -> list[Option]:
+    """The full closed set for a field the caregiver wants to change."""
+    matcher = ctx.matcher
+    if field == "brand":
+        first = [med.matched_family] if med.matched_family else []
+        first += [p for key in first for p in matcher.partners(key)]
+        rest = sorted((k for k in matcher.keys if k not in first), key=lambda k: matcher.label(k).casefold())
+        return [Option(f"brand:{key}", matcher.label(key)) for key in [*first, *rest]] + [NONE_OF_THESE]
+    if field == "strength":
+        assert med.matched_family is not None
+        return [Option(f"strength:{label}", label) for label in matcher.strengths(med.matched_family)]
+    if field == "pattern":
+        return [Option(f"pattern:{code}", code) for code in PATTERN_CHOICES]
+    if field == "dose_count":
+        return list(DOSE_CHOICES)
+    if field == "food":
+        return list(FOOD_CHOICES)
+    if field == "duration_days":
+        return list(DURATION_CHOICES)
+    raise InvalidInput(f"{field!r} cannot be changed")
+
+
+def _start_change(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
+    fields = [f for f in _CHANGE_FIELDS if f != "strength" or med.matched_family is not None]
+    session.awaiting = Awaiting(kind="change_field", medicine_id=med.id, options=_options(fields, session.lang))
+    return [line("ask_change_what", session.lang, ctx)]
+
+
+def _ask_new_value(session: Session, med: Medicine, field: str, ctx: Ctx) -> list[Say]:
+    options = localise(_change_options(med, field, ctx), session.lang)
+    session.awaiting = Awaiting(
+        kind="field", medicine_id=med.id, field=field, reason="caregiver_change", options=options
+    )
+    return [ask(field, options, session.lang, ctx)]
+
+
+def _closed_choice_reply(session: Session, ctx: Ctx, value: str) -> list[Say]:
+    """What a bare yes, no or unclear says at a closed choice: nothing is decided."""
+    if value == "unclear":
+        return [line("not_caught", session.lang, ctx)]
+    return [reask(session.awaiting.options, session.lang, ctx)]
+
+
+def _on_intent(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
+    value = inp.value
+    if value not in _INTENTS:
+        raise InvalidInput(f"unknown intent {value!r}")
+    aw = s.awaiting
+    if aw.kind in ("summary", "done"):
+        return [line("summary_hint", s.lang, ctx)]
+    if aw.kind == "confirm" and aw.reason != "unsupported":
+        med = _med(s, aw.medicine_id)
+        if value == "unclear":
+            return [line("not_caught", s.lang, ctx)]
+        if value == "yes":
+            return _confirm(s, med, ctx, inp.source)
+        return _undo(s, med, ctx) if med.pending_edit else _start_change(s, med, ctx)
+    # field, duration, brand_free, change_field and the unsupported question are closed choices.
+    return _closed_choice_reply(s, ctx, str(value))
+
+
+def _on_choice(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
+    aw = s.awaiting
+    if aw.kind in ("summary", "done"):
+        raise InvalidInput(f"Nadi is not waiting for a choice ({aw.kind})")
+    if inp.value not in {o.id for o in aw.options}:
+        raise InvalidInput(f"{inp.value!r} is not one of the options")
+    choice = str(inp.value)
+    med = _med(s, aw.medicine_id)
+    source = f"caregiver_{inp.source}"
+
+    if aw.kind == "field":
+        if choice == NONE_OF_THESE.id:
+            return _to_brand_free(s, med, ctx, reason="caregiver_change" if aw.reason == "caregiver_change" else "none_of_these")
+        if aw.reason == "caregiver_change":
+            snapshot = _pending_snapshot(med)
+            _apply_option(med, choice, ctx, source)
+            med.pending_edit = {"field": aw.field, "snapshot": snapshot}
+            return _prompt(s, med, ctx, first=True)
+        _apply_option(med, choice, ctx, source)
+        return _prompt(s, med, ctx, first=False)
+    if aw.kind == "duration":
+        _apply_option(med, choice, ctx, source)
+        return _prompt(s, med, ctx, first=False)
+    if aw.kind == "change_field":
+        return _ask_new_value(s, med, choice, ctx)
+    if aw.kind == "brand_free":
+        if choice == "keep":
+            return _keep_unmatched(s, med, ctx, source, aw.reason)
+        return _remove(s, med, ctx)
+    # confirm
+    if aw.reason == "unsupported":
+        return _remove(s, med, ctx) if choice == "remove" else _confirm(s, med, ctx, inp.source)
+    if choice == "correct":
+        return _confirm(s, med, ctx, inp.source)
+    if choice == "change":
+        return _start_change(s, med, ctx)
+    return _undo(s, med, ctx)
+
+
 def apply_input(session: Session, inp: Input, ctx: Ctx) -> tuple[Session, RxTurn]:
-    """Apply one answer. Raises InvalidInput for anything that is not an awaiting option."""
+    """Apply one answer to a copy of the session. Raises InvalidInput for anything that is not allowed here.
+
+    A "choice" must be one of the awaiting options. An "intent" (yes, no, unclear) can confirm or
+    undo at a read-back; at any closed choice it only re-asks, so a bare yes never resolves a doubt.
+    """
     s = session.model_copy(deep=True)
     aw = s.awaiting
     if inp.medicine_id is not None and inp.medicine_id != aw.medicine_id:
         raise InvalidInput("that answer is for a different medicine than the one Nadi is asking about")
-    if inp.type != "choice":
-        raise InvalidInput(f"answers of type {inp.type!r} are not supported here")
-    if aw.kind not in ("field", "confirm"):
-        raise InvalidInput(f"Nadi is not waiting for a choice ({aw.kind})")
-    if inp.value not in {o.id for o in aw.options}:
-        raise InvalidInput(f"{inp.value!r} is not one of the options")
-    med = _med(s, aw.medicine_id)
-    source = f"caregiver_{inp.source}"
-    if aw.kind == "field":
-        _apply_option(med, str(inp.value), ctx, source)
-        say = _prompt(s, med, ctx, first=False)
-    elif inp.value == "correct":
-        say = _confirm(s, med, ctx, inp.source)
+    if inp.type == "intent":
+        say = _on_intent(s, inp, ctx)
+    elif inp.type == "choice":
+        say = _on_choice(s, inp, ctx)
     else:
-        raise InvalidInput(f"{inp.value!r} is not supported yet")
+        raise InvalidInput(f"answers of type {inp.type!r} are not supported here")
     return s, _turn(s, ctx, say)
 
 
 def reopen(session: Session, medicine_id: str, ctx: Ctx) -> tuple[Session, RxTurn]:
-    raise NotImplementedError
+    """Reopen a medicine for correction: pending again, the cursor on it, read back from the start."""
+    s = session.model_copy(deep=True)
+    med = _med(s, medicine_id)
+    if med.status == "removed":
+        raise InvalidInput(f"{medicine_id} was removed")
+    med.status = "pending"
+    med.confirmed_via = None
+    say = _prompt(s, med, ctx, first=True)
+    return s, _turn(s, ctx, say)
 
 
 def next_turn(session: Session, ctx: Ctx) -> RxTurn:
     """The current question again, without changing anything (a reload or a 'repeat')."""
     s = session.model_copy(deep=True)
-    if s.awaiting.kind in ("summary", "done"):
+    aw = s.awaiting
+    if aw.kind in ("summary", "done"):
         return _turn(s, ctx, [line("rx_summary", s.lang, ctx)])
-    med = _med(s, s.awaiting.medicine_id)
-    say = _prompt(s, med, ctx, first=True)
+    med = _med(s, aw.medicine_id)
+    if aw.kind == "field":
+        assert aw.field is not None
+        say = [ask(aw.field, aw.options, s.lang, ctx)]
+    elif aw.kind == "duration":
+        say = [line("ask_duration", s.lang, ctx)]
+    elif aw.kind == "change_field":
+        say = [line("ask_change_what", s.lang, ctx)]
+    elif aw.kind == "brand_free":
+        say = _unmatched_lines(s, ctx)
+    elif aw.reason == "unsupported":
+        say = _unsupported_lines(s, med, ctx)
+    else:
+        said = sentence(med, s.lang, ctx, ask=True)
+        say = [said] if said is not None else []
     return _turn(s, ctx, say)
 
 

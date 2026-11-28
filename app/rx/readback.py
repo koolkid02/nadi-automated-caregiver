@@ -113,8 +113,15 @@ def _spoken_options(options: Iterable[OptionOut], lang: str, ctx: Ctx) -> str:
     return _join_or([o.label for o in options if o.id != NONE_OF_THESE.id], lang, ctx)
 
 
+def ask(field: str, options: Sequence[OptionOut], lang: str, ctx: Ctx) -> Say:
+    """The closed-choice question for a field. The duration question names no options aloud (they are buttons)."""
+    if field == "duration_days":
+        return line("ask_duration", lang, ctx)
+    return line(_ASK[field], lang, ctx, options=_spoken_options(options, lang, ctx))
+
+
 def question(doubt: Doubt, med: Medicine, lang: str, ctx: Ctx) -> Say:
-    return line(_ASK[doubt.field], lang, ctx, options=_spoken_options(localise(doubt.options, lang), lang, ctx))
+    return ask(doubt.field, localise(doubt.options, lang), lang, ctx)
 
 
 def reask(options: Sequence[OptionOut], lang: str, ctx: Ctx) -> Say:

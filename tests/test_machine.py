@@ -537,7 +537,8 @@ def test_the_hindi_read_back_is_spoken_in_hindi_with_the_brand_in_latin(ctx):
 
 def test_a_brand_that_looks_like_a_template_is_only_ever_a_value(ctx):
     session, turn = small(ctx, {"brand": "{parts}", "strength": None})
-    assert texts(turn) == ["I'll read each medicine. Please tell me if it is correct."] + texts(turn)[1:]
+    assert texts(turn)[0] == "I'll read each medicine. Please tell me if it is correct."
+    assert texts(turn)[-2:] == ["I can't find that name.", "Please keep it as written or remove it."]
     assert turn.awaiting.kind == "brand_free"  # unmatched: the name is never even spoken as a template
     kept, turn = apply(session, ctx, "keep", "m1")
     assert "{parts}, one tablet" in texts(turn)[-1]

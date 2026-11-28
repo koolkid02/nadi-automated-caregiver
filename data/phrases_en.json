@@ -1,5 +1,8 @@
 {
-  "_meta": {"language": "en", "review": "author-written"},
+  "_meta": {
+    "language": "en",
+    "review": "author-written"
+  },
   "test_call": "Hello, this is Nadi. This is a test call.",
   "test_call_end": "Thank you. Goodbye.",
   "rx_intro": "I'll read each medicine. Please tell me if it is correct.",
@@ -34,5 +37,22 @@
   "rx_saved": "The schedule is saved.",
   "num_2": "Two",
   "num_3": "Three",
-  "num_4": "Four"
+  "num_4": "Four",
+  "ask_duration": "How many days should this be taken?",
+  "ask_unmatched_next": "Please keep it as written or remove it.",
+  "ask_change_what": "What should I change?",
+  "reask_choice": "Please choose one: {options}.",
+  "sos_explain": "Medicines marked 'when needed' get no reminder — Nadi will not call for them.",
+  "dup_caution": "{count} medicines contain {ingredient} — please confirm with your doctor.",
+  "unsupported_line": "{brand}: I can't schedule this — please ask your doctor or pharmacist.",
+  "ask_unsupported_next": "Keep it without reminders, or remove it?",
+  "ask_fill_in": "Please fill in the new medicine.",
+  "rx_added": "Added.",
+  "rx_removed": "Removed.",
+  "not_caught": "Sorry, I didn't catch that. Please tap or type your answer.",
+  "summary_hint": "Tap a card to change it, or confirm the schedule.",
+  "voice_demo": "Voice isn't available in demo mode — please type or tap.",
+  "voice_failed": "Sorry, I couldn't hear that. Please type or tap.",
+  "reading_photo": "I'm reading the prescription, this takes about a minute.",
+  "vision_failed": "I couldn't read the photo."
 }
