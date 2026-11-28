@@ -145,6 +145,13 @@ def test_insulin_beats_a_tablet_form_and_a_good_pattern():
         ("", "none"),
         ("  ", "none"),
         ("with food", "unknown"),
+        ("none", "none"),
+        ("None", "none"),
+        ("no", "none"),
+        ("NA", "none"),
+        ("n/a", "none"),
+        ("no food instruction", "none"),
+        ("anytime", "unknown"),
     ],
 )
 def test_parse_food(text, expected):

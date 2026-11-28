@@ -632,3 +632,13 @@ def test_a_listed_tablet_written_as_a_tablet_is_still_scheduled(ctx):
 def test_a_written_syrup_for_a_listed_tablet_is_still_not_scheduled(ctx):
     session, _turn = small(ctx, {"brand": "Dolo 650", "strength": "650", "form": "syrup"})
     assert session.medicines[0].unsupported_reason == "syrup"
+
+
+# -- WR-05: Document AI's own "none" food value is no food instruction, not a question ---------------------
+
+
+def test_a_none_food_value_from_document_ai_raises_no_food_question(ctx):
+    session, turn = small(ctx, {"brand": "Dolo 650", "strength": "650", "food": "none"})
+    assert {d.field for d in medicine_doubts(session.medicines[0], ctx)} == set()
+    assert turn.awaiting.kind == "confirm"
+    assert "after food" not in texts(turn)[-1] and "before food" not in texts(turn)[-1]

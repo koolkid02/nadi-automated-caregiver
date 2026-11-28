@@ -162,11 +162,21 @@ def resolve_slots(pattern: ParsedPattern, dose_count: float | None) -> tuple[tup
     return tuple(resolved)
 
 
+# What the extraction schema's food enum ("AC", "PC", "none") and a caregiver write for "no food instruction".
+_NO_FOOD_INSTRUCTION = frozenset({"none", "no", "na", "n/a", "nofoodinstruction", "nil"})
+
+
 def parse_food(text: str | None, shorthand: dict[str, Any]) -> str:
-    """AC, PC, "none" (no instruction) or "unknown" (text that is not a known food relation)."""
+    """AC, PC, "none" (no instruction) or "unknown" (text that is not a known food relation).
+
+    Document AI's own enum value "none" means the prescription gives no food instruction: it is food-independent,
+    not unknown (WR-05), so it is not asked about.
+    """
     if text is None or not text.strip():
         return "none"
     wanted = _key(text)
+    if wanted in _NO_FOOD_INSTRUCTION or text.strip().lower() in _NO_FOOD_INSTRUCTION:
+        return "none"
     for code, entry in shorthand.get("food", {}).items():
         names = [code, *entry.get("aliases", [])]
         if any(_key(name) == wanted for name in names):
