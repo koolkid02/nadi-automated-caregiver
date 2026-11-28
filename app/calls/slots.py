@@ -27,14 +27,17 @@ class Slot:
     at: datetime  # aware, IST
 
 
-def _parse_hhmm(value: str) -> time:
+def parse_hhmm(value: str) -> time:
     hours, minutes = value.split(":")
     return time(int(hours), int(minutes))
 
 
+_parse_hhmm = parse_hhmm  # kept so existing callers and tests are untouched
+
+
 def meal_slots_on(day: date, meal_times: dict[str, str]) -> list[Slot]:
     return [
-        Slot(label, datetime.combine(day, _parse_hhmm(meal_times[label]), tzinfo=IST))
+        Slot(label, datetime.combine(day, parse_hhmm(meal_times[label]), tzinfo=IST))
         for label in MEAL_LABELS
     ]
 
