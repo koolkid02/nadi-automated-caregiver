@@ -56,16 +56,20 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. If two medicines share an ingredient, Nadi speaks only the caution ("Two medicines contain paracetamol — please confirm with your doctor"); the caregiver then confirms a summary whose dose times come from the patient's meal times in IST (grouped per meal slot, SOS with no reminder and a one-time explanation, end dates shown), the dashboard lists upcoming doses, and the photo is deleted
   5. Running the tests shows the schedule engine passing the hand-written expectation table (including under a UTC container clock), and shows that Aadhaar, PAN, ABHA, mobile numbers and the patient's name are removed from any text before it reaches the LLM
 **Workflow**: `/gsd-plan-phase 2` (research on, plan check on); interactive mode
-**Plans**: 9 plans in 7 waves (cut order if behind: 02-08 live upload, then Hindi breadth in 02-06, then 02-07 LLM fallback)
+**Plans**: 13 plans in 9 waves (cut order if behind: 02-11 + 02-12 live upload, then Hindi breadth 02-08 Task 3 / 02-09 Task 2, then 02-10 LLM fallback, after which SC5's PII clause is amended)
 - [ ] 02-01-PLAN.md — Schedule engine: prescription shorthand to IST dose times, hand-written table under four timezones (wave 1)
 - [ ] 02-02-PLAN.md — Closed-world brand matcher, canonical ingredients, doubt policy, expanded drugs.csv (wave 1)
 - [ ] 02-03-PLAN.md — Hand-written labelled demo fixtures and honest capability text (wave 1)
-- [ ] 02-04-PLAN.md — Tracer: sample to spoken read-back to tap confirm to saved schedule, photo deleted (wave 2)
-- [ ] 02-05-PLAN.md — Summary dose times, upcoming doses on the dashboard, SOS, unsupported, duplicate caution, typed edits, add/remove (wave 3)
-- [ ] 02-06-PLAN.md — Answers in own words: EN/HI/Hinglish parser, eval set, hold-to-talk, read-back language switch (wave 4)
-- [ ] 02-07-PLAN.md — LLM fallback behind the PII scrubber (SAFE-02), WIRED llm (wave 5)
-- [ ] 02-08-PLAN.md — Live photo upload with Document AI, failure paths, demo message, WIRED vision (wave 6)
-- [ ] 02-09-PLAN.md — Demo audio (developer checkpoint), Phase 2 smoke and fresh-clone proof (wave 7)
+- [ ] 02-04-PLAN.md — Session core: model, extraction, reducer rules, read-back phrases, store with provenance (wave 2)
+- [ ] 02-05-PLAN.md — Tracer: sample to spoken read-back to tap confirm to saved schedule via API and UI, photo deleted (wave 3)
+- [ ] 02-06-PLAN.md — Summary dose times per meal slot, SOS once, unsupported never daily, duplicate caution, typed edits, add/remove (wave 4)
+- [ ] 02-07-PLAN.md — Dashboard upcoming doses with the hand-written label (wave 4)
+- [ ] 02-08-PLAN.md — Typed answers: EN/HI/Hinglish parser, lexicon, eval set n>=70 (wave 5)
+- [ ] 02-09-PLAN.md — Hold-to-talk answers (Saaras keyterms, honest demo) and read-back language switch (wave 6)
+- [ ] 02-10-PLAN.md — LLM fallback behind the PII scrubber (SAFE-02), WIRED llm (wave 6)
+- [ ] 02-11-PLAN.md — Live photo upload: Document AI job, progress, 90 s hard timeout, clean JPEG storage (wave 7)
+- [ ] 02-12-PLAN.md — Vision failure policy (D-18), Retake / Type the medicines, demo upload message, WIRED vision (wave 8)
+- [ ] 02-13-PLAN.md — Demo audio and composition spot-check (developer checkpoint), Phase 2 smoke and fresh-clone proof (wave 9)
 **UI hint**: yes
 
 ### Phase 3: Calls, Ask Nadi & Dashboard
@@ -107,7 +111,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Skeleton + Demo Mode | 7/7 | In Progress | - |
-| 2. Setup Flow | 0/9 | Planned | - |
+| 2. Setup Flow | 0/13 | Planned | - |
 | 3. Calls, Ask Nadi & Dashboard | 0/TBD | Not started | - |
 | 4. Ship | 0/TBD | Not started | - |
 
