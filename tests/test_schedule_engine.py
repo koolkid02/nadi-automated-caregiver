@@ -302,3 +302,55 @@ def test_resolve_slots_never_defaults_a_missing_dose_count():
 
 def test_positional_counts_win_over_dose_count():
     assert resolve_slots(parse_pattern("2-0-1", SHORTHAND), 1.0) == (("breakfast", 2.0), ("dinner", 1.0))
+
+
+# ---- Task 3: rows 26-30, SOS and unsupported never ring -------------------------
+
+
+def test_row26_sos_gives_no_rings_and_no_duration_question():
+    for text in ("SOS", "as needed"):
+        parsed = parse_pattern(text, SHORTHAND)
+        assert parsed.status == "sos"
+        slots = resolve_slots(parsed, None)
+        assert slots == ()
+        spec = MedSpec("sos", slots, None, DAY, None)
+        assert rings_between([spec], MEALS, ist(28, 0, 0), ist(28, 0, 0) + timedelta(days=30)) == []
+        assert upcoming([spec], MEALS, ist(28, 15, 0)) == []
+
+
+@pytest.mark.parametrize("text", ["once weekly", "alternate days", "1-0-1 x 3d then 0-0-1"])
+def test_row27_weekly_alternate_and_taper_are_never_daily(text):
+    parsed = parse_pattern(text, SHORTHAND)
+    assert parsed.status == "unsupported"
+    assert parsed.reason in ("weekly", "alternate_days", "taper")
+    with pytest.raises(ValueError):
+        resolve_slots(parsed, 1.0)
+
+
+@pytest.mark.parametrize(
+    "form,ingredients,brand,reason",
+    [
+        ("syrup", (), "X", "syrup"),
+        ("drops", (), "X", "drops"),
+        ("injection", (), "X", "injection"),
+        ("tablet", ("insulin glargine",), "Lantus", "insulin"),
+    ],
+)
+def test_row28_unsupported_forms_and_insulin_are_named(form, ingredients, brand, reason):
+    from app.schedule.patterns import unsupported_reason
+
+    got = unsupported_reason(form=form, pattern="1-0-1", brand=brand, ingredients=ingredients, shorthand=SHORTHAND)
+    assert got == reason
+
+
+def test_row29_a_missing_pattern_is_a_question_not_unsupported():
+    assert parse_pattern(None, SHORTHAND).status == "missing"
+
+
+def test_row30_an_ocr_letter_is_unreadable_and_correctable_not_daily():
+    from app.schedule.patterns import CORRECTABLE_REASONS
+
+    parsed = parse_pattern("1-0-l", SHORTHAND)
+    assert (parsed.status, parsed.reason) == ("unsupported", "pattern_unreadable")
+    assert parsed.reason in CORRECTABLE_REASONS
+    assert parsed.slots == ()

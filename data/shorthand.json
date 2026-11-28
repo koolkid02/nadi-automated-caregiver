@@ -1,7 +1,7 @@
 {
   "_meta": {
     "purpose": "Prescription shorthand the extractor and matcher normalise: dose patterns, food relation, forms.",
-    "note": "Slot mapping for OD/BD/TDS/QID/HS is defined by the schedule engine in Phase 2, not here.",
+    "note": "The slot mapping for OD/BD/TDS/QID/HS and the positional codes lives in app/schedule/patterns.py; this file holds the vocabulary (aliases, unsupported keywords, ongoing phrases).",
     "review": "team-entered; not clinically reviewed"
   },
   "patterns": {
@@ -12,19 +12,38 @@
     "1-1-1": {"meaning_en": "one in the morning, one at noon and one at night", "aliases": ["three times a day"]},
     "OD": {"meaning_en": "once a day", "aliases": ["o.d.", "od", "once daily"]},
     "BD": {"meaning_en": "twice a day", "aliases": ["BID", "b.d.", "bd", "twice daily"]},
-    "TDS": {"meaning_en": "three times a day", "aliases": ["TID", "t.d.s.", "tds", "thrice daily"]},
-    "QID": {"meaning_en": "four times a day", "aliases": ["q.i.d.", "qid", "four times daily"]},
+    "TDS": {"meaning_en": "three times a day", "aliases": ["TID", "tid", "t.d.s.", "tds", "thrice daily"]},
+    "QID": {"meaning_en": "four times a day", "aliases": ["q.i.d.", "qid", "qds", "four times daily"]},
     "HS": {"meaning_en": "at bedtime", "aliases": ["h.s.", "hs", "at bedtime"]},
-    "SOS": {"meaning_en": "only if needed", "aliases": ["s.o.s.", "sos", "as needed"]}
+    "SOS": {"meaning_en": "only if needed", "aliases": ["s.o.s.", "sos", "as needed", "prn", "as required", "if needed", "when needed", "if required"]}
   },
   "food": {
-    "AC": {"meaning_en": "before food", "aliases": ["a.c.", "before breakfast", "before food"]},
-    "PC": {"meaning_en": "after food", "aliases": ["p.c.", "after food", "after meals"]}
+    "AC": {"meaning_en": "before food", "aliases": ["a.c.", "ac", "before breakfast", "before food", "empty stomach", "before meals", "before lunch", "before dinner"]},
+    "PC": {"meaning_en": "after food", "aliases": ["p.c.", "pc", "after breakfast", "after lunch", "after dinner", "after food", "after meals"]}
   },
   "forms": {
     "Tab.": "tablet",
     "Tab": "tablet",
     "Cap.": "capsule",
-    "Cap": "capsule"
+    "Cap": "capsule",
+    "tablet": "tablet",
+    "capsule": "capsule",
+    "tab": "tablet",
+    "cap": "capsule",
+    "caps": "capsule"
+  },
+  "ongoing": ["ongoing", "continue", "continued", "to continue", "long term", "lifelong", "till further advice", "tfa"],
+  "unsupported": {
+    "weekly": ["weekly", "once a week", "every week", "per week"],
+    "alternate_days": ["alternate day", "alternate days", "every other day", "alt day", "eod"],
+    "taper": ["taper", "tapering", "then", "reduce"],
+    "stat": ["stat", "immediately"],
+    "hourly": ["hourly", "every 4 hours", "every 6 hours", "every 8 hours", "q4h", "q6h", "q8h"]
+  },
+  "forms_unsupported": {
+    "syrup": ["syrup", "syp", "suspension", "susp"],
+    "drops": ["drops", "drop", "gtt"],
+    "injection": ["injection", "inj", "vial", "pen"],
+    "form": ["cream", "ointment", "gel", "inhaler", "patch", "sachet", "powder", "spray"]
   }
 }
