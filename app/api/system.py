@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request
 
-from app.config import any_demo, app_title, resolve_capabilities
+from app.config import any_demo, app_title, overall_status, pill_label, resolve_capabilities
 
 router = APIRouter()
 
@@ -18,5 +18,7 @@ def capabilities(request: Request) -> dict:
     return {
         "title": app_title(caps),
         "demo": any_demo(caps),
+        "status": overall_status(caps),
+        "pill": pill_label(caps),
         "capabilities": {name: c.model_dump() for name, c in caps.items()},
     }

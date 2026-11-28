@@ -1,6 +1,8 @@
 """Settings and the live/demo capability resolver (decision D-04).
 
-One Sarvam key drives all four capabilities. A key counts only when it is
+One Sarvam key is the switch for all four capabilities, but a capability reports "live"
+only when it has a key AND a live code path in this build (WIRED below). A key alone never
+makes the page claim more than the code does. A key counts only when it is
 non-empty after stripping and is not a well-known placeholder, because an
 empty string from Compose (`${SARVAM_API_KEY:-}`) must mean "demo mode".
 The key value is never logged or returned from any endpoint.
@@ -50,11 +52,23 @@ _LABELS = {
     "llm": "LLM",
 }
 
+# Which capabilities have a live path in this build. Flip each one in the phase that wires it:
+# vision when photo upload calls SarvamVisionProvider, llm when the first real LLM adapter lands.
+WIRED = {"vision": False, "stt": True, "tts": True, "llm": False}
+
 _LIVE_DETAIL = {
     "vision": "Sarvam Document AI",
     "stt": "Sarvam Saaras v4",
     "tts": "Sarvam Bulbul (cached)",
-    "llm": "Sarvam-105B key found (not used yet in this build)",
+    "llm": "Sarvam-105B",
+}
+
+# Key present but nothing in this build calls it yet: reported as demo, with the reason.
+_KEY_NOT_USED_DETAIL = {
+    "vision": "Sarvam key found, not used yet in this build (sample prescriptions only)",
+    "stt": "Sarvam key found, not used yet in this build",
+    "tts": "Sarvam key found, not used yet in this build",
+    "llm": "Sarvam-105B key found, not used yet in this build",
 }
 
 _DEMO_DETAIL = {
@@ -71,18 +85,40 @@ def has_sarvam_key(settings: Settings) -> bool:
 
 
 def resolve_capabilities(settings: Settings) -> dict[str, CapabilityStatus]:
-    live = has_sarvam_key(settings)
-    details = _LIVE_DETAIL if live else _DEMO_DETAIL
-    mode: Literal["live", "demo"] = "live" if live else "demo"
-    return {
-        name: CapabilityStatus(mode=mode, label=_LABELS[name], detail=details[name])
-        for name in CAPABILITIES
-    }
+    has_key = has_sarvam_key(settings)
+    caps: dict[str, CapabilityStatus] = {}
+    for name in CAPABILITIES:
+        if has_key and WIRED[name]:
+            mode: Literal["live", "demo"] = "live"
+            detail = _LIVE_DETAIL[name]
+        else:
+            mode = "demo"
+            detail = _KEY_NOT_USED_DETAIL[name] if has_key else _DEMO_DETAIL[name]
+        caps[name] = CapabilityStatus(mode=mode, label=_LABELS[name], detail=detail)
+    return caps
 
 
 def any_demo(caps: dict[str, CapabilityStatus]) -> bool:
     return any(c.mode == "demo" for c in caps.values())
 
 
+def overall_status(caps: dict[str, CapabilityStatus]) -> Literal["demo", "mixed", "live"]:
+    """'live' only when every capability is live, 'demo' when none is, else 'mixed'."""
+    modes = {c.mode for c in caps.values()}
+    if modes == {"live"}:
+        return "live"
+    if "live" in modes:
+        return "mixed"
+    return "demo"
+
+
+_PILL = {"demo": "Demo mode", "mixed": "Partly live", "live": "Live"}
+_TITLE = {"demo": "Nadi — demo mode", "mixed": "Nadi — partly live", "live": "Nadi"}
+
+
+def pill_label(caps: dict[str, CapabilityStatus]) -> str:
+    return _PILL[overall_status(caps)]
+
+
 def app_title(caps: dict[str, CapabilityStatus]) -> str:
-    return "Nadi — demo mode" if any_demo(caps) else "Nadi"
+    return _TITLE[overall_status(caps)]

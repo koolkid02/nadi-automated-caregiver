@@ -172,8 +172,10 @@ async function buildHeader(headerEl) {
     console.error(err);
   }
 
-  // The pill may only read "Live" when the server says nothing is demo (INFRA-02).
-  const anyDemo = !caps || caps.demo || ORDER.some((k) => !caps.capabilities || !caps.capabilities[k] || caps.capabilities[k].mode !== "live");
+  // The pill reads "Live" only when every capability is live (INFRA-02), "Demo mode" when
+  // none is, and "Partly live" for a mix. Computed from the per-capability modes.
+  const isLive = (k) => !!(caps && caps.capabilities && caps.capabilities[k] && caps.capabilities[k].mode === "live");
+  const pillText = ORDER.every(isLive) ? "Live" : ORDER.some(isLive) ? "Partly live" : "Demo mode";
   const title = caps && caps.title ? caps.title : "Nadi — demo mode";
   document.title = title;
 
@@ -184,7 +186,7 @@ async function buildHeader(headerEl) {
   h1.id = "app-title";
 
   const wrap = el("div", "mode-wrap");
-  const pill = el("button", "pill", anyDemo ? "Demo mode" : "Live");
+  const pill = el("button", "pill", pillText);
   pill.id = "mode-badge";
   pill.type = "button";
   pill.setAttribute("aria-haspopup", "true");

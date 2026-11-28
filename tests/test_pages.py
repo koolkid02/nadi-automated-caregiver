@@ -58,5 +58,6 @@ def test_pill_rule_no_key_means_four_demo_capabilities(client):
 def test_pill_never_live_while_any_capability_is_demo(client):
     # The page-side rule: the pill may read "Live" only if no capability is demo.
     js = client.get("/static/js/header.js").text
-    assert '"Demo mode" : "Live"' in js
-    assert 'mode !== "live"' in js
+    assert 'ORDER.every(isLive) ? "Live"' in js
+    assert '"Partly live" : "Demo mode"' in js
+    assert 'mode === "live"' in js

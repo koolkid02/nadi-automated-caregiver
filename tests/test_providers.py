@@ -47,11 +47,12 @@ def test_a_key_builds_the_sarvam_adapters(tmp_path):
     assert _names(providers) == ("sarvam-docai", "sarvam-saaras", "sarvam-bulbul", "null", "browser")
 
 
-LIVE_NAMES = {"vision": "sarvam-docai", "stt": "sarvam-saaras", "tts": "sarvam-bulbul"}
+LIVE_NAMES = {"stt": "sarvam-saaras", "tts": "sarvam-bulbul"}
 
 
 @pytest.mark.parametrize("key", ["", "sk-test"])
 def test_the_registry_agrees_with_the_capabilities_endpoint(tmp_path, key):
+    # For every capability that has a live path, the pill and the adapter must agree.
     settings = _settings(tmp_path, key)
     providers = build_providers(settings, EventBus())
     caps = resolve_capabilities(settings)
@@ -60,14 +61,17 @@ def test_the_registry_agrees_with_the_capabilities_endpoint(tmp_path, key):
         assert (caps[capability].mode == "live") == is_live, capability
 
 
-def test_the_llm_is_the_documented_exception(tmp_path):
-    # Capability says live with a key, but the provider stays null until Phase 2 adds PII scrubbing.
+def test_vision_and_the_llm_report_demo_even_with_a_key(tmp_path):
+    # WR-03: the Sarvam vision adapter is built but no route calls it yet, and the LLM stays
+    # null until Phase 2 adds PII scrubbing. Neither may claim to be live.
     settings = _settings(tmp_path, "sk-test")
-    assert resolve_capabilities(settings)["llm"].mode == "live"
-    llm = build_providers(settings, EventBus()).llm
-    assert llm.name == "null"
+    caps = resolve_capabilities(settings)
+    assert caps["vision"].mode == "demo" and caps["llm"].mode == "demo"
+    providers = build_providers(settings, EventBus())
+    assert providers.vision.name == "sarvam-docai"
+    assert providers.llm.name == "null"
     with pytest.raises(ProviderUnavailable):
-        asyncio.run(llm.classify_json(system="s", text="t", schema={}))
+        asyncio.run(providers.llm.classify_json(system="s", text="t", schema={}))
 
 
 def test_demo_stt_never_transcribes(tmp_path):
