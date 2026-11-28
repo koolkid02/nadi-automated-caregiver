@@ -15,7 +15,7 @@ from app.calls.turns import Say
 from app.refdata.loader import ReferenceData
 from app.rx.matcher import BrandMatcher
 
-AwaitingKind = Literal["field", "confirm", "duration", "change_field", "brand_free", "summary", "done"]
+AwaitingKind = Literal["field", "confirm", "duration", "change_field", "brand_free", "edit", "summary", "done"]
 MedicineStatus = Literal["pending", "confirmed", "removed"]
 InputSource = Literal["tap", "voice", "text"]
 

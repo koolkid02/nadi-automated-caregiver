@@ -35,8 +35,105 @@ function confidence(level) {
 function provenanceWord(field) {
   const source = String(field.source || "");
   if (source.startsWith("caregiver")) return el("span", "conf conf--high", "set by you");
+  if (source === "typed") return el("span", "conf conf--none", "typed by you, still to check");
   if (source === "match") return el("span", "conf conf--none", "from Nadi's medicine list");
   return confidence(field.level);
+}
+
+// The typed-correction form (D-15): only the fields that changed are sent, and the server checks every one.
+const EDIT_INPUTS = [
+  ["brand", "Medicine name", "brand"],
+  ["strength", "Strength", "strength"],
+  ["dose_count", "Dose count (0.5, 1, 2 ...)", "dose_count"],
+  ["pattern", "Timing (for example 1-0-1 or OD)", "pattern"],
+  ["duration", "Duration (days, or ongoing)", "duration_days"],
+];
+const EDIT_SELECTS = [
+  ["form", "Form", "form", [["", "Choose"], ["tablet", "Tablet"], ["capsule", "Capsule"], ["syrup", "Syrup"], ["drops", "Drops"], ["injection", "Injection"], ["other", "Other (not scheduled)"]]],
+  ["food", "Food", "food", [["", "Choose"], ["AC", "Before food (AC)"], ["PC", "After food (PC)"], ["none", "No food instruction"]]],
+];
+
+function initialValue(medicine, fieldName) {
+  const field = medicine.fields[fieldName];
+  const value = field ? field.value : null;
+  return value === null || value === undefined ? "" : String(value).trim();
+}
+
+function editor(medicine, onSave, onCancel) {
+  const form = el("form", "rx-edit");
+  form.noValidate = true;
+  const inputs = {};
+  const errorNodes = {};
+  const initial = {};
+
+  function addField(name, labelText, control) {
+    const wrap = el("div", "field");
+    const id = "edit-" + medicine.id + "-" + name;
+    control.id = id;
+    const label = el("label", "", labelText);
+    label.htmlFor = id;
+    const error = el("div", "field-error");
+    error.setAttribute("role", "alert");
+    inputs[name] = control;
+    errorNodes[name] = error;
+    wrap.append(label, control, error);
+    form.append(wrap);
+  }
+
+  for (const [name, labelText, fieldName] of EDIT_INPUTS) {
+    const input = el("input");
+    input.type = "text";
+    input.maxLength = name === "brand" ? 80 : 40;
+    initial[name] = initialValue(medicine, fieldName);
+    input.value = initial[name];
+    addField(name, labelText, input);
+  }
+  for (const [name, labelText, fieldName, choices] of EDIT_SELECTS) {
+    const select = el("select");
+    for (const [value, text] of choices) {
+      const option = el("option", "", text);
+      option.value = value;
+      select.append(option);
+    }
+    const current = initialValue(medicine, fieldName);
+    initial[name] = choices.some(([value]) => value === current) ? current : "";
+    select.value = initial[name];
+    addField(name, labelText, select);
+  }
+
+  const general = el("p", "notice");
+  general.hidden = true;
+  const actions = el("div", "row");
+  const save = el("button", "btn btn--primary", "Save change");
+  save.type = "submit";
+  const cancel = el("button", "btn btn--ghost", "Cancel");
+  cancel.type = "button";
+  cancel.addEventListener("click", onCancel);
+  actions.append(save, cancel);
+  form.append(general, actions);
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const fields = {};
+    for (const [name, control] of Object.entries(inputs)) {
+      const value = control.value.trim();
+      if (value !== initial[name]) fields[name] = value;
+    }
+    showErrors({});
+    onSave(fields, showErrors);
+  });
+
+  function showErrors(errors) {
+    general.hidden = true;
+    for (const [name, node] of Object.entries(errorNodes)) node.textContent = errors[name] || "";
+    const stray = Object.entries(errors).filter(([name]) => !errorNodes[name]);
+    if (stray.length) {
+      general.textContent = stray.map(([, message]) => message).join(" ");
+      general.hidden = false;
+    }
+  }
+
+  return form;
 }
 
 function problem(data, fallback) {
@@ -103,14 +200,15 @@ function summaryNode(summary) {
   return wrap;
 }
 
-function medicineCard(medicine, onReopen) {
+function medicineCard(medicine, onReopen, tools) {
   const classes = ["card", "rx-card"];
   if (medicine.highlight) classes.push("card--current");
   if (medicine.status === "confirmed") classes.push("card--confirmed");
   if (medicine.status === "removed") classes.push("card--removed");
   const card = el("section", classes.join(" "));
   card.dataset.medicineId = medicine.id;
-  if (onReopen && !medicine.highlight && medicine.status !== "removed") {
+  const editing = Boolean(tools) && tools.editingId === medicine.id;
+  if (onReopen && !medicine.highlight && medicine.status !== "removed" && !editing) {
     // Tap any other card to go back to it (D-03); the keyboard works too.
     card.classList.add("rx-card--tappable");
     card.tabIndex = 0;
@@ -131,7 +229,7 @@ function medicineCard(medicine, onReopen) {
   header.append(el("span", "chip", word || ""));
   card.append(header);
 
-  card.append(el("p", "hint", medicine.origin_label));
+  card.append(el("p", "hint", medicine.added_label || medicine.origin_label));
   if (onReopen && !medicine.highlight && medicine.status === "confirmed") {
     card.append(el("p", "hint", "Tap to change this one"));
   }
@@ -154,6 +252,37 @@ function medicineCard(medicine, onReopen) {
     list.append(el("dt", "", label), row);
   }
   card.append(list);
+
+  if (tools && medicine.status !== "removed") {
+    const stop = (handler) => (event) => {
+      event.stopPropagation(); // the card itself reopens on tap; its own buttons must not
+      handler();
+    };
+    if (editing) {
+      card.append(editor(medicine, (fields, showErrors) => tools.onSave(medicine.id, fields, showErrors), tools.onCancel));
+    } else {
+      const bar = el("div", "row");
+      const edit = el("button", "btn btn--ghost", "Edit");
+      edit.type = "button";
+      edit.addEventListener("click", stop(() => tools.onEdit(medicine.id)));
+      const remove = el("button", "btn btn--ghost", "Remove");
+      remove.type = "button";
+      let armed = false;
+      remove.addEventListener(
+        "click",
+        stop(() => {
+          if (!armed) {
+            armed = true; // a second tap confirms: a removed card cannot be brought back except by adding it again
+            remove.textContent = "Really remove?";
+            return;
+          }
+          tools.onRemove(medicine.id);
+        }),
+      );
+      bar.append(edit, remove);
+      card.append(bar);
+    }
+  }
   return card;
 }
 
@@ -193,6 +322,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
     notice.hidden = !text;
   }
 
+  let editingId = null;
   let busy = false; // one request at a time: a double tap on a button or a card is ignored
 
   function setBusy(value) {
@@ -207,11 +337,11 @@ export function mountConfirm(host, firstTurn, options = {}) {
     return b;
   }
 
-  async function post(path, body) {
+  async function post(path, body, extra = {}) {
     setBusy(true);
     try {
       const res = await fetch(path, {
-        method: "POST",
+        method: extra.method || "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
@@ -223,6 +353,10 @@ export function mountConfirm(host, firstTurn, options = {}) {
       }
       if (res.status === 409) {
         await reload(problem(data, STALE));
+        return;
+      }
+      if (res.status === 422 && data && data.errors && extra.onInvalid) {
+        extra.onInvalid(data.errors);
         return;
       }
       showNotice(problem(data, "Could not save that (error " + res.status + ")."));
@@ -270,6 +404,27 @@ export function mountConfirm(host, firstTurn, options = {}) {
     );
   }
 
+  const base = () => "/api/rx/" + encodeURIComponent(turn.prescription_id) + "/medicines";
+
+  function saveEdit(medicineId, fields, showErrors) {
+    if (busy) return Promise.resolve();
+    return post(
+      base() + "/" + encodeURIComponent(medicineId) + "/edit",
+      { fields, expected_version: turn.version },
+      { onInvalid: showErrors },
+    );
+  }
+
+  function removeCard(medicineId) {
+    if (busy) return Promise.resolve();
+    return post(base() + "/" + encodeURIComponent(medicineId), { expected_version: turn.version }, { method: "DELETE" });
+  }
+
+  function addMedicine() {
+    if (busy || !turn || turn.status === "done") return Promise.resolve();
+    return post(base(), { expected_version: turn.version });
+  }
+
   // Start over: the server abandons this prescription and deletes its photo copy.
   async function abandon() {
     setBusy(true);
@@ -298,6 +453,40 @@ export function mountConfirm(host, firstTurn, options = {}) {
     photoDone = done;
     photoColumn.textContent = "";
     photoColumn.append(photoNode(view, done, options.zoom));
+  }
+
+  const tools = {
+    editingId: null,
+    onEdit(id) {
+      if (busy) return;
+      editingId = id;
+      renderCards(false);
+    },
+    onCancel() {
+      editingId = null;
+      renderCards(false);
+    },
+    onSave: saveEdit,
+    onRemove: removeCard,
+  };
+
+  function renderCards(done) {
+    tools.editingId = editingId;
+    cardsColumn.textContent = "";
+    let currentCard = null;
+    for (const medicine of turn.view.medicines) {
+      if (medicine.status === "removed") continue; // a removed medicine leaves the list
+      const card = medicineCard(medicine, done ? null : reopenCard, done ? null : tools);
+      if (medicine.highlight || medicine.id === editingId) currentCard = card;
+      cardsColumn.append(card);
+    }
+    if (!done) {
+      const add = el("button", "btn btn--ghost", "Add medicine");
+      add.type = "button";
+      add.addEventListener("click", addMedicine);
+      cardsColumn.append(add);
+    }
+    if (currentCard && currentCard.scrollIntoView) currentCard.scrollIntoView({ block: "nearest" });
   }
 
   function render(next, speakIt) {
@@ -345,14 +534,9 @@ export function mountConfirm(host, firstTurn, options = {}) {
     again.hidden = false;
     startOver.hidden = done; // a saved schedule is not started over from here
 
-    cardsColumn.textContent = "";
-    let currentCard = null;
-    for (const medicine of view.medicines) {
-      const card = medicineCard(medicine, done ? null : reopenCard);
-      if (medicine.highlight) currentCard = card;
-      cardsColumn.append(card);
-    }
-    if (currentCard && currentCard.scrollIntoView) currentCard.scrollIntoView({ block: "nearest" });
+    // A medicine the caregiver just added waits for its form: open it.
+    editingId = next.awaiting.kind === "edit" ? next.awaiting.medicine_id : null;
+    renderCards(done);
 
     if (speakIt) {
       speak(next.say, caption);

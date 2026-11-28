@@ -10,6 +10,7 @@ asked as a closed choice, then (if missing) the duration, then the whole sentenc
 """
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -48,19 +49,32 @@ from app.rx.readback import (
 )
 from app.samples import FIELDS, HAND_WRITTEN_LABEL, NOT_READ, RECORDED_LABEL, MedicineCard, confidence_level
 from app.schedule.engine import course_dates
-from app.schedule.patterns import CORRECTABLE_REASONS, resolve_slots
+from app.schedule.patterns import (
+    CORRECTABLE_REASONS,
+    normalise_form,
+    parse_dose_count,
+    parse_duration,
+    parse_food,
+    parse_pattern,
+    resolve_slots,
+)
 
 __all__ = [
     "Ctx",
     "DURATION_CHOICES",
+    "EditInvalid",
     "FinaliseError",
     "InvalidInput",
+    "add_medicine",
     "apply_input",
+    "edit_medicine",
     "finalise_rows",
     "new_session",
     "next_turn",
+    "remove_medicine",
     "reopen",
     "start",
+    "validate_edit",
     "view",
 ]
 
@@ -83,6 +97,14 @@ _INTENTS = ("yes", "no", "unclear")
 
 class InvalidInput(ValueError):
     """The answer is not one of the options Nadi is waiting for (or not allowed here)."""
+
+
+class EditInvalid(InvalidInput):
+    """A typed correction has invalid fields; `errors` maps each field to a message and nothing was changed."""
+
+    def __init__(self, errors: dict[str, str]) -> None:
+        super().__init__("; ".join(f"{name}: {message}" for name, message in errors.items()))
+        self.errors = errors
 
 
 class FinaliseError(ValueError):
@@ -135,7 +157,7 @@ def _turn(session: Session, ctx: Ctx, say: list[Say]) -> RxTurn:
 
 
 def _title(med: Medicine, ctx: Ctx) -> str:
-    return display_brand(med, ctx) or "Brand not read"
+    return display_brand(med, ctx) or ("New medicine" if med.origin == "caregiver" else "Brand not read")
 
 
 def view(session: Session, ctx: Ctx) -> dict[str, Any]:
@@ -174,6 +196,7 @@ def view(session: Session, ctx: Ctx) -> dict[str, Any]:
                 "pending_edit": med.pending_edit is not None,
                 "note": med.note,
                 "highlight": med.id == session.cursor,
+                "added_label": ADDED_LABEL if med.origin == "caregiver" else None,
             }
         )
     return {
@@ -320,6 +343,10 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[S
     """
     lang = session.lang
     session.cursor = med.id
+    if med.origin == "caregiver" and not text_of(med.fields["brand"].value):
+        # A medicine the caregiver added and has not filled in yet: wait for the form (D-04).
+        session.awaiting = Awaiting(kind="edit", medicine_id=med.id)
+        return [line("ask_fill_in", lang, ctx)]
     if med.unsupported_reason is not None:
         # Nadi never schedules this (SCHED-05): keep it without reminders or remove it. "keep" is the id the
         # screen sends; the label says what it means. Only an unreadable pattern can be fixed, by picking
@@ -413,6 +440,19 @@ def start(session: Session, ctx: Ctx) -> tuple[Session, RxTurn]:
 
 # -- applying answers ----------------------------------------------------------
 
+_SCHEDULABLE_FORMS = ("tablet", "capsule")
+
+
+def _refresh(med: Medicine, ctx: Ctx) -> None:
+    """extraction.refresh, plus: a form the caregiver typed that is not a tablet or capsule is not scheduled (SCHED-05).
+
+    Tap choices only offer tablet and capsule, so this only ever fires for a typed form.
+    """
+    refresh(med, ctx)
+    typed = med.fields["form"]
+    if med.unsupported_reason is None and typed.by_caregiver and text_of(typed.value).lower() not in _SCHEDULABLE_FORMS:
+        med.unsupported_reason = "form"
+
 
 def _set_field(med: Medicine, name: str, value: Any, source: str) -> None:
     med.fields[name] = FieldState(value=value, confidence=None, source=source, original=med.fields[name].original)
@@ -448,7 +488,7 @@ def _apply_option(med: Medicine, option_id: str, ctx: Ctx, source: str) -> None:
         _set_field(med, "duration_days", "ongoing" if rest == "ongoing" else int(rest), source)
     else:
         raise InvalidInput(f"unknown option {option_id!r}")
-    refresh(med, ctx)
+    _refresh(med, ctx)
 
 
 def _confirm(session: Session, med: Medicine, ctx: Ctx, via: str) -> list[Say]:
@@ -473,7 +513,7 @@ def _keep_unmatched(session: Session, med: Medicine, ctx: Ctx, source: str, reas
     snapshot = _pending_snapshot(med) if reason == "caregiver_change" else None
     _set_field(med, "brand", med.fields["brand"].value, source)
     med.matched_family = None
-    refresh(med, ctx)
+    _refresh(med, ctx)
     med.note = NOTE_UNMATCHED
     if snapshot is not None:
         med.pending_edit = {"field": "brand", "snapshot": snapshot}
@@ -545,6 +585,8 @@ def _on_intent(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
     aw = s.awaiting
     if aw.kind in ("summary", "done"):
         return [line("summary_hint", s.lang, ctx)]
+    if aw.kind == "edit":
+        return [line("ask_fill_in", s.lang, ctx)]
     if aw.kind == "confirm" and aw.reason != "unsupported":
         med = _med(s, aw.medicine_id)
         if value == "unclear":
@@ -558,7 +600,7 @@ def _on_intent(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
 
 def _on_choice(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
     aw = s.awaiting
-    if aw.kind in ("summary", "done"):
+    if aw.kind in ("summary", "done", "edit"):
         raise InvalidInput(f"Nadi is not waiting for a choice ({aw.kind})")
     if inp.value not in {o.id for o in aw.options}:
         raise InvalidInput(f"{inp.value!r} is not one of the options")
@@ -652,12 +694,213 @@ def next_turn(session: Session, ctx: Ctx) -> RxTurn:
         say = [line("ask_change_what", s.lang, ctx)]
     elif aw.kind == "brand_free":
         say = _unmatched_lines(s, ctx)
+    elif aw.kind == "edit":
+        say = [line("ask_fill_in", s.lang, ctx)]
     elif aw.reason == "unsupported":
         say = _unsupported_lines(s, med, ctx)
     else:
         said = sentence(med, s.lang, ctx, ask=True)
         say = [said] if said is not None else []
     return _turn(s, ctx, say)
+
+
+# -- typed corrections, add and remove (CONF-03, CONF-06, D-04, D-15) --------------------
+
+EDIT_FIELDS = ("brand", "strength", "form", "dose_count", "pattern", "food", "duration")
+_MAX_BRAND = 80
+_MAX_WORD = 40
+MAX_MEDICINES = 30
+_STRENGTH = re.compile(r"\d{1,5}(?:\.\d{1,2})?\s*(?:mg|mcg|g|ml|iu)?", re.IGNORECASE)
+_MEDICINE_ID = re.compile(r"m([0-9]+)")
+_FORM_WORDS = {"tablet": "tablet", "tablets": "tablet", "tab": "tablet", "tabs": "tablet",
+               "capsule": "capsule", "capsules": "capsule", "cap": "capsule", "caps": "capsule"}  # fmt: skip
+
+
+def _or_list(labels: list[str]) -> str:
+    return labels[0] if len(labels) == 1 else f"{', '.join(labels[:-1])} or {labels[-1]}"
+
+
+def validate_edit(fields: dict[str, Any], med: Medicine, ctx: Ctx) -> tuple[dict[str, Any], dict[str, str]]:
+    """Check typed fields with the same rules as the tap choices. Returns (values to set, per-field errors).
+
+    values are keyed by Medicine field name (duration is `duration_days`). Nothing is applied here; any
+    error means nothing changes. Each provided field must be valid (a blank one is refused); a medicine the
+    caregiver added also needs a brand and a pattern.
+    """
+    shorthand = ctx.ref.shorthand
+    values: dict[str, Any] = {}
+    errors: dict[str, str] = {}
+    for name in fields:
+        if name not in EDIT_FIELDS:
+            errors[str(name)[:40]] = "This field cannot be edited"
+
+    def text(name: str) -> str:
+        value = fields.get(name)
+        return " ".join(value.split()) if isinstance(value, str) else ""
+
+    if "brand" in fields:
+        brand = text("brand")
+        if not brand:
+            errors["brand"] = "Type the medicine name"
+        elif len(brand) > _MAX_BRAND:
+            errors["brand"] = f"The name is too long (at most {_MAX_BRAND} characters)"
+        else:
+            values["brand"] = brand
+
+    if "strength" in fields:
+        raw = text("strength")
+        family = med.matched_family
+        if "brand" in values:  # the strength must fit the medicine the caregiver is typing now
+            family = ctx.matcher.match(values["brand"], None).family
+        if not raw:
+            errors["strength"] = "Type the strength"
+        elif family is not None:
+            labels = list(ctx.matcher.strengths(family))
+            wanted = re.sub(r"\s*mg$", "", raw, flags=re.IGNORECASE).strip().casefold()
+            hit = next((label for label in labels if label.casefold() in (wanted, raw.casefold())), None)
+            if hit is None:
+                errors["strength"] = f"Strength must be {_or_list(labels)}"
+            else:
+                values["strength"] = hit
+        elif _STRENGTH.fullmatch(raw) is None:
+            errors["strength"] = "Type a number, for example 500"
+        else:
+            values["strength"] = raw
+
+    if "form" in fields:
+        raw = text("form")
+        if not raw:
+            errors["form"] = "Choose the form"
+        elif len(raw) > _MAX_WORD:
+            errors["form"] = "The form is too long"
+        else:
+            normal = normalise_form(raw, shorthand) or raw.lower()
+            values["form"] = _FORM_WORDS.get(normal, normal)
+
+    if "dose_count" in fields:
+        count = parse_dose_count(text("dose_count"))
+        if count is None:
+            errors["dose_count"] = "Dose must be 0.5, 1, 1.5, 2, 2.5 or 3"
+        else:
+            values["dose_count"] = count
+
+    if "pattern" in fields:
+        raw = text("pattern")
+        parsed = parse_pattern(raw, shorthand) if raw and len(raw) <= _MAX_WORD else None
+        if parsed is None or parsed.status == "missing":
+            errors["pattern"] = "Type the timing, for example 1-0-1 or OD"
+        else:
+            # A clinical pattern (weekly, taper, ...) is accepted: it leads to the unsupported turn, never to daily.
+            values["pattern"] = parsed.code if parsed.status in ("ok", "sos") and parsed.code else raw
+
+    if "food" in fields:
+        raw = text("food")
+        key = raw.upper()
+        if key in ("AC", "PC"):
+            values["food"] = key
+        elif raw.lower() in ("none", "no", "no food instruction"):
+            values["food"] = None
+        elif parse_food(raw, shorthand) in ("AC", "PC") and raw:
+            values["food"] = parse_food(raw, shorthand)
+        else:
+            errors["food"] = "Choose AC (before food), PC (after food) or none"
+
+    if "duration" in fields:
+        raw = text("duration")
+        days = parse_duration(raw, shorthand) if raw and len(raw) <= _MAX_WORD else None
+        if days is None:
+            errors["duration"] = "Use a number of days from 1 to 365, or ongoing"
+        else:
+            values["duration_days"] = days
+
+    if med.origin == "caregiver":
+        if "brand" not in values and not text_of(med.fields["brand"].value) and "brand" not in errors:
+            errors["brand"] = "Type the medicine name"
+        if "pattern" not in values and not text_of(med.fields["pattern"].value) and "pattern" not in errors:
+            errors["pattern"] = "Type the timing, for example 1-0-1 or OD"
+    if not fields:
+        errors["fields"] = "Change at least one field"
+    return values, errors
+
+
+def _apply_typed_brand(med: Medicine, brand: str, values: dict[str, Any], ctx: Ctx) -> None:
+    """Re-match a typed name. An exact name with no sound-alike is settled; anything else follows the doubt rules."""
+    match = ctx.matcher.match(brand, values.get("strength"))
+    original = med.fields["brand"].original
+    if match.tier == "exact" and not match.sound_alike:
+        med.fields["brand"] = FieldState(value=brand, confidence=None, source="caregiver_text", original=original)
+        med.matched_family = match.family
+    else:
+        # "typed" is not a caregiver-settled source, so near and sound-alike matches are still asked (D-15, CONF-04).
+        med.fields["brand"] = FieldState(value=brand, confidence=None, source="typed", original=original)
+        med.matched_family = None
+    if match.tier == "exact" and "strength" not in values and match.drug is not None:
+        # The strength typed inside the name ("Telma 40") is kept even while the name itself is still being asked.
+        _set_field(med, "strength", ctx.matcher.strength_label(match.drug), "caregiver_text")
+    if "strength" not in values and match.family is not None:
+        known = {n for row in ctx.matcher.family(match.family) for n in row_numbers(row)}
+        written = written_numbers(med.fields["strength"].value)
+        if not written or not written <= known:
+            _set_field_empty(med, "strength")  # a strength of another medicine is not carried over
+
+
+def edit_medicine(session: Session, medicine_id: str, fields: dict[str, Any], ctx: Ctx) -> tuple[Session, RxTurn]:
+    """Apply a typed correction as a pending edit and read the medicine back (never confirmed without Correct)."""
+    s = session.model_copy(deep=True)
+    med = _med(s, medicine_id)
+    if med.status == "removed":
+        raise InvalidInput(f"{medicine_id} was removed")
+    values, errors = validate_edit(fields, med, ctx)
+    if errors:
+        raise EditInvalid(errors)
+    snapshot = _pending_snapshot(med)
+    last = "brand"
+    if "brand" in values:
+        _apply_typed_brand(med, values["brand"], values, ctx)
+    for name in ("strength", "form", "dose_count", "pattern", "food", "duration_days"):
+        if name in values:
+            _set_field(med, name, values[name], "caregiver_text")
+            last = name
+    _refresh(med, ctx)
+    med.status = "pending"
+    med.confirmed_via = None
+    med.pending_edit = {"field": last, "snapshot": snapshot}
+    say = _prompt(s, med, ctx, first=True)
+    return s, _turn(s, ctx, say)
+
+
+def add_medicine(session: Session, ctx: Ctx) -> tuple[Session, RxTurn]:
+    """Append an empty medicine the caregiver will fill in (D-04); Nadi waits for the form."""
+    s = session.model_copy(deep=True)
+    if sum(1 for m in s.medicines if m.status != "removed") >= MAX_MEDICINES:
+        raise InvalidInput(f"A prescription can have at most {MAX_MEDICINES} medicines")
+    number = max((int(m.group(1)) for med in s.medicines if (m := _MEDICINE_ID.fullmatch(med.id))), default=0) + 1
+    if number > 999:
+        raise InvalidInput("Too many medicines have been added to this prescription")
+    med = Medicine(
+        id=f"m{number}",
+        position=max((m.position for m in s.medicines), default=0) + 1,
+        origin="caregiver",
+        fields={name: FieldState() for name in FIELDS},
+    )
+    s.medicines.append(med)
+    say = _prompt(s, med, ctx, first=True)  # a blank caregiver card: awaiting edit, ask_fill_in
+    return s, _turn(s, ctx, say)
+
+
+def remove_medicine(session: Session, medicine_id: str, ctx: Ctx) -> tuple[Session, RxTurn]:
+    """Remove a medicine from the list. If it is the one Nadi is on, move on to the next pending one."""
+    s = session.model_copy(deep=True)
+    med = _med(s, medicine_id)
+    if med.status == "removed":
+        raise InvalidInput(f"{medicine_id} was already removed")
+    if s.awaiting.medicine_id == med.id:
+        say = _remove(s, med, ctx)
+    else:
+        med.status = "removed"
+        med.pending_edit = None
+        say = [line("rx_removed", s.lang, ctx)]
+    return s, _turn(s, ctx, say)
 
 
 # -- finalising ----------------------------------------------------------------
