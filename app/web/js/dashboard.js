@@ -2,6 +2,7 @@
 // recent test calls (shown only with the caregiver-view consent, PROF-03).
 // DOM is built with createElement/textContent only.
 import { onEvent } from "./sse.js";
+import { mountUpcoming } from "./upcoming.js";
 
 const LANGUAGE_NAMES = { en: "English", hi: "Hindi" };
 const MEALS = [
@@ -122,6 +123,13 @@ async function loadCalls(box) {
   }
 }
 
+function upcomingCard() {
+  const box = node("div", "");
+  box.id = "upcoming-doses";
+  mountUpcoming(box);
+  return card("Upcoming doses", box);
+}
+
 function renderDashboard(body, data) {
   const p = data.patient;
   if (!p) {
@@ -130,11 +138,12 @@ function renderDashboard(body, data) {
     const link = node("a", "btn btn--primary", "Set up a patient");
     link.href = "/setup";
     empty.append(link);
-    body.append(empty);
+    body.append(empty, upcomingCard());
     return;
   }
 
   body.append(
+    upcomingCard(),
     card(
       "Patient",
       kv([

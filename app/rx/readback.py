@@ -274,7 +274,7 @@ def phase_label(phase: str) -> str:
     return {"before": "before food", "after": "after food", "at": "at bedtime"}[phase]
 
 
-def _when(meal: str, phase: str) -> str:
+def when_label(meal: str, phase: str) -> str:
     return "at bedtime" if phase == "at" else f"{phase} {meal}"
 
 
@@ -283,7 +283,7 @@ def times_line(slots: Sequence[tuple[str, float]], food: str | None, meals: dict
     parts = []
     for meal, _count in slots:
         ring = ring_at(day, meal, food, meals)
-        parts.append(f"{ring.at:%H:%M} {_when(meal, ring.phase)}")
+        parts.append(f"{ring.at:%H:%M} {when_label(meal, ring.phase)}")
     return ", ".join(parts)
 
 

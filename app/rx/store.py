@@ -10,15 +10,17 @@ Every id is checked against RX_ID_RE before any SQL or file path uses it. Nothin
 clock: `now_iso` is always passed in.
 """
 
+import json
 import logging
 import re
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from app.config import Settings
 from app.rx.model import Session
+from app.schedule.engine import MedSpec
 
 RX_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 _OPEN_STATUSES = ("extracting", "confirming", "failed")
@@ -272,3 +274,33 @@ def active_prescription(conn: sqlite3.Connection, patient_id: int) -> dict[str, 
         (patient_id,),
     ).fetchone()
     return dict(row) if row is not None else None
+
+
+# -- the saved schedule (plan 02-07) ----------------------------------------------------------
+
+
+def active_medicines(conn: sqlite3.Connection, patient_id: int) -> list[dict[str, Any]]:
+    """The medicines of the current confirmed schedule, in prescription order (superseded ones are inactive)."""
+    rows = conn.execute(
+        "SELECT * FROM medicines WHERE patient_id = ? AND active = 1 ORDER BY position, id",
+        (patient_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def med_specs(rows: list[dict[str, Any]]) -> list[MedSpec]:
+    """Engine specs for the medicines Nadi rings for: an SOS or unsupported row has no spec (SCHED-03, SCHED-05).
+
+    The id is the row's primary key as text, so a ring group's (id, count) items map back to rows.
+    """
+    specs = []
+    for row in rows:
+        if row["is_sos"] or row["unsupported_reason"] is not None or not row["start_date"]:
+            continue
+        slots = tuple((str(meal), float(count)) for meal, count in json.loads(row["slots_json"]))
+        if not slots:
+            continue
+        end = date.fromisoformat(row["end_date"]) if row["end_date"] else None
+        food = row["food"] if row["food"] in ("AC", "PC") else None
+        specs.append(MedSpec(str(row["id"]), slots, food, date.fromisoformat(row["start_date"]), end))
+    return specs
