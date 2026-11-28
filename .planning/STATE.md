@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Skeleton + Demo Mode
-status: executing
-stopped_at: Completed 01-06-PLAN.md
-last_updated: "2026-11-27T20:54:54.550Z"
+status: verifying
+stopped_at: Completed 01-07-PLAN.md (probe steps 1-3 and 6 pending)
+last_updated: "2026-11-28T00:00:57.744Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 01 execution started
-state_head: 99d399bbfcfb331922e1bc21a48a000d356d1285
+state_head: 3ce4f4f0fb70bd0fdb7410bf89ad3e1ae3ee459f
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 01 (Skeleton + Demo Mode) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-28 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -71,6 +71,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P04 | 8min | 3 tasks | 20 files |
 | Phase 01 P05 | 8 min | 3 tasks | 15 files |
 | Phase 01 P06 | 5 min | 2 tasks | 8 files |
+| Phase 01 P07 | n/a (two sessions) | 3 tasks | 27 files |
 
 ## Accumulated Context
 
@@ -98,6 +99,8 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-05: probe endpoints all gated by NADI_ENABLE_PROBE; upload cap enforced from Content-Length before multipart parse, 60-call cap per app instance
 - [Phase 01]: 01-05: audio key = sha256(model|speaker|lang_code|pace|text)[:16]; changing any part means regenerating committed mp3s
 - [Phase 01]: 01-06: a recorded fixture error is shown as recorded (no cards); a confidence outside 0..1 reads as 'confidence not given'; RecordedVisionProvider answers only for the 3 sample ids or an exact image sha256
+- [Phase 01]: 01-07: build_providers is the only live-vs-demo switch; tick takes optional providers+ref; TTS providers expose live for cache warm-up; voice replies are stored as intent 'voice' with no text
+- [Phase 01]: 01-07: Day-1 probe steps 1-3 and 6 skipped by user; Document AI and Saaras are PENDING, RX-03 and CALL-01 stay pending; Bulbul GO (bulbul:v3, en priya, hi ritu, pace 0.9)
 
 ### Pending Todos
 
@@ -122,6 +125,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-27T20:54:54.529Z
-Stopped at: Completed 01-06-PLAN.md
+Last session: 2026-11-28T00:00:57.723Z
+Stopped at: Completed 01-07-PLAN.md (probe steps 1-3 and 6 pending)
 Resume file: None
