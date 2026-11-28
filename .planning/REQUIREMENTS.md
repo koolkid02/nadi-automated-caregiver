@@ -33,7 +33,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 - [ ] **CONF-01**: Nadi reads back each medicine aloud, one at a time, in the caregiver's language, with the photo shown alongside
 - [ ] **CONF-02**: Caregiver confirms ("correct / haan / theek hai") or corrects by voice ("500, not 650", "afternoon also", "5 days"), and the correction updates that medicine
-- [ ] **CONF-03**: Nadi reads the medicine back again after every correction
+- [x] **CONF-03**: Nadi reads the medicine back again after every correction
 - [x] **CONF-04**: Low-confidence, unmatched or sound-alike fields are asked as a closed choice ("500 or 650?") and cannot be accepted by a bare "yes"
 - [ ] **CONF-05**: A missing duration is asked ("How many days should this be taken?"); "ongoing" is an allowed answer
 - [ ] **CONF-06**: Caregiver can type or tap any answer instead of speaking
@@ -46,7 +46,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [ ] **SCHED-02**: Medicines are grouped per meal slot: before-food doses share one call 30 min before the meal, and after-food plus food-independent doses share one check-in 30 min after it
 - [ ] **SCHED-03**: SOS medicines get no reminder, and Nadi explains this once
 - [x] **SCHED-04**: Each medicine stops on its end date ("ongoing" has no end date)
-- [ ] **SCHED-05**: Unsupported patterns (weekly, tapering, insulin, drops, syrups) are flagged "I can't schedule this — please ask your doctor or pharmacist", never defaulted to daily
+- [x] **SCHED-05**: Unsupported patterns (weekly, tapering, insulin, drops, syrups) are flagged "I can't schedule this — please ask your doctor or pharmacist", never defaulted to daily
 - [x] **SCHED-06**: The schedule engine passes unit tests from a hand-written expectation table, including a UTC container clock
 
 ### Calls
@@ -172,7 +172,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RX-05 | Phase 2 | Pending |
 | CONF-01 | Phase 2 | Pending |
 | CONF-02 | Phase 2 | Pending |
-| CONF-03 | Phase 2 | Pending |
+| CONF-03 | Phase 2 | Complete |
 | CONF-04 | Phase 2 | Complete |
 | CONF-05 | Phase 2 | Pending |
 | CONF-06 | Phase 2 | Pending |
@@ -182,7 +182,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SCHED-02 | Phase 2 | Pending |
 | SCHED-03 | Phase 2 | Pending |
 | SCHED-04 | Phase 2 | Complete |
-| SCHED-05 | Phase 2 | Pending |
+| SCHED-05 | Phase 2 | Complete |
 | SCHED-06 | Phase 2 | Complete |
 | CALL-01 | Phase 1 | Pending |
 | CALL-02 | Phase 3 | Pending |
