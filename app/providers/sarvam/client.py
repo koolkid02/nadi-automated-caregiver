@@ -101,10 +101,18 @@ class SarvamClient:
     async def __aexit__(self, *exc_info: object) -> None:
         await self._http.aclose()
 
-    async def request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
-        """Send one request; retry once on 429/5xx; raise SarvamError on status >= 400."""
+    async def request(
+        self, method: str, path: str, *, retry_server_errors: bool = True, **kwargs: Any
+    ) -> httpx.Response:
+        """Send one request; retry once on 429 (and on 5xx unless told not to); raise SarvamError on >= 400.
+
+        Pass retry_server_errors=False for a non-idempotent POST (the Document AI submit): a 5xx
+        there may have created the job already, so a second send could bill and run it twice.
+        A 429 is always safe to retry, because the request was refused before it did anything.
+        """
         response = await self._send(method, path, **kwargs)
-        if response.status_code in RETRY_STATUSES:
+        retryable = RETRY_STATUSES if retry_server_errors else {429}
+        if response.status_code in retryable:
             await self._sleep(_retry_delay(response))
             response = await self._send(method, path, **kwargs)
         if response.status_code >= 400:

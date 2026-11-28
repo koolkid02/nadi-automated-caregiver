@@ -25,6 +25,10 @@ DOCAI_EXTRACT_PATH = "/doc-ai/v1/job/extract"
 DOCAI_STATUS_PATH = "/doc-ai/v1/job/{job_id}/status"
 DOCAI_RESULTS_PATH = "/doc-ai/v1/job/{job_id}/results"
 
+# A submit-time rejection that can mean "wrong file type" or "wrong schema". Anything else
+# (401/403 bad key, 404, 5xx, 429) is not fixed by resubmitting a different shape.
+FALLBACK_STATUSES = (400, 413, 415, 422)
+
 TERMINAL_STATUSES = ("completed", "partially_completed", "failed", "rejected")
 SUCCESS_STATUSES = ("completed", "partially_completed")
 
@@ -130,6 +134,7 @@ async def submit_extract(
     response = await client.request(
         "POST",
         DOCAI_EXTRACT_PATH,
+        retry_server_errors=False,  # a 5xx may already have created the job
         files={"file": (file_name, file_bytes, content_type)},
         data={
             "schema": json.dumps(schema),
@@ -215,16 +220,19 @@ async def _attempt(
         language=language,
         mode=mode,
     )
+    # The job exists from here on: any failure is reported as _Failed and never resubmitted.
     try:
         status_body = await wait_for_job(
             client, job_id, poll_seconds=poll_seconds, timeout_seconds=timeout_seconds, sleep=sleep
         )
+        status = _job_status(status_body)
+        if status in SUCCESS_STATUSES:
+            results = await fetch_results(client, job_id)
+            return status, results, None, job_id
     except DocAITimeout as exc:
         raise _Failed(job_id, {"status": None, "message": str(exc)}) from exc
-    status = _job_status(status_body)
-    if status in SUCCESS_STATUSES:
-        results = await fetch_results(client, job_id)
-        return status, results, None, job_id
+    except SarvamError as exc:
+        raise _Failed(job_id, {"status": exc.status, "code": exc.code, "message": exc.message}) from exc
     # failed or rejected: keep the status body as the error, it is what the API said.
     return status, None, {"status": None, "message": f"job {status}", "detail": status_body}, job_id
 
@@ -250,9 +258,9 @@ async def run_extract(
     timeout_seconds: float = 90,
     sleep: Sleep = asyncio.sleep,
 ) -> ExtractOutcome:
-    """Run one extract job, with at most two fallbacks on a 4xx at submit.
+    """Run one extract job, with at most two fallbacks on a 400/413/415/422 at submit.
 
-    A 4xx does not say whether the file type or the schema was rejected. The
+    That 4xx does not say whether the file type or the schema was rejected. The
     error message decides which fallback goes first (a message that mentions
     "schema" tries the flat schema first, anything else tries a one-image ZIP
     first); the other follows if the 4xx repeats. The outcome records the
@@ -294,7 +302,9 @@ async def run_extract(
             break
         except SarvamError as exc:
             last_error = {"status": exc.status, "code": exc.code, "message": exc.message}
-            client_error = 400 <= exc.status < 500 and exc.status != 429
+            # Only a submit-time 400/413/415/422 can mean the file type or schema was refused.
+            # Poll and fetch errors arrive as _Failed above, so they never reach this branch.
+            client_error = exc.status in FALLBACK_STATUSES
             if not (auto_fallback and client_error):
                 break
             about_schema = "schema" in exc.message.lower()
