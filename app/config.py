@@ -54,10 +54,10 @@ _LABELS = {
     "llm": "LLM",
 }
 
-# Which capabilities have a live path in this build. Flip each one in the phase that wires it:
-# vision when photo upload calls SarvamVisionProvider. The LLM is wired (plan 02-10): the correction fallback
-# in understand_and_apply, behind the PII scrubber.
-WIRED = {"vision": False, "stt": True, "tts": True, "llm": True}
+# Which capabilities have a live path in this build. Flip each one in the phase that wires it. All four are wired:
+# vision (plan 02-12: photo upload through Document AI, with the D-18 failure policy and the D-11 demo message),
+# stt and tts, and the LLM (plan 02-10: the correction fallback in understand_and_apply, behind the PII scrubber).
+WIRED = {"vision": True, "stt": True, "tts": True, "llm": True}
 
 _LIVE_DETAIL = {
     "vision": "Sarvam Document AI",

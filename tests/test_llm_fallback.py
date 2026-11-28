@@ -190,8 +190,8 @@ def test_with_a_key_the_capabilities_report_the_llm_live(keyed_env):
         names = client.app.state.providers
     assert body["capabilities"]["llm"]["mode"] == "live"
     assert body["capabilities"]["llm"]["detail"] == "Sarvam-105B (correction fallback; personal details removed first)"
-    assert body["capabilities"]["vision"]["mode"] == "demo"
-    assert (body["status"], body["pill"]) == ("mixed", "Partly live")
+    assert body["capabilities"]["vision"]["mode"] == "live"  # plan 02-12 wired vision
+    assert (body["status"], body["pill"]) == ("live", "Live")
     assert names.llm.name == "scrubbed:sarvam-105b"
 
 

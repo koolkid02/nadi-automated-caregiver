@@ -22,15 +22,33 @@ def test_missing_or_placeholder_key_is_all_demo(tmp_path, key):
     assert app_title(caps) == "Nadi — demo mode"
 
 
-def test_key_makes_only_the_wired_capabilities_live(tmp_path):
-    # WR-03: no route calls vision yet, so a key must not claim it; the LLM is wired (plan 02-10, correction fallback).
+def test_with_a_key_all_four_capabilities_are_live(tmp_path):
+    # Plan 02-12 wired vision (upload, D-18 retry, D-11 demo message), so with a key every capability is live.
     caps = resolve_capabilities(_settings(tmp_path, "sk-test-123"))
-    assert {n: c.mode for n, c in caps.items()} == {"vision": "demo", "stt": "live", "tts": "live", "llm": "live"}
-    assert "not used yet" in caps["vision"].detail
+    assert {n: c.mode for n, c in caps.items()} == {"vision": "live", "stt": "live", "tts": "live", "llm": "live"}
+    assert caps["vision"].detail == "Sarvam Document AI"
     assert caps["llm"].detail == "Sarvam-105B (correction fallback; personal details removed first)"
-    assert overall_status(caps) == "mixed"
-    assert app_title(caps) == "Nadi — partly live"
-    assert pill_label(caps) == "Partly live"
+    assert overall_status(caps) == "live"
+    assert app_title(caps) == "Nadi"
+    assert pill_label(caps) == "Live"
+
+
+def test_every_capability_has_a_live_path_in_this_build():
+    assert config.WIRED == {name: True for name in CAPABILITIES}
+
+
+def test_without_a_key_vision_is_demo_even_though_it_is_wired(tmp_path):
+    caps = resolve_capabilities(_settings(tmp_path, ""))
+    assert config.WIRED["vision"] is True
+    assert caps["vision"].mode == "demo"
+
+
+def test_an_unwired_capability_would_still_report_demo_with_a_key(tmp_path, monkeypatch):
+    # The honesty rule outlives the flip: a key alone never claims a path the build lacks.
+    monkeypatch.setattr(config, "WIRED", {**config.WIRED, "vision": False})
+    caps = resolve_capabilities(_settings(tmp_path, "sk-test-123"))
+    assert caps["vision"].mode == "demo" and "not used yet" in caps["vision"].detail
+    assert (overall_status(caps), pill_label(caps), app_title(caps)) == ("mixed", "Partly live", "Nadi — partly live")
 
 
 def test_pill_and_title_say_live_only_when_every_capability_is_live(tmp_path, monkeypatch):
@@ -60,8 +78,18 @@ def test_capabilities_endpoint_never_leaks_key(tmp_path):
     assert res.status_code == 200
     assert key not in res.text
     body = res.json()
-    assert body["title"] == "Nadi — partly live"
-    assert (body["status"], body["pill"], body["demo"]) == ("mixed", "Partly live", True)
+    assert body["title"] == "Nadi"
+    assert (body["status"], body["pill"], body["demo"]) == ("live", "Live", False)
+    assert {c["mode"] for c in body["capabilities"].values()} == {"live"}
+
+
+def test_the_sample_list_no_longer_promises_a_future_upload(tmp_path):
+    from app.api.samples import NOTE_LIVE
+
+    assert "comes with the setup flow" not in NOTE_LIVE
+    assert NOTE_LIVE == "Live mode: upload your own prescription photo above, or pick a sample (samples use their stored fixtures)"
+    with TestClient(create_app(_settings(tmp_path, "sk-test-123"))) as c:
+        assert c.get("/api/samples").json()["note"] == NOTE_LIVE
 
 
 def test_health_ok(client):

@@ -36,7 +36,6 @@ from app.api.rx import (
     start_from_sample,
 )
 from app.db.repo import get_patient
-from app.providers.demo_vision import UPLOAD_DEMO_MESSAGE
 from app.rx import store
 from app.rx.machine import InvalidInput, add_medicine, new_session
 from app.rx.model import RxTurn
@@ -50,6 +49,8 @@ router = APIRouter()
 
 FRAMING_BYTES = 64 * 1024
 TOO_LARGE = "That photo is larger than 12 MB. Please use a smaller one."
+# What an upload says with no key (D-11). It never fakes an extraction.
+UPLOAD_DEMO_MESSAGE = "Reading new photos needs a Sarvam key — try one of the 3 sample prescriptions."
 TYPED_LINE = "Typed by you, not read from a photo"
 # What the page offers once a reading failed (D-09): the ids are what upload.js switches on.
 FAILURE_OPTIONS = [

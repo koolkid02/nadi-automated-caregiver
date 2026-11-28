@@ -47,7 +47,12 @@ def test_a_key_builds_the_sarvam_adapters(tmp_path):
     assert _names(providers) == ("sarvam-docai", "sarvam-saaras", "sarvam-bulbul", "scrubbed:sarvam-105b", "browser")
 
 
-LIVE_NAMES = {"stt": "sarvam-saaras", "tts": "sarvam-bulbul", "llm": "scrubbed:sarvam-105b"}
+LIVE_NAMES = {
+    "vision": "sarvam-docai",
+    "stt": "sarvam-saaras",
+    "tts": "sarvam-bulbul",
+    "llm": "scrubbed:sarvam-105b",
+}
 
 
 @pytest.mark.parametrize("key", ["", "sk-test"])
@@ -61,12 +66,15 @@ def test_the_registry_agrees_with_the_capabilities_endpoint(tmp_path, key):
         assert (caps[capability].mode == "live") == is_live, capability
 
 
-def test_vision_reports_demo_even_with_a_key(tmp_path):
-    # WR-03: the Sarvam vision adapter is built but no route calls it yet, so it may not claim to be live.
-    settings = _settings(tmp_path, "sk-test")
-    caps = resolve_capabilities(settings)
-    assert caps["vision"].mode == "demo"
-    assert build_providers(settings, EventBus()).vision.name == "sarvam-docai"
+def test_vision_reports_live_with_a_key_and_demo_without(tmp_path):
+    # Plan 02-12 wired the upload route to the Document AI adapter (flipping the WR-03 pin), so the pill agrees with it.
+    keyed = _settings(tmp_path, "sk-test")
+    assert resolve_capabilities(keyed)["vision"].mode == "live"
+    providers = build_providers(keyed, EventBus())
+    assert providers.vision.name == "sarvam-docai" and providers.vision.live is True
+    bare = _settings(tmp_path, "")
+    assert resolve_capabilities(bare)["vision"].mode == "demo"
+    assert build_providers(bare, EventBus()).vision.live is False
 
 
 def test_the_live_llm_is_always_the_scrubbed_sarvam_adapter(tmp_path):

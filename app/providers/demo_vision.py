@@ -16,8 +16,6 @@ from typing import Any
 from app.samples import SAMPLES, UnknownSampleError, load_fixture
 
 DEMO_MESSAGE = "Demo mode: pick one of the sample prescriptions, or add an API key to read your own."
-# What an upload says with no key (D-11). It never fakes an extraction.
-UPLOAD_DEMO_MESSAGE = "Reading new photos needs a Sarvam key — try one of the 3 sample prescriptions."
 
 
 class NotASampleError(Exception):

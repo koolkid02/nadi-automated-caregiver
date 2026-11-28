@@ -24,7 +24,7 @@ router = APIRouter()
 
 MISSING_MESSAGE = "Recorded output not available yet — run the Document AI probe"
 NOTE_DEMO = "Demo mode: sample prescriptions only"
-NOTE_LIVE = "Recorded samples — live photo upload comes with the setup flow"
+NOTE_LIVE = "Live mode: upload your own prescription photo above, or pick a sample (samples use their stored fixtures)"
 UNREADABLE_MESSAGE = "The recorded fixture file could not be read"
 
 
