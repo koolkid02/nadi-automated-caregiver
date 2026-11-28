@@ -56,11 +56,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. If two medicines share an ingredient, Nadi speaks only the caution ("Two medicines contain paracetamol — please confirm with your doctor"); the caregiver then confirms a summary whose dose times come from the patient's meal times in IST (grouped per meal slot, SOS with no reminder and a one-time explanation, end dates shown), the dashboard lists upcoming doses, and the photo is deleted
   5. Running the tests shows the schedule engine passing the hand-written expectation table (including under a UTC container clock), and shows that Aadhaar, PAN, ABHA, mobile numbers and the patient's name are removed from any text before it reaches the LLM
 **Workflow**: `/gsd-plan-phase 2` (research on, plan check on); interactive mode
-**Plans**: 2/13 plans executed in 9 waves (cut order if behind: 02-11 + 02-12 live upload, then Hindi breadth 02-08 Task 3 / 02-09 Task 2, then 02-10 LLM fallback, after which SC5's PII clause is amended)
+**Plans**: 3/13 plans executed in 9 waves (cut order if behind: 02-11 + 02-12 live upload, then Hindi breadth 02-08 Task 3 / 02-09 Task 2, then 02-10 LLM fallback, after which SC5's PII clause is amended)
 **Wave 1**
 - [x] 02-01-PLAN.md — Schedule engine: prescription shorthand to IST dose times, hand-written table under four timezones (wave 1)
 - [x] 02-02-PLAN.md — Closed-world brand matcher, canonical ingredients, doubt policy, expanded drugs.csv (wave 1)
-- [ ] 02-03-PLAN.md — Hand-written labelled demo fixtures and honest capability text (wave 1)
+- [x] 02-03-PLAN.md — Hand-written labelled demo fixtures and honest capability text (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 02-04-PLAN.md — Session core: model, extraction, reducer rules, read-back phrases, store with provenance (wave 2)
@@ -128,7 +128,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Skeleton + Demo Mode | 7/7 | In Progress | - |
-| 2. Setup Flow | 2/13 | In Progress | - |
+| 2. Setup Flow | 3/13 | In Progress | - |
 | 3. Calls, Ask Nadi & Dashboard | 0/TBD | Not started | - |
 | 4. Ship | 0/TBD | Not started | - |
 
