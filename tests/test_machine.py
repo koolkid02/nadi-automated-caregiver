@@ -599,3 +599,36 @@ def test_do_not_remove_in_words_never_removes_the_medicine(ctx, text):
     parsed = parse(text, parse_ctx(session, ctx))
     after, _turn = apply_input(session, Input(type="intent", value=parsed, source="text"), ctx)
     assert after.medicines[0].status == "pending"
+
+
+# -- CR-03: the form drugs.csv lists decides, not only the form that was written ------------------------------
+
+
+@pytest.mark.parametrize(
+    ("brand", "reason"), [("Ascoril LS", "syrup"), ("Lantus", "insulin")]
+)
+def test_a_listed_syrup_or_injection_is_not_scheduled_even_when_the_photo_says_tablet(ctx, brand, reason):
+    session, turn = small(ctx, {"brand": brand, "strength": None, "form": "tablet", "pattern": "BD"})
+    med = session.medicines[0]
+    assert med.unsupported_reason == reason
+    assert turn.awaiting.kind == "confirm" and turn.awaiting.reason == "unsupported"
+    assert [o.id for o in turn.awaiting.options] == ["keep", "remove"]
+    assert not any("Is that correct" in t for t in texts(turn))
+    assert finalise_after_keep(session, ctx, med)["unsupported_reason"] == reason
+
+
+def finalise_after_keep(session, ctx, med):
+    session, _turn = apply(session, ctx, "keep", med.id)
+    row = finalise_rows(session, ctx)[0]
+    assert row["slots_json"] == "[]" and row["start_date"] is None
+    return row
+
+
+def test_a_listed_tablet_written_as_a_tablet_is_still_scheduled(ctx):
+    session, _turn = small(ctx, {"brand": "Dolo 650", "strength": "650"})
+    assert session.medicines[0].unsupported_reason is None
+
+
+def test_a_written_syrup_for_a_listed_tablet_is_still_not_scheduled(ctx):
+    session, _turn = small(ctx, {"brand": "Dolo 650", "strength": "650", "form": "syrup"})
+    assert session.medicines[0].unsupported_reason == "syrup"

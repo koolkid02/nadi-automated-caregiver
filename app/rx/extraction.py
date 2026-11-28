@@ -165,13 +165,45 @@ def refresh(med: Medicine, ctx: Ctx) -> None:
 
     parsed = parse_pattern(text_of(med.fields["pattern"].value), ctx.ref.shorthand)
     med.is_sos = parsed.status == "sos"
-    med.unsupported_reason = unsupported_reason(
+    reason = unsupported_reason(
         form=text_of(med.fields["form"].value) or None,
         pattern=text_of(med.fields["pattern"].value) or None,
         brand=text_of(med.fields["brand"].value),
         ingredients=med.ingredients,
         shorthand=ctx.ref.shorthand,
     )
+    listed = listed_form_reason(med, match, ctx)
+    if listed is not None and reason != "insulin" and (reason is None or reason not in _form_reasons(ctx)):
+        reason = listed  # CR-03: what drugs.csv says the medicine is outranks a written "tablet" (and a pattern reason)
+    med.unsupported_reason = reason
+
+
+def _form_reasons(ctx: Ctx) -> frozenset[str]:
+    return frozenset({*ctx.ref.shorthand.get("forms_unsupported", {}), "form"})
+
+
+def listed_form_reason(med: Medicine, match: Match, ctx: Ctx) -> str | None:
+    """Why the matched drugs.csv row's own form is not a tablet or capsule Nadi can schedule, or None (CR-03).
+
+    A resolved row speaks for itself. When the strength left several rows and their forms differ, a written form
+    that is one of theirs picks among them; otherwise every listed form counts, so a syrup is never scheduled.
+    """
+    if match.tier != "exact" or not match.rows:
+        return None
+    if match.drug is not None:
+        listed = {match.drug.form.strip().lower()}
+    else:
+        listed = {row.form.strip().lower() for row in match.rows}
+        written = normalise_form(text_of(med.fields["form"].value), ctx.ref.shorthand)
+        if len(listed) > 1 and written in listed:
+            listed = {written}
+    for form in sorted(listed):
+        reason = unsupported_reason(form=form, pattern=None, brand="", ingredients=(), shorthand=ctx.ref.shorthand)
+        if reason is not None:
+            return reason
+        if form not in ("tablet", "capsule"):
+            return "form"  # a listed form Nadi does not know is never scheduled either
+    return None
 
 
 def to_medicines(cards: list[MedicineCard], ctx: Ctx) -> list[Medicine]:
