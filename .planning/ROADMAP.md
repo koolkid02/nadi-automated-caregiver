@@ -57,18 +57,35 @@ Decimal phases appear between their surrounding integers in numeric order.
   5. Running the tests shows the schedule engine passing the hand-written expectation table (including under a UTC container clock), and shows that Aadhaar, PAN, ABHA, mobile numbers and the patient's name are removed from any text before it reaches the LLM
 **Workflow**: `/gsd-plan-phase 2` (research on, plan check on); interactive mode
 **Plans**: 13 plans in 9 waves (cut order if behind: 02-11 + 02-12 live upload, then Hindi breadth 02-08 Task 3 / 02-09 Task 2, then 02-10 LLM fallback, after which SC5's PII clause is amended)
+**Wave 1**
 - [ ] 02-01-PLAN.md — Schedule engine: prescription shorthand to IST dose times, hand-written table under four timezones (wave 1)
 - [ ] 02-02-PLAN.md — Closed-world brand matcher, canonical ingredients, doubt policy, expanded drugs.csv (wave 1)
 - [ ] 02-03-PLAN.md — Hand-written labelled demo fixtures and honest capability text (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 02-04-PLAN.md — Session core: model, extraction, reducer rules, read-back phrases, store with provenance (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-05-PLAN.md — Tracer: sample to spoken read-back to tap confirm to saved schedule via API and UI, photo deleted (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 02-06-PLAN.md — Summary dose times per meal slot, SOS once, unsupported never daily, duplicate caution, typed edits, add/remove (wave 4)
 - [ ] 02-07-PLAN.md — Dashboard upcoming doses with the hand-written label (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 02-08-PLAN.md — Typed answers: EN/HI/Hinglish parser, lexicon, eval set n>=70 (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 02-09-PLAN.md — Hold-to-talk answers (Saaras keyterms, honest demo) and read-back language switch (wave 6)
 - [ ] 02-10-PLAN.md — LLM fallback behind the PII scrubber (SAFE-02), WIRED llm (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 02-11-PLAN.md — Live photo upload: Document AI job, progress, 90 s hard timeout, clean JPEG storage (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 02-12-PLAN.md — Vision failure policy (D-18), Retake / Type the medicines, demo upload message, WIRED vision (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 02-13-PLAN.md — Demo audio and composition spot-check (developer checkpoint), Phase 2 smoke and fresh-clone proof (wave 9)
 **UI hint**: yes
 
