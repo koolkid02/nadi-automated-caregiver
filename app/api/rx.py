@@ -10,13 +10,14 @@ data/samples is only ever read.
 
 import asyncio
 import logging
+import re
 import shutil
 import sqlite3
 import uuid
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict
 
 from app.calls.turns import Say
@@ -24,7 +25,17 @@ from app.db.connection import connect
 from app.db.repo import get_patient
 from app.refdata.loader import ReferenceData, get_reference_data, phrase
 from app.rx import store
-from app.rx.machine import Ctx, FinaliseError, InvalidInput, apply_input, finalise_rows, new_session, next_turn, start
+from app.rx.machine import (
+    Ctx,
+    FinaliseError,
+    InvalidInput,
+    apply_input,
+    finalise_rows,
+    new_session,
+    next_turn,
+    reopen,
+    start,
+)
 from app.rx.machine import view as machine_view
 from app.rx.matcher import BrandMatcher
 from app.rx.model import Awaiting, Input, RxTurn, Session
@@ -39,6 +50,8 @@ MEAL_KEYS = ("breakfast", "lunch", "dinner", "bedtime")
 MISSING_MESSAGE = "Recorded output not available yet — run the Document AI probe"
 UNREADABLE_MESSAGE = "The recorded fixture file could not be read"
 NEEDS_PROFILE = "Save the patient profile first"
+MEDICINE_ID_RE = re.compile(r"^m[0-9]{1,3}$")
+STALE_MESSAGE = "This screen is out of date — reload to continue"
 
 
 # -- helpers -----------------------------------------------------------------------------
@@ -95,6 +108,27 @@ def _patient(conn: sqlite3.Connection) -> dict:
 
 def _has_photo(request: Request, rx_id: str) -> bool:
     return store.photo_path(request.app.state.settings, rx_id).is_file()
+
+
+def _abandon(conn: sqlite3.Connection, request: Request, rx_id: str, now_iso: str) -> None:
+    """Mark an open prescription abandoned (committed), then delete its photo copy: commit first, unlink second."""
+    conn.execute(
+        "UPDATE prescriptions SET status = 'abandoned', updated_at = ? "
+        "WHERE id = ? AND status IN ('extracting', 'confirming', 'failed')",
+        (now_iso, rx_id),
+    )
+    conn.commit()
+    store.delete_photo(conn, request.app.state.settings, rx_id, now_iso)
+
+
+def _abandon_open(conn: sqlite3.Connection, request: Request, patient_id: int, now_iso: str) -> None:
+    """Starting a new prescription ends any other one still being confirmed or read."""
+    rows = conn.execute(
+        "SELECT id FROM prescriptions WHERE patient_id = ? AND status IN ('extracting', 'confirming', 'failed')",
+        (patient_id,),
+    ).fetchall()
+    for row in rows:
+        _abandon(conn, request, row["id"], now_iso)
 
 
 def _decorate(request: Request, rx_id: str, session: Session, turn: RxTurn, ctx: Ctx) -> RxTurn:
@@ -205,6 +239,7 @@ async def start_from_sample(sample_id: str, request: Request) -> RxTurn:
             ctx=ctx,
         )
         session, turn = start(session, ctx)
+        _abandon_open(conn, request, 1, ctx.now.isoformat())
         source_photo = image_path(data_dir, sample_id)
         if source_photo.is_file():
             photo_dest.parent.mkdir(parents=True, exist_ok=True)
@@ -249,6 +284,20 @@ async def _current(request: Request, rx_id: str) -> RxTurn | dict:
     return await respond(request, rx_id, session, next_turn(session, ctx), ctx)
 
 
+@router.get("/api/rx/active", response_model=None)
+async def active_rx(request: Request) -> RxTurn | dict | Response:
+    """The newest prescription still being read or confirmed (after a reload or restart), else 204."""
+    conn = _open(request)
+    try:
+        patient = get_patient(conn)
+        row = store.active_prescription(conn, 1) if patient is not None else None
+    finally:
+        conn.close()
+    if row is None:
+        return Response(status_code=204)
+    return await _current(request, row["id"])
+
+
 @router.get("/api/rx/{rx_id}", response_model=None)
 async def get_rx(rx_id: str, request: Request) -> RxTurn | dict:
     return await _current(request, _check(rx_id))
@@ -282,7 +331,7 @@ async def answer(rx_id: str, body: AnswerIn, request: Request) -> RxTurn:
             raise HTTPException(status_code=409, detail="This prescription is not being confirmed")
         session = store.load_session(conn, rx_id)
         if session is None or session.version != body.expected_version:
-            raise HTTPException(status_code=409, detail="This screen is out of date — reload to continue")
+            raise HTTPException(status_code=409, detail=STALE_MESSAGE)
         ctx = build_ctx(request, _patient(conn))
         inp = Input(
             type=body.type,
@@ -295,7 +344,7 @@ async def answer(rx_id: str, body: AnswerIn, request: Request) -> RxTurn:
         except InvalidInput as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
         if not store.save_session(conn, rx_id, new, body.expected_version, ctx.now.isoformat()):
-            raise HTTPException(status_code=409, detail="This screen is out of date — reload to continue")
+            raise HTTPException(status_code=409, detail=STALE_MESSAGE)
         turn = turn.model_copy(update={"version": body.expected_version + 1})
     finally:
         conn.close()
@@ -314,7 +363,7 @@ async def confirm(rx_id: str, body: ConfirmIn, request: Request) -> RxTurn:
             raise HTTPException(status_code=409, detail="This prescription is not being confirmed")
         session = store.load_session(conn, rx_id)
         if session is None or session.version != body.expected_version:
-            raise HTTPException(status_code=409, detail="This screen is out of date — reload to continue")
+            raise HTTPException(status_code=409, detail=STALE_MESSAGE)
         if session.awaiting.kind != "summary":
             raise HTTPException(status_code=409, detail="Finish reading every medicine before confirming")
         ctx = build_ctx(request, _patient(conn))
@@ -333,6 +382,54 @@ async def confirm(rx_id: str, body: ConfirmIn, request: Request) -> RxTurn:
     finally:
         conn.close()
     return await respond(request, rx_id, session, _done_turn(session, ctx, version), ctx)
+
+
+# -- reopen a card, start over -------------------------------------------------------------
+
+
+@router.post("/api/rx/{rx_id}/medicines/{medicine_id}/reopen")
+async def reopen_medicine(rx_id: str, medicine_id: str, body: ConfirmIn, request: Request) -> RxTurn:
+    """Tap a confirmed card: it is read back again from the start (D-03)."""
+    rx_id = _check(rx_id)
+    if MEDICINE_ID_RE.fullmatch(medicine_id) is None:
+        raise HTTPException(status_code=404, detail="medicine not found")
+    conn = _open(request)
+    try:
+        row = _row(conn, rx_id)
+        if row["status"] != "confirming":
+            raise HTTPException(status_code=409, detail="This prescription is not being confirmed")
+        session = store.load_session(conn, rx_id)
+        if session is None or session.version != body.expected_version:
+            raise HTTPException(status_code=409, detail=STALE_MESSAGE)
+        if all(med.id != medicine_id for med in session.medicines):
+            raise HTTPException(status_code=404, detail="medicine not found")
+        ctx = build_ctx(request, _patient(conn))
+        try:
+            new, turn = reopen(session, medicine_id, ctx)
+        except InvalidInput as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        if not store.save_session(conn, rx_id, new, body.expected_version, ctx.now.isoformat()):
+            raise HTTPException(status_code=409, detail=STALE_MESSAGE)
+        turn = turn.model_copy(update={"version": body.expected_version + 1})
+    finally:
+        conn.close()
+    return await respond(request, rx_id, new, turn, ctx)
+
+
+@router.post("/api/rx/{rx_id}/abandon")
+def abandon(rx_id: str, request: Request) -> dict:
+    """Start over: the prescription is abandoned and its photo copy deleted (an abandoned one stays abandoned)."""
+    rx_id = _check(rx_id)
+    conn = _open(request)
+    try:
+        row = _row(conn, rx_id)
+        if row["status"] in ("confirmed", "superseded"):
+            raise HTTPException(status_code=409, detail="This schedule is already saved")
+        if row["status"] != "abandoned":
+            _abandon(conn, request, rx_id, request.app.state.clock.now().isoformat())
+    finally:
+        conn.close()
+    return {"prescription_id": rx_id, "status": "abandoned"}
 
 
 # -- the photo copy ----------------------------------------------------------------------

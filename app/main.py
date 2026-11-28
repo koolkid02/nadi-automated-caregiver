@@ -21,9 +21,10 @@ from app.calls.bus import EventBus
 from app.calls.orchestrator import tick
 from app.clock import Clock
 from app.config import Settings
-from app.db.connection import init_db
+from app.db.connection import connect, init_db
 from app.providers.registry import build_providers, log_providers
 from app.refdata.loader import get_reference_data
+from app.rx import store as rx_store
 from app.security import HostOriginGuard
 
 log = logging.getLogger("nadi")
@@ -67,6 +68,18 @@ def build_scheduler(app: FastAPI, settings: Settings) -> AsyncIOScheduler:
     return scheduler
 
 
+def run_janitor(app: FastAPI, settings: Settings) -> None:
+    """Startup clean-up of prescriptions and their photo copies. Never blocks the app from starting."""
+    try:
+        conn = connect(settings.db_path)
+        try:
+            rx_store.janitor(conn, settings, app.state.clock.now())
+        finally:
+            conn.close()
+    except Exception:
+        log.exception("prescription janitor failed")
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
 
@@ -79,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = settings
         app.state.ref = get_reference_data(settings.nadi_data_dir)  # fails fast on bad data
         app.state.clock = Clock(db_path=settings.db_path)  # offset survives a restart
+        run_janitor(app, settings)  # after init_db: failed reads, stale confirmations, orphan photo copies
         app.state.bus = EventBus()
         app.state.providers = build_providers(settings, app.state.bus)  # the only live-vs-demo switch
         log_providers(settings, app.state.providers)

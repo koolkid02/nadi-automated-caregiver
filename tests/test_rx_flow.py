@@ -1,21 +1,14 @@
 """The phase tracer through the API: sample -> read-back -> closed choices -> summary -> saved schedule (plan 02-05)."""
 
 import hashlib
-import io
-import shutil
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
 
-from app.clock import IST
-from app.config import Settings
 from app.db.connection import connect
 from app.main import create_app
 
-REAL_DATA = Path("data")
 PROFILE = {
     "name": "Test Patient",
     "phone": "9876543210",
@@ -23,38 +16,6 @@ PROFILE = {
     "caregiver_name": "Care Giver",
     "caregiver_phone": "9123456780",
 }
-
-
-@pytest.fixture
-def rx_env(tmp_path):
-    """A copy of the real data dir plus a small JPEG at samples/printed.jpg, and a runtime dir."""
-    data = tmp_path / "data"
-    shutil.copytree(REAL_DATA, data, ignore=shutil.ignore_patterns("runtime"))
-    buffer = io.BytesIO()
-    Image.new("RGB", (40, 60), (200, 180, 150)).save(buffer, "JPEG")
-    (data / "samples" / "printed.jpg").write_bytes(buffer.getvalue())
-    settings = Settings(
-        nadi_data_dir=data,
-        nadi_runtime_dir=tmp_path / "runtime",
-        sarvam_api_key="",
-        nadi_scheduler_enabled=False,
-    )
-    return settings
-
-
-def make_client(settings, language="en"):
-    client = TestClient(create_app(settings))
-    client.__enter__()
-    client.app.state.clock.jump_to(datetime(2026, 11, 28, 15, 0, tzinfo=IST))
-    assert client.put("/api/patient", json={**PROFILE, "language": language}).status_code == 200
-    return client
-
-
-@pytest.fixture
-def rx_client(rx_env):
-    client = make_client(rx_env)
-    yield client
-    client.__exit__(None, None, None)
 
 
 def start_printed(client):
@@ -71,40 +32,11 @@ def answer(client, turn, type_, value=None):
     )
 
 
-def walk_choice(turn):
-    """The option id the walk taps: Correct at a read-back, the value as read at a field, else the first option."""
-    aw = turn["awaiting"]
-    ids = [o["id"] for o in aw["options"]]
-    if aw["kind"] == "confirm":
-        return "correct" if "correct" in ids else "keep"
-    if aw["kind"] == "brand_free":
-        return "keep"
-    if aw["kind"] == "field":
-        card = next(m for m in turn["view"]["medicines"] if m["id"] == aw["medicine_id"])
-        as_read = card["fields"][aw["field"]]["value"]
-        for option_id in ids:
-            if as_read is not None and option_id.partition(":")[2] == str(as_read):
-                return option_id
-    return ids[0]
-
-
-def walk_to_summary(client, turn, limit=40):
-    for _ in range(limit):
-        if turn["status"] == "summary":
-            return turn
-        res = answer(client, turn, "choice", walk_choice(turn))
-        assert res.status_code == 200, res.text
-        turn = res.json()
-        assert turn["say"], "every turn has something to say"
-        assert all(s["text"] for s in turn["say"])
-    raise AssertionError("never reached the summary")
-
-
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def test_the_tracer_from_sample_to_saved_schedule(rx_client, rx_env):
+def test_the_tracer_from_sample_to_saved_schedule(rx_client, rx_env, rx_walk):
     client = rx_client
     photo_src = rx_env.nadi_data_dir / "samples" / "printed.jpg"
     before = sha(photo_src)
@@ -130,7 +62,7 @@ def test_the_tracer_from_sample_to_saved_schedule(rx_client, rx_env):
     assert view["medicines"][0]["ingredients_line"] == "paracetamol"
     assert view["medicines"][2]["ingredients_line"] == "ibuprofen + paracetamol"
 
-    summary = walk_to_summary(client, turn)
+    summary = rx_walk(client, turn)
     assert summary["awaiting"]["kind"] == "summary"
     assert all(m["status"] == "confirmed" for m in summary["view"]["medicines"])
 
@@ -243,12 +175,56 @@ def test_without_a_photo_the_view_says_so_and_the_flow_still_works(rx_env):
         assert client.get(f"/api/rx/{turn['prescription_id']}/photo").status_code == 404
 
 
-def test_hindi_profile_speaks_hindi(rx_env):
-    client = make_client(rx_env, language="hi")
-    try:
-        turn = start_printed(client)
-        assert turn["lang"] == "hi"
-        assert all(s["lang"] == "hi" for s in turn["say"])
-        assert not turn["say"][0]["text"].isascii()
-    finally:
-        client.__exit__(None, None, None)
+def test_hindi_profile_speaks_hindi(rx_open):
+    client = rx_open(language="hi")
+    turn = start_printed(client)
+    assert turn["lang"] == "hi"
+    assert all(s["lang"] == "hi" for s in turn["say"])
+    assert not turn["say"][0]["text"].isascii()
+
+
+def test_a_confirmed_card_reopens_and_the_cursor_returns_to_the_next_pending_one(rx_client, rx_walk):
+    client = rx_client
+    summary = rx_walk(client, start_printed(client))
+    rx_id = summary["prescription_id"]
+    res = client.post(
+        f"/api/rx/{rx_id}/medicines/m2/reopen", json={"expected_version": summary["version"]}
+    )
+    assert res.status_code == 200, res.text
+    reopened = res.json()
+    assert reopened["version"] == summary["version"] + 1
+    assert reopened["awaiting"]["medicine_id"] == "m2"
+    assert reopened["view"]["cursor"] == "m2"
+    states = {m["id"]: m["status"] for m in reopened["view"]["medicines"]}
+    assert states == {"m1": "confirmed", "m2": "pending", "m3": "confirmed"}
+    assert reopened["say"]
+
+    # Reopen m1 as well: the first card now leads, and m2 is still waiting behind it.
+    both = client.post(
+        f"/api/rx/{rx_id}/medicines/m1/reopen", json={"expected_version": reopened["version"]}
+    ).json()
+    assert both["awaiting"]["medicine_id"] == "m1"
+    # Answer m1 through; the cursor goes to the first other pending medicine (m2), not to the summary.
+    turn = both
+    while turn["awaiting"]["medicine_id"] == "m1":
+        aw = turn["awaiting"]
+        ids = [o["id"] for o in aw["options"]]
+        choice = "correct" if "correct" in ids else ids[0]
+        turn = answer(client, turn, "choice", choice).json()
+    assert turn["awaiting"]["medicine_id"] == "m2"
+    summary_again = rx_walk(client, turn)
+    assert summary_again["status"] == "summary"
+    done = client.post(f"/api/rx/{rx_id}/confirm", json={"expected_version": summary_again["version"]})
+    assert done.status_code == 200
+
+
+def test_reopen_refuses_unknown_and_malformed_ids_and_stale_versions(rx_client, rx_walk):
+    client = rx_client
+    summary = rx_walk(client, start_printed(client))
+    rx_id = summary["prescription_id"]
+    body = {"expected_version": summary["version"]}
+    assert client.post(f"/api/rx/{rx_id}/medicines/m9/reopen", json=body).status_code == 404
+    assert client.post(f"/api/rx/{rx_id}/medicines/x1/reopen", json=body).status_code == 404
+    assert client.post(f"/api/rx/{rx_id}/medicines/m1/reopen", json={"expected_version": 0}).status_code == 409
+    # Nothing changed.
+    assert client.get(f"/api/rx/{rx_id}").json()["version"] == summary["version"]
