@@ -126,14 +126,22 @@ def _abandon(conn: sqlite3.Connection, request: Request, rx_id: str, now_iso: st
     store.delete_photo(conn, request.app.state.settings, rx_id, now_iso)
 
 
-def _abandon_open(conn: sqlite3.Connection, request: Request, patient_id: int, now_iso: str) -> None:
-    """Starting a new prescription ends any other one still being confirmed or read."""
+def _abandon_open(conn: sqlite3.Connection, request: Request, patient_id: int, now_iso: str, *, keep: str) -> None:
+    """Starting a new prescription ends every other one still being confirmed or read (never `keep`, the new one).
+
+    Called only after the new prescription exists, so a failed create leaves the old session untouched (IN-04).
+    A failure to abandon an old one is logged and not raised: the new prescription is already the active one (newest
+    open wins) and the janitor sweeps the old one and its photo copy.
+    """
     rows = conn.execute(
-        "SELECT id FROM prescriptions WHERE patient_id = ? AND status IN ('extracting', 'confirming', 'failed')",
-        (patient_id,),
+        "SELECT id FROM prescriptions WHERE patient_id = ? AND id != ? AND status IN ('extracting', 'confirming', 'failed')",
+        (patient_id, keep),
     ).fetchall()
     for row in rows:
-        _abandon(conn, request, row["id"], now_iso)
+        try:
+            _abandon(conn, request, row["id"], now_iso)
+        except Exception as exc:
+            log.warning("could not abandon an earlier prescription: %s", type(exc).__name__)
 
 
 def _decorate(request: Request, rx_id: str, session: Session, turn: RxTurn, ctx: Ctx) -> RxTurn:
@@ -229,7 +237,7 @@ async def start_from_sample(sample_id: str, request: Request) -> RxTurn:
     rx_id = uuid.uuid4().hex
     photo_dest = store.photo_path(state.settings, rx_id)
     conn = _open(request)
-    copied = False
+    created = False
     try:
         patient = _patient(conn)
         ctx = build_ctx(request, patient)
@@ -244,12 +252,11 @@ async def start_from_sample(sample_id: str, request: Request) -> RxTurn:
             ctx=ctx,
         )
         session, turn = start(session, ctx)
-        _abandon_open(conn, request, 1, ctx.now.isoformat())
         source_photo = image_path(data_dir, sample_id)
-        if source_photo.is_file():
-            photo_dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source_photo, photo_dest)  # a copy: data/samples is only ever read
-            copied = True
+        has_photo = source_photo.is_file()
+        # IN-04: the new prescription is created first and the earlier ones are abandoned after, so a failed create
+        # (disk full, database error) leaves the caregiver's session as it was. The row also exists before its photo
+        # copy does, so the janitor can never take a half-written copy for an orphan.
         store.create_prescription(
             conn,
             rx_id=rx_id,
@@ -258,12 +265,20 @@ async def start_from_sample(sample_id: str, request: Request) -> RxTurn:
             sample_id=sample_id,
             provenance_kind=session.provenance_kind,
             session=session,
-            photo_name=photo_dest.name if copied else None,
+            photo_name=photo_dest.name if has_photo else None,
             now_iso=ctx.now.isoformat(),
         )
+        created = True
+        if has_photo:
+            photo_dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source_photo, photo_dest)  # a copy: data/samples is only ever read
+        _abandon_open(conn, request, 1, ctx.now.isoformat(), keep=rx_id)
     except BaseException:
-        if copied:
-            photo_dest.unlink(missing_ok=True)
+        if created:
+            try:  # the copy failed: the new one is dropped with its partial file, and the caller still sees the real error
+                _abandon(conn, request, rx_id, ctx.now.isoformat())
+            except Exception as exc:
+                log.warning("could not abandon a prescription whose photo copy failed: %s", type(exc).__name__)
         raise
     finally:
         conn.close()

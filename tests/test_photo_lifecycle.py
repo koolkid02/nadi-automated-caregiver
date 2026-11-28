@@ -164,3 +164,66 @@ def test_a_stale_confirming_prescription_is_abandoned_with_its_photo_at_startup(
         assert statuses(rx_env)[rx_id] == "abandoned"
         assert uploads(rx_env) == []
         assert second.get("/api/rx/active").status_code == 204
+
+
+# -- IN-04: a failed start of the next prescription never costs the caregiver the one in progress -----------------
+
+
+def test_a_failed_create_keeps_the_earlier_session_and_its_photo(rx_client, rx_env, monkeypatch):
+    import pytest
+
+    from app.api import rx as rx_api
+
+    first = start(rx_client)
+    first_id = first["prescription_id"]
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(rx_api.store, "create_prescription", boom)
+    with pytest.raises(RuntimeError):
+        rx_client.post("/api/rx/sample/printed")
+    monkeypatch.undo()
+    assert statuses(rx_env) == {first_id: "confirming"}
+    assert uploads(rx_env) == [f"{first_id}.jpg"]
+    resumed = rx_client.get("/api/rx/active").json()
+    assert resumed["prescription_id"] == first_id and resumed["awaiting"] == first["awaiting"]
+
+
+def test_a_failed_photo_copy_drops_the_new_prescription_and_keeps_the_earlier_one(rx_client, rx_env, monkeypatch):
+    import pytest
+
+    from app.api import rx as rx_api
+
+    first_id = start(rx_client)["prescription_id"]
+
+    def boom(*_args, **_kwargs):
+        raise OSError("no space left")
+
+    monkeypatch.setattr(rx_api.shutil, "copyfile", boom)
+    with pytest.raises(OSError):
+        rx_client.post("/api/rx/sample/printed")
+    monkeypatch.undo()
+    states = statuses(rx_env)
+    assert states.pop(first_id) == "confirming"
+    assert list(states.values()) == ["abandoned"]  # the half-made new one is not left open
+    assert uploads(rx_env) == [f"{first_id}.jpg"]
+    assert rx_client.get("/api/rx/active").json()["prescription_id"] == first_id
+
+
+def test_the_new_prescription_exists_before_the_earlier_one_is_abandoned(rx_client, rx_env, monkeypatch):
+    from app.api import rx as rx_api
+
+    first_id = start(rx_client)["prescription_id"]
+    seen = {}
+    real = rx_api._abandon_open
+
+    def spy(conn, request, patient_id, now_iso, *, keep):
+        seen["open_before"] = sorted(r["id"] for r in conn.execute("SELECT id FROM prescriptions WHERE status = 'confirming'"))
+        seen["keep"] = keep
+        return real(conn, request, patient_id, now_iso, keep=keep)
+
+    monkeypatch.setattr(rx_api, "_abandon_open", spy)
+    second_id = start(rx_client)["prescription_id"]
+    assert seen["keep"] == second_id and set(seen["open_before"]) == {first_id, second_id}
+    assert statuses(rx_env) == {first_id: "abandoned", second_id: "confirming"}

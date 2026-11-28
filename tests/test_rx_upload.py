@@ -611,3 +611,55 @@ def test_nothing_about_the_response_is_stored(rx_open, rx_env):
     wait_until_settled(client, rx_id)
     row = row_of(rx_env, rx_id)
     assert "annotations" not in json.dumps(row)  # the session holds fields, never the raw provider response
+
+
+# -- IN-04: a failed upload never costs the caregiver the setup in progress --------------------------------------
+
+
+def test_a_failed_upload_create_keeps_the_earlier_setup_and_its_photo(rx_open, rx_env, monkeypatch):
+    from app.api import rx_upload
+
+    client = rx_open()
+    first = client.post("/api/rx/sample/printed").json()
+    swap_vision(client, FakeVision())
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr(rx_upload.store, "create_extracting", boom)
+    with pytest.raises(RuntimeError):
+        upload(client, encode(Image.new("RGB", (60, 80), (210, 200, 190)), "JPEG"))
+    monkeypatch.undo()
+    conn = connect(rx_env.db_path)
+    try:
+        states = {r["id"]: r["status"] for r in conn.execute("SELECT id, status FROM prescriptions")}
+    finally:
+        conn.close()
+    assert states == {first["prescription_id"]: "confirming"}
+    assert [p.name for p in stored_photos(rx_env)] == [f"{first['prescription_id']}.jpg"]
+
+
+def test_a_failed_photo_write_drops_the_new_upload_and_keeps_the_earlier_setup(rx_open, rx_env, monkeypatch):
+    from pathlib import Path
+
+    client = rx_open()
+    first = client.post("/api/rx/sample/printed").json()
+    swap_vision(client, FakeVision())
+    real = Path.write_bytes
+
+    def flaky(self, data):
+        if self.parent.name == "uploads" and self.name != f"{first['prescription_id']}.jpg":
+            raise OSError("no space left")
+        return real(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", flaky)
+    with pytest.raises(OSError):
+        upload(client, encode(Image.new("RGB", (60, 80), (210, 200, 190)), "JPEG"))
+    monkeypatch.undo()
+    conn = connect(rx_env.db_path)
+    try:
+        states = {r["id"]: r["status"] for r in conn.execute("SELECT id, status FROM prescriptions")}
+    finally:
+        conn.close()
+    assert states.pop(first["prescription_id"]) == "confirming"
+    assert list(states.values()) == ["abandoned"]

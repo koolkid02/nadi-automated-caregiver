@@ -25,6 +25,7 @@ from starlette.datastructures import UploadFile
 
 from app.api.rx import (
     NEEDS_PROFILE,
+    _abandon,
     _abandon_open,
     _check,
     _open,
@@ -113,21 +114,27 @@ async def upload(request: Request) -> JSONResponse:
     rx_id = uuid.uuid4().hex
     dest = store.photo_path(state.settings, rx_id)
     conn = _open(request)
-    written = False
+    created = False
     try:
         patient = get_patient(conn)
         if patient is None:
             raise HTTPException(status_code=409, detail=NEEDS_PROFILE)
         ctx = build_ctx(request, patient)
         now_iso = ctx.now.isoformat()
-        _abandon_open(conn, request, 1, now_iso)  # one setup at a time: the earlier one and its photo are dropped
+        # IN-04: the new prescription is created first, its photo written second, and the earlier setup (and its photo)
+        # dropped last, so a failure on the way leaves the caregiver's earlier session as it was. The row exists before
+        # the file does, so the janitor can never take a half-written photo for an orphan.
+        store.create_extracting(conn, rx_id=rx_id, patient_id=1, photo_name=dest.name, now_iso=now_iso)
+        created = True
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(jpeg)
-        written = True
-        store.create_extracting(conn, rx_id=rx_id, patient_id=1, photo_name=dest.name, now_iso=now_iso)
+        _abandon_open(conn, request, 1, now_iso, keep=rx_id)  # one setup at a time
     except BaseException:
-        if written:
-            dest.unlink(missing_ok=True)
+        if created:
+            try:
+                _abandon(conn, request, rx_id, now_iso)
+            except Exception as exc:
+                log.warning("could not abandon an upload whose photo was not stored: %s", type(exc).__name__)
         raise
     finally:
         conn.close()
