@@ -36,7 +36,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [x] **CONF-03**: Nadi reads the medicine back again after every correction
 - [x] **CONF-04**: Low-confidence, unmatched or sound-alike fields are asked as a closed choice ("500 or 650?") and cannot be accepted by a bare "yes"
 - [ ] **CONF-05**: A missing duration is asked ("How many days should this be taken?"); "ongoing" is an allowed answer
-- [ ] **CONF-06**: Caregiver can type or tap any answer instead of speaking
+- [x] **CONF-06**: Caregiver can type or tap any answer instead of speaking
 - [ ] **CONF-07**: When two medicines share an ingredient, Nadi speaks a caution ("Two medicines contain paracetamol — please confirm with your doctor") and gives no other advice
 - [x] **CONF-08**: Caregiver sees a summary of all medicines and confirms it to create the schedule
 
@@ -175,7 +175,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CONF-03 | Phase 2 | Complete |
 | CONF-04 | Phase 2 | Complete |
 | CONF-05 | Phase 2 | Pending |
-| CONF-06 | Phase 2 | Pending |
+| CONF-06 | Phase 2 | Complete |
 | CONF-07 | Phase 2 | Pending |
 | CONF-08 | Phase 2 | Complete |
 | SCHED-01 | Phase 2 | Complete |
