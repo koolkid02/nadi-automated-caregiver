@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Setup Flow
 status: executing
-stopped_at: Completed 02-10-PLAN.md
-last_updated: "2026-11-28T08:48:28.465Z"
+stopped_at: Completed 02-11-PLAN.md
+last_updated: "2026-11-28T08:56:10.716Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: d45498aa653e43944c7b527f0fd458e730f84e8a
+state_head: 076552cf63e943b39a60d2a5c9700ae4e037bc47
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 20
-  completed_plans: 17
+  completed_plans: 18
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Setup Flow) — EXECUTING
-Plan: 11 of 13
+Plan: 12 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -82,6 +82,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P08 | 75min | 3 tasks | 12 files |
 | Phase 02 P09 | 50min | 2 tasks | 8 files |
 | Phase 02 P10 | 55min | 2 tasks | 14 files |
+| Phase 02 P11 | 50min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -134,6 +135,8 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-09: language switch rebuilds awaiting option labels per kind (relocalise) because stored labels are already translated and relabelling by id is ambiguous
 - [Phase 02]: 02-10: the only live LLM is ScrubbedLLM(SarvamLLM) built in build_providers; the model only classifies into a closed strict schema and its answer is only ever applied as a pending edit read back for a yes; WIRED llm true
 - [Phase 02]: 02-10: scrubber fails closed on any 8+ digit run, converts every Unicode decimal digit to ASCII first; CONF-02 left pending (real sarvam-105b and live voice unverified)
+- [Phase 02]: 02-11: the 90 s hard timeout counts from created_at on the app clock and is shared by every attempt; run_extraction writes only while the row is still extracting, so an abandoned prescription is never revived
+- [Phase 02]: 02-11: HEIC and GIF are refused with one plain message (no pillow-heif); stored photos are re-encoded JPEG with no EXIF or GPS; RX-01/RX-02 stay pending until 02-12 flips WIRED[vision] and the live response shape is verified
 
 ### Pending Todos
 
@@ -158,6 +161,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T08:48:28.440Z
-Stopped at: Completed 02-10-PLAN.md
+Last session: 2026-11-28T08:56:10.691Z
+Stopped at: Completed 02-11-PLAN.md
 Resume file: None
