@@ -2,6 +2,7 @@
 // else a browser voice for the line's language. Captions are always shown, so a screen with no
 // voice at all still works. Same patterns as phone.js (which this module never imports or edits).
 // DOM is built with createElement/textContent only.
+import { startRecording } from "./recorder.js";
 
 const LANGUAGE_NAMES = { en: "English", hi: "Hindi" };
 const SPEECH_LANG = { en: "en-IN", hi: "hi-IN" };
@@ -162,4 +163,102 @@ export async function speak(says, captionEl) {
     }
   }
   return true;
+}
+
+// Hold to talk (VOICE-02): the caregiver presses and holds the button, speaks, and releases to send. Built like
+// phone.js's mic (the single-recorder guards are the ones tests/test_pages.py pins) and reuses recorder.js, which
+// releases the microphone on every failure path. The button's own `disabled` is the half-duplex switch: the caller
+// disables it while Nadi is speaking or a request is running. The recording is capped at maxMs.
+//   onTick(remainingMs)   called while recording; "" is shown when it ends
+//   onAudio(recorded)     async; receives {blob, mimeType, ext, durationMs}; the upload happens here
+//   onError(message)      the microphone could not be used, or onAudio failed
+export function holdToTalk(button, { maxMs = 15000, onTick, onAudio, onError } = {}) {
+  const IDLE_LABEL = "Hold to talk";
+  let pressed = false;
+  let recording = null;
+  let starting = false; // true while startRecording is awaiting the microphone permission
+  let sending = false; // true while a finished recording is being uploaded
+
+  const tick = (remaining) => {
+    if (onTick) onTick(remaining);
+  };
+  const fail = (message) => {
+    if (onError) onError(message);
+  };
+
+  async function begin() {
+    if (button.disabled || recording || sending) return;
+    if (starting) {
+      // A start is already pending: let it serve this press instead of opening a second recorder.
+      pressed = true;
+      return;
+    }
+    pressed = true;
+    starting = true;
+    try {
+      const controller = await startRecording({
+        maxMs,
+        onTick: (remaining) => {
+          tick(remaining);
+          if (remaining <= 0) end(); // the cap: send what was recorded
+        },
+      });
+      if (!pressed) {
+        // Released while the permission prompt was open: nothing to send.
+        controller.cancel();
+        tick(null);
+        return;
+      }
+      recording = controller;
+      button.classList.add("mic-btn--recording");
+      button.textContent = "Recording... release to send";
+    } catch (err) {
+      pressed = false;
+      console.error(err);
+      fail(
+        String(err).startsWith("NotAllowedError")
+          ? "Microphone permission was denied. Tap a reply instead."
+          : "Could not start recording. Tap a reply instead.",
+      );
+    } finally {
+      starting = false;
+    }
+  }
+
+  async function end() {
+    pressed = false;
+    if (!recording) return;
+    const controller = recording;
+    recording = null;
+    button.classList.remove("mic-btn--recording");
+    button.textContent = IDLE_LABEL;
+    tick(null);
+    sending = true;
+    try {
+      const recorded = await controller.stop();
+      if (onAudio) await onAudio(recorded);
+    } catch (err) {
+      console.error(err);
+      fail("Could not send the voice answer. Try again or tap a reply.");
+    } finally {
+      sending = false;
+    }
+  }
+
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    begin();
+  });
+  for (const name of ["pointerup", "pointerleave", "pointercancel"]) {
+    button.addEventListener(name, end);
+  }
+  button.addEventListener("keydown", (event) => {
+    if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+      event.preventDefault();
+      begin();
+    }
+  });
+  button.addEventListener("keyup", (event) => {
+    if (event.key === " " || event.key === "Enter") end();
+  });
 }

@@ -3,7 +3,8 @@
 // fields are marked with a word, every closed choice is a row of buttons, and the summary ends
 // with "Confirm schedule". Every string from the server (brand names read from a photo included)
 // is untrusted: DOM is built with createElement/textContent only (no HTML strings).
-import { speak, stopSpeaking } from "./voice_io.js";
+import { canRecord } from "./recorder.js";
+import { holdToTalk, speak, stopSpeaking } from "./voice_io.js";
 
 const FIELD_LABELS = {
   brand: "Brand",
@@ -18,6 +19,9 @@ const FIELD_LABELS = {
 const LEVEL_WORDS = { high: "high", medium: "medium", low: "low", none: "confidence not given" };
 const STATUS_WORDS = { confirmed: "Confirmed", removed: "Removed", pending: "Not confirmed yet" };
 const STALE = "This screen was out of date, so it was refreshed. Please answer again.";
+const MAX_VOICE_MS = 15000;
+const VOICE_HINT_INSECURE = "Voice needs localhost or HTTPS \u2014 tap a reply instead";
+const VOICE_HINT_UNSUPPORTED = "This browser cannot record voice \u2014 tap a reply instead";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -314,6 +318,27 @@ export function mountConfirm(host, firstTurn, options = {}) {
   const typedSend = el("button", "btn", "Send");
   typedSend.type = "submit";
   typed.append(typedLabel, typedInput, typedSend);
+  // VOICE-02: hold the mic (up to 15 s) and speak; the server transcribes and understands it like a typed answer.
+  // Without a secure origin the mic is replaced by a plain hint, and the buttons and the typed box still work.
+  const voice = el("div", "rx-voice");
+  const voiceRow = el("div", "row");
+  const heardLine = el("p", "rx-heard");
+  heardLine.hidden = true;
+  const voiceNote = el("div", "rx-voice-note");
+  voiceNote.setAttribute("aria-live", "polite");
+  let mic = null;
+  let countdown = null;
+  if (canRecord()) {
+    mic = el("button", "mic-btn", "Hold to talk");
+    mic.type = "button";
+    mic.setAttribute("aria-label", "Hold to talk, up to 15 seconds");
+    countdown = el("span", "countdown");
+    countdown.setAttribute("aria-live", "off");
+    voiceRow.append(mic, countdown);
+  } else {
+    voiceRow.append(el("p", "hint", window.isSecureContext ? VOICE_HINT_UNSUPPORTED : VOICE_HINT_INSECURE));
+  }
+  voice.append(voiceRow, heardLine, voiceNote);
   const summaryBody = el("div", "rx-summary-body");
   const summary = el("div", "rx-summary");
   const notice = el("p", "notice");
@@ -324,7 +349,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
   const startOver = el("button", "btn btn--ghost", "Start over");
   startOver.type = "button";
   actions.append(again, startOver);
-  talk.append(caption, notice, choices, typed, summaryBody, summary, actions);
+  talk.append(caption, notice, choices, typed, voice, summaryBody, summary, actions);
 
   const layout = el("div", "sample-layout");
   const photoColumn = el("div", "sample-photo");
@@ -340,9 +365,38 @@ export function mountConfirm(host, firstTurn, options = {}) {
   let editingId = null;
   let busy = false; // one request at a time: a double tap on a button or a card is ignored
 
+  // Half-duplex: the mic is off while a request runs and while Nadi is speaking, so she never hears herself.
+  let speaking = false;
+  let speakToken = 0;
+
+  function syncMic() {
+    if (mic) mic.disabled = busy || speaking;
+  }
+
   function setBusy(value) {
     busy = value;
     for (const button of talk.querySelectorAll("button")) button.disabled = value;
+    syncMic();
+  }
+
+  function talkSpeak(says, into) {
+    const mine = ++speakToken;
+    speaking = true;
+    syncMic();
+    speak(says, into)
+      .catch((err) => console.error(err))
+      .finally(() => {
+        if (mine !== speakToken) return; // a newer line took over
+        speaking = false;
+        syncMic();
+      });
+  }
+
+  function quiet() {
+    speakToken += 1;
+    speaking = false;
+    stopSpeaking();
+    syncMic();
   }
 
   function button(label, className, onClick) {
@@ -415,6 +469,49 @@ export function mountConfirm(host, firstTurn, options = {}) {
     });
   }
 
+  // The recording goes to the server in memory only; what Saaras heard comes back once, shown, never saved.
+  async function sendVoice(recorded) {
+    const form = new FormData();
+    form.append("audio", recorded.blob, "rec." + recorded.ext);
+    form.append("expected_version", String(turn.version));
+    setBusy(true);
+    try {
+      const res = await fetch("/api/rx/" + encodeURIComponent(turn.prescription_id) + "/answer-voice", {
+        method: "POST",
+        body: form,
+      });
+      const data = await res.json().catch(() => null);
+      if (res.status === 409) {
+        await reload(problem(data, STALE));
+        return;
+      }
+      if (!res.ok) {
+        showNotice(problem(data, "Could not send the voice answer (error " + res.status + ")."));
+        return;
+      }
+      showNotice("");
+      if (data.voice === "ok") {
+        render(data, true);
+        heardLine.textContent = "You said: " + data.heard;
+        heardLine.hidden = false;
+        return;
+      }
+      // Voice was not available or not heard: nothing changed, the question is still on the screen.
+      heardLine.hidden = true;
+      speakVoiceNote(data.say);
+    } catch (err) {
+      showNotice("Could not reach the server.");
+      console.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function speakVoiceNote(says) {
+    quiet();
+    talkSpeak(says, voiceNote);
+  }
+
   function confirmSchedule() {
     return post("/api/rx/" + encodeURIComponent(turn.prescription_id) + "/confirm", {
       expected_version: turn.version,
@@ -460,7 +557,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
         showNotice(problem(data, "Could not start over (error " + res.status + ")."));
         return;
       }
-      stopSpeaking();
+      quiet();
       host.textContent = "";
       host.append(el("p", "notice", "Started over. The photo copy was deleted. Pick a sample to read again."));
     } catch (err) {
@@ -538,6 +635,9 @@ export function mountConfirm(host, firstTurn, options = {}) {
     summary.textContent = "";
     summaryBody.textContent = "";
     typed.hidden = next.awaiting.kind === "summary" || next.awaiting.kind === "done" || next.awaiting.kind === "edit";
+    voice.hidden = typed.hidden;
+    heardLine.hidden = true;
+    voiceNote.textContent = "";
     if (next.awaiting.kind === "summary") {
       if (view.summary) summaryBody.append(summaryNode(view.summary));
       summary.append(button("Confirm schedule", "btn--primary", confirmSchedule));
@@ -565,9 +665,10 @@ export function mountConfirm(host, firstTurn, options = {}) {
     renderCards(done);
 
     if (speakIt) {
-      speak(next.say, caption);
+      quiet();
+      talkSpeak(next.say, caption);
     } else {
-      stopSpeaking();
+      quiet();
       showCaptions(next.say);
     }
   }
@@ -593,8 +694,19 @@ export function mountConfirm(host, firstTurn, options = {}) {
 
   startOver.addEventListener("click", abandon);
   again.addEventListener("click", () => {
-    if (turn && turn.say) speak(turn.say, caption);
+    if (turn && turn.say) talkSpeak(turn.say, caption);
   });
+
+  if (mic) {
+    holdToTalk(mic, {
+      maxMs: MAX_VOICE_MS,
+      onTick: (remaining) => {
+        countdown.textContent = remaining === null ? "" : Math.ceil(remaining / 1000) + " s left";
+      },
+      onAudio: sendVoice,
+      onError: (message) => showNotice(message),
+    });
+  }
 
   render(firstTurn, options.speak !== false);
   return {

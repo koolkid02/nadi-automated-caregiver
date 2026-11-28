@@ -77,7 +77,7 @@ def test_recorder_releases_the_microphone_when_recorder_setup_fails(client):
     assert js.index("try {\n    recorder.start();") < start
 
 
-@pytest.mark.parametrize("name", ["phone", "probe"])
+@pytest.mark.parametrize("name", ["phone", "probe", "voice_io"])
 def test_hold_to_talk_cannot_open_a_second_recorder(client, name):
     js = client.get(f"/static/js/{name}.js").text
     assert "let starting = false;" in js and "let sending = false;" in js
@@ -98,6 +98,15 @@ def test_confirm_screen_is_text_only_and_wired_to_the_routes(client):
     assert "expected_version" in js
     assert "provenance_line" in js  # the hand-written fixture label (D-16) is rendered
     assert '"check"' in js or " check" in js  # a doubtful field says so in words
+
+
+def test_confirm_screen_holds_the_mic_for_at_most_15_seconds_and_says_when_it_cannot(client):
+    js = client.get("/static/js/confirm.js").text
+    assert "holdToTalk(mic" in js and "MAX_VOICE_MS = 15000" in js
+    assert "/answer-voice" in js and '"rec." + recorded.ext' in js
+    assert "Voice needs localhost or HTTPS" in js  # an insecure origin gets a hint, never a dead mic
+    assert "You said: " in js
+    assert "mic.disabled = busy || speaking" in js  # half-duplex: not while Nadi is speaking
 
 
 def test_voice_module_never_hardcodes_a_voice_name_and_always_shows_captions(client):

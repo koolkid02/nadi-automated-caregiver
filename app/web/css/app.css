@@ -424,6 +424,9 @@ form { display: flex; flex-direction: column; gap: 12px; }
 .rx-line .caption { margin: 0 0 8px; }
 .rx-options, .rx-summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
 .rx-options:empty, .rx-summary:empty { display: none; }
+.rx-voice { margin: 12px 0; }
+.rx-heard { margin: 8px 0 0; font-weight: 600; }
+.rx-voice-note .caption { margin: 8px 0 0; }
 .rx-photo { display: block; width: 100%; height: auto; border-radius: 12px; }
 
 /* The card being read, the ones already confirmed and the ones taken out. */
