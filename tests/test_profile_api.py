@@ -171,3 +171,57 @@ def test_consents_default_unchecked(client):
     patient = client.put("/api/patient", json=_body()).json()["patient"]
     assert patient["consent_calls"] is False
     assert patient["consent_caregiver_view"] is False
+
+
+# ---- consent record keeps its timestamp and wording version together (review WR-08) ----
+
+
+def test_first_save_with_no_consent_records_no_timestamp_or_version(client):
+    patient = client.put("/api/patient", json=_body()).json()["patient"]
+    assert patient["consent_calls"] is False and patient["consent_caregiver_view"] is False
+    assert patient["consent_recorded_at"] is None
+    assert patient["consent_text_version"] is None
+
+
+def test_the_first_consent_given_later_is_stamped_with_the_current_version(client):
+    client.put("/api/patient", json=_body())
+    patient = client.put("/api/patient", json=_body(consent_calls=True)).json()["patient"]
+    assert patient["consent_recorded_at"]
+    assert patient["consent_text_version"] == "2026-11-27.v1"
+
+
+def test_a_save_with_unchanged_consents_keeps_the_stored_version(client, settings):
+    client.put("/api/patient", json=_body(consent_calls=True))
+    conn = sqlite3.connect(settings.db_path)
+    try:
+        # Pretend the consent was recorded under older wording.
+        conn.execute("UPDATE patients SET consent_text_version = 'old.v0' WHERE id = 1")
+        conn.commit()
+    finally:
+        conn.close()
+    before = client.get("/api/patient").json()["patient"]
+    after = client.put("/api/patient", json=_body(name="Renamed", consent_calls=True)).json()["patient"]
+    assert after["consent_text_version"] == "old.v0"
+    assert after["consent_recorded_at"] == before["consent_recorded_at"]
+
+
+def test_changing_a_consent_restamps_time_and_version_together(client, settings):
+    client.put("/api/patient", json=_body(consent_calls=True))
+    conn = sqlite3.connect(settings.db_path)
+    try:
+        conn.execute("UPDATE patients SET consent_text_version = 'old.v0' WHERE id = 1")
+        conn.commit()
+    finally:
+        conn.close()
+    client.app.state.clock.offset_seconds = 300
+    changed = client.put(
+        "/api/patient", json=_body(consent_calls=True, consent_caregiver_view=True)
+    ).json()["patient"]
+    assert changed["consent_text_version"] == "2026-11-27.v1"
+    assert changed["consent_recorded_at"]
+
+
+def test_saving_again_with_no_consent_stays_unrecorded(client):
+    client.put("/api/patient", json=_body())
+    again = client.put("/api/patient", json=_body(name="Renamed")).json()["patient"]
+    assert again["consent_recorded_at"] is None and again["consent_text_version"] is None

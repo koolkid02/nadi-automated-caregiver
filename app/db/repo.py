@@ -47,24 +47,33 @@ def get_patient(conn: sqlite3.Connection) -> dict | None:
 def upsert_patient(conn: sqlite3.Connection, values: dict, now_iso: str) -> dict:
     """Insert or update the single patient row in one transaction.
 
-    consent_recorded_at moves only when there is no stored row or either consent
-    differs from the stored value. BEGIN IMMEDIATE takes the write lock before the
-    stored consents are read, so two concurrent saves cannot decide from stale data.
+    consent_recorded_at and consent_text_version move together, and only when a consent is
+    (re)recorded: the first save with at least one consent given, or any later save where
+    either consent differs from the stored value. A save that changes no consent keeps both
+    stored values, so a revised consent wording is never stamped onto an old agreement. A first
+    save where both consents are false records nothing (both stay NULL). BEGIN IMMEDIATE takes
+    the write lock before the stored consents are read, so two concurrent saves cannot decide
+    from stale data.
     """
     conn.isolation_level = None  # manual transaction control
     conn.execute("BEGIN IMMEDIATE")
     try:
         stored = conn.execute(
-            "SELECT consent_calls, consent_caregiver_view, consent_recorded_at "
+            "SELECT consent_calls, consent_caregiver_view, consent_recorded_at, consent_text_version "
             "FROM patients WHERE id = 1"
         ).fetchone()
         calls = int(bool(values["consent_calls"]))
         view = int(bool(values["consent_caregiver_view"]))
-        changed = (
-            stored is None
-            or stored["consent_calls"] != calls
-            or stored["consent_caregiver_view"] != view
-        )
+        if stored is None:
+            restamp = bool(calls or view)
+        else:
+            restamp = stored["consent_calls"] != calls or stored["consent_caregiver_view"] != view
+        if restamp:
+            recorded_at, text_version = now_iso, values["consent_text_version"]
+        elif stored is None:
+            recorded_at, text_version = None, None
+        else:
+            recorded_at, text_version = stored["consent_recorded_at"], stored["consent_text_version"]
         conn.execute(
             _UPSERT_SQL,
             {
@@ -79,8 +88,8 @@ def upsert_patient(conn: sqlite3.Connection, values: dict, now_iso: str) -> dict
                 "bedtime": values["bedtime"],
                 "consent_calls": calls,
                 "consent_caregiver_view": view,
-                "consent_recorded_at": now_iso if changed else stored["consent_recorded_at"],
-                "consent_text_version": values["consent_text_version"],
+                "consent_recorded_at": recorded_at,
+                "consent_text_version": text_version,
                 "now": now_iso,
             },
         )
