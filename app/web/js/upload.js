@@ -67,6 +67,67 @@ export function mountUpload(host) {
     timer = null;
   }
 
+  // The reading failed (D-09, D-18): Nadi's line, then "Retake photo" (opens the file input again) and
+  // "Type the medicines" (the same flow as adding a medicine by hand, with nothing extracted).
+  function showFailure(body) {
+    stopPolling();
+    clearPreviewUrl();
+    working.hidden = true;
+    pick.disabled = false;
+    message.textContent = "";
+    const says = Array.isArray(body.say) ? body.say : [];
+    const text = says.map((s) => s.text).join(" ") || "I couldn't read the photo.";
+    message.append(node("p", "notice", text));
+    if (says.length) speak(says, caption);
+    const ids = Array.isArray(body.options) ? body.options : [];
+    const row = node("div", "row");
+    for (const option of ids) {
+      if (option.id !== "retake" && option.id !== "type") continue;
+      const button = node("button", option.id === "retake" ? "btn btn--primary" : "btn", String(option.label));
+      button.type = "button";
+      button.addEventListener("click", () => {
+        if (option.id === "retake") {
+          unlockAudio();
+          input.click();
+        } else {
+          typeInstead(body.prescription_id, button, row);
+        }
+      });
+      row.append(button);
+    }
+    if (row.childElementCount) message.append(row);
+  }
+
+  async function typeInstead(id, button, row) {
+    const mine = ++latest;
+    for (const b of row.querySelectorAll("button")) b.disabled = true;
+    try {
+      const res = await fetch("/api/rx/" + encodeURIComponent(id) + "/type-instead", { method: "POST" });
+      if (mine !== latest) return;
+      const turn = await res.json().catch(() => null);
+      if (!res.ok || !turn || !turn.awaiting) {
+        for (const b of row.querySelectorAll("button")) b.disabled = false;
+        message.append(node("p", "notice", detailOf(turn, "Could not start typing the medicines (error " + res.status + ").")));
+        return;
+      }
+      message.textContent = "";
+      if (turn.view && turn.view.photo_url) {
+        preview.src = turn.view.photo_url; // the stored copy: the object URL was released with the failure
+        preview.hidden = false;
+        working.hidden = false;
+        barLabel.hidden = true;
+        bar.hidden = true;
+        seconds.hidden = true;
+      }
+      confirmHost.textContent = "";
+      mountConfirm(confirmHost, turn, { speak: true });
+    } catch (err) {
+      for (const b of row.querySelectorAll("button")) b.disabled = false;
+      if (mine === latest) message.append(node("p", "notice", "Could not reach the server."));
+      console.error(err);
+    }
+  }
+
   function showError(text) {
     stopPolling();
     working.hidden = true;
@@ -116,15 +177,7 @@ export function mountUpload(host) {
         return;
       }
       if (body.state === "failed") {
-        working.hidden = true;
-        pick.disabled = false;
-        message.textContent = "";
-        if (Array.isArray(body.say) && body.say.length) {
-          message.append(node("p", "notice", body.say.map((s) => s.text).join(" ")));
-          speak(body.say, caption);
-        } else {
-          message.textContent = "I couldn't read the photo.";
-        }
+        showFailure(body);
         return;
       }
       working.hidden = true; // abandoned: the caregiver started something else
@@ -145,6 +198,9 @@ export function mountUpload(host) {
       preview.hidden = true;
     }
     progress(0);
+    barLabel.hidden = false; // a "type instead" flow hides the progress parts; a new reading shows them again
+    bar.hidden = false;
+    seconds.hidden = false;
     working.hidden = false;
     pick.disabled = true;
     if (Array.isArray(says) && says.length) speak(says, caption);
@@ -170,7 +226,13 @@ export function mountUpload(host) {
         return;
       }
       pick.disabled = false;
+      if (res.ok && body && body.status === "sample" && body.turn && body.turn.awaiting) {
+        // No key, but the photo is exactly a recorded sample: it starts that sample, like its tile (D-11).
+        mountConfirm(confirmHost, body.turn, { speak: true });
+        return;
+      }
       if (res.ok && body && typeof body.message === "string") {
+        // No key (D-11): say so plainly; the button stays so the caregiver can still choose a sample below.
         message.append(node("p", "notice", body.message));
         return;
       }

@@ -119,6 +119,28 @@ def set_extraction_failed(conn: sqlite3.Connection, rx_id: str, code: str, now_i
     return cursor.rowcount == 1
 
 
+def set_typed_session(conn: sqlite3.Connection, rx_id: str, session: Session, now_iso: str) -> bool:
+    """Move a failed reading to 'confirming' with a session the caregiver will fill in by typing (D-09).
+
+    The photo copy stays until confirm or Start over deletes it. False if the prescription is not 'failed' (so a
+    double tap, or a prescription that moved on, changes nothing).
+    """
+    check_id(rx_id)
+    payload = session.model_copy(update={"version": 0}).model_dump_json()
+    _begin(conn)
+    try:
+        cursor = conn.execute(
+            "UPDATE prescriptions SET session_json = ?, version = 0, status = 'confirming', extraction_error = NULL, "
+            "updated_at = ? WHERE id = ? AND status = 'failed'",
+            (payload, now_iso, rx_id),
+        )
+        conn.commit()
+        return cursor.rowcount == 1
+    except Exception:
+        conn.rollback()
+        raise
+
+
 def load_session(conn: sqlite3.Connection, rx_id: str) -> Session | None:
     """The saved session (version taken from the column), or None when there is no such session yet."""
     check_id(rx_id)

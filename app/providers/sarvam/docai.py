@@ -230,7 +230,7 @@ async def _attempt(
             results = await fetch_results(client, job_id)
             return status, results, None, job_id
     except DocAITimeout as exc:
-        raise _Failed(job_id, {"status": None, "message": str(exc)}) from exc
+        raise _Failed(job_id, {"status": None, "code": "timeout", "message": str(exc)}) from exc
     except SarvamError as exc:
         raise _Failed(job_id, {"status": exc.status, "code": exc.code, "message": exc.message}) from exc
     # failed or rejected: keep the status body as the error, it is what the API said.

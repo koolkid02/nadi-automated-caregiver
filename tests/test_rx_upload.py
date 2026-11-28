@@ -209,9 +209,10 @@ def test_a_failed_read_ends_failed_with_the_vision_failed_line(rx_open):
     swap_vision(client, FakeVision(error=ProviderUnavailable("no")))
     rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
     settled = wait_until_settled(client, rx_id)
-    assert settled["state"] == "failed" and settled["error"] == "provider_error"
+    assert settled["state"] == "failed" and settled["error"] == "unreadable"  # D-18: after the one retry
     assert [s["phrase_id"] for s in settled["say"]] == ["vision_failed"]
-    assert settled["options"] == []
+    assert [o["id"] for o in settled["options"]] == ["retake", "type"]
+    assert [o["label"] for o in settled["options"]] == ["Retake photo", "Type the medicines"]
     # The page can still show something sensible for it.
     view = client.get(f"/api/rx/{rx_id}").json()
     assert view["status"] == "failed" and view["awaiting"] is None
@@ -237,6 +238,105 @@ def test_a_brandless_row_is_dropped_but_the_rest_are_kept(rx_open):
     rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
     wait_until_settled(client, rx_id)
     assert [m["title"] for m in client.get(f"/api/rx/{rx_id}").json()["view"]["medicines"]] == ["Dolo 650", "Pan 40"]
+
+
+# -- after a failed reading: Retake photo / Type the medicines (D-09, D-18) -------------------------
+
+
+def failed_upload(client, error=None):
+    swap_vision(client, FakeVision(error=error or ProviderUnavailable("no")))
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    assert wait_until_settled(client, rx_id)["state"] == "failed"
+    return rx_id
+
+
+def test_a_running_or_finished_reading_offers_no_failure_options(rx_open):
+    client = rx_open()
+    swap_vision(client, FakeVision())
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    assert wait_until_settled(client, rx_id)["options"] == []
+
+
+def test_the_failed_reading_is_tried_exactly_twice_before_the_choices(rx_open):
+    client = rx_open()
+    fake = swap_vision(client, FakeVision(error=ProviderUnavailable("no")))
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    settled = wait_until_settled(client, rx_id)
+    assert len(fake.calls) == 2 and settled["error"] == "unreadable"
+
+
+def test_type_instead_starts_a_confirming_session_with_one_empty_caregiver_card(rx_open, rx_env):
+    client = rx_open()
+    rx_id = failed_upload(client)
+    res = client.post(f"/api/rx/{rx_id}/type-instead")
+    assert res.status_code == 200, res.text
+    turn = res.json()
+    cards = turn["view"]["medicines"]
+    assert len(cards) == 1 and cards[0]["added_label"] == "Added by caregiver"
+    assert cards[0]["origin_label"] == "Added by you" and cards[0]["source"] == "caregiver"
+    assert turn["awaiting"]["kind"] == "edit"  # the blank card waits for the typed form
+    assert turn["view"]["photo_url"] == f"/api/rx/{rx_id}/photo"  # the photo is still shown
+    assert store.photo_path(rx_env, rx_id).is_file()
+    row = row_of(rx_env, rx_id)
+    assert row["status"] == "confirming" and row["extraction_error"] is None
+    # And the page can resume it like any other confirmation.
+    assert client.get(f"/api/rx/{rx_id}").json()["awaiting"]["kind"] == "edit"
+
+
+def test_type_instead_is_a_normal_confirmation_flow(rx_open, rx_env):
+    client = rx_open()
+    rx_id = failed_upload(client)
+    turn = client.post(f"/api/rx/{rx_id}/type-instead").json()
+    med = turn["view"]["medicines"][0]["id"]
+    typed = client.post(
+        f"/api/rx/{rx_id}/medicines/{med}/edit",
+        json={"fields": {"brand": "Dolo 650", "pattern": "1-0-1", "food": "PC", "duration": "5"}, "expected_version": turn["version"]},
+    )
+    assert typed.status_code == 200, typed.text
+
+
+def test_type_instead_keeps_the_photo_until_start_over_deletes_it(rx_open, rx_env):
+    client = rx_open()
+    rx_id = failed_upload(client)
+    client.post(f"/api/rx/{rx_id}/type-instead")
+    assert store.photo_path(rx_env, rx_id).is_file()
+    assert client.post(f"/api/rx/{rx_id}/abandon").status_code == 200
+    assert not store.photo_path(rx_env, rx_id).exists()
+
+
+@pytest.mark.parametrize("state", ["running", "done"])
+def test_type_instead_is_a_409_unless_the_reading_failed(rx_open, state):
+    client = rx_open()
+    swap_vision(client, FakeVision(delay=5) if state == "running" else FakeVision())
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    if state == "done":
+        wait_until_settled(client, rx_id)
+    assert client.post(f"/api/rx/{rx_id}/type-instead").status_code == 409
+
+
+def test_type_instead_twice_is_a_409_the_second_time(rx_open):
+    client = rx_open()
+    rx_id = failed_upload(client)
+    assert client.post(f"/api/rx/{rx_id}/type-instead").status_code == 200
+    assert client.post(f"/api/rx/{rx_id}/type-instead").status_code == 409
+
+
+def test_type_instead_checks_the_id_and_needs_a_known_prescription(rx_open):
+    client = rx_open()
+    assert client.post("/api/rx/not-an-id/type-instead").status_code == 404
+    assert client.post(f"/api/rx/{'c' * 32}/type-instead").status_code == 404
+
+
+def test_retake_abandons_the_failed_upload_and_deletes_its_photo(rx_open, rx_env):
+    client = rx_open()
+    first = failed_upload(client)
+    assert store.photo_path(rx_env, first).is_file()
+    swap_vision(client, FakeVision())
+    second = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    assert row_of(rx_env, first)["status"] == "abandoned"
+    assert not store.photo_path(rx_env, first).exists()
+    assert wait_until_settled(client, second)["state"] == "done"
+    assert client.get(f"/api/rx/{first}/extraction").json()["state"] == "abandoned"
 
 
 # -- the 90 second hard timeout (D-10) -----------------------------------------------------------

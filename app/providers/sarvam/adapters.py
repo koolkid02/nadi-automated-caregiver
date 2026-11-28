@@ -7,7 +7,7 @@ holds the key between calls. `transport` is a test seam for httpx.MockTransport.
 import httpx
 
 from app.config import Settings
-from app.providers.base import ProviderUnavailable
+from app.providers.base import ProviderUnavailable, VisionTimeout
 from app.providers.sarvam.client import SarvamClient, SarvamError, quiet_http_logs
 from app.providers.sarvam.docai import run_extract
 from app.providers.sarvam.stt import SarvamSTT, Transcript
@@ -36,7 +36,14 @@ class SarvamVisionProvider(_SarvamBase):
             raise ProviderUnavailable("Document AI needs the prescription photo")
         async with self._client() as client:
             outcome = await run_extract(client, image_bytes=image_bytes, file_name="prescription.jpg")
+        if outcome.status in ("failed", "rejected"):
+            # A job Document AI itself gave up on: a fast failure, retried once by the caller (D-18).
+            raise SarvamError(0, f"job_{outcome.status}", f"Document AI job {outcome.status}")
         if outcome.status == "error":
+            error = outcome.error or {}
+            if error.get("code") == "timeout" and error.get("status") is None:  # docai's own poll timeout, not an API code
+                # The 90 s wait ran out: terminal, never retried (D-18).
+                raise VisionTimeout(str((outcome.error or {}).get("message") or "Document AI timed out"))
             raise SarvamError(
                 int((outcome.error or {}).get("status") or 0),
                 (outcome.error or {}).get("code"),

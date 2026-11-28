@@ -3,11 +3,17 @@
 POST /api/rx/upload takes one multipart `photo`. With a live vision provider the photo is cleaned
 (app.rx.photo.prepare_photo: JPEG, no EXIF, long edge at most 2000 px), stored under the server's own
 uuid name, and read in the background (app.rx.vision_job); the answer is 202 with Nadi's "I'm reading
-the prescription" line. GET /api/rx/{id}/extraction is what the page polls. Content-Length is required
-and the body is capped before the form is parsed (T-02-27); the original bytes are never written to the
-runtime directory (T-02-28).
+the prescription" line. GET /api/rx/{id}/extraction is what the page polls; once the reading failed it also
+offers Retake photo and Type the medicines (D-09), and POST /api/rx/{id}/type-instead is the second one.
+Content-Length is required and the body is capped before the form is parsed (T-02-27); the original bytes
+are never written to the runtime directory (T-02-28).
+
+With no key (D-11, T-02-29) an upload never fakes an extraction: it says reading new photos needs a Sarvam
+key and stores nothing. Only the exact bytes of a recorded sample photo start that sample, the same as
+tapping its tile.
 """
 
+import hashlib
 import logging
 import uuid
 from datetime import datetime
@@ -17,10 +23,23 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.datastructures import UploadFile
 
-from app.api.rx import NEEDS_PROFILE, _abandon_open, _check, _open, _row, _voice, build_ctx
+from app.api.rx import (
+    NEEDS_PROFILE,
+    _abandon_open,
+    _check,
+    _open,
+    _patient,
+    _row,
+    _voice,
+    build_ctx,
+    respond,
+    start_from_sample,
+)
 from app.db.repo import get_patient
-from app.providers.demo_vision import DEMO_MESSAGE
+from app.providers.demo_vision import UPLOAD_DEMO_MESSAGE
 from app.rx import store
+from app.rx.machine import InvalidInput, add_medicine, new_session
+from app.rx.model import RxTurn
 from app.rx.photo import MAX_PHOTO_BYTES, UnusablePhoto, prepare_photo
 from app.rx.readback import line
 from app.rx.vision_job import HARD_TIMEOUT_SECONDS, start_extraction
@@ -31,6 +50,12 @@ router = APIRouter()
 
 FRAMING_BYTES = 64 * 1024
 TOO_LARGE = "That photo is larger than 12 MB. Please use a smaller one."
+TYPED_LINE = "Typed by you, not read from a photo"
+# What the page offers once a reading failed (D-09): the ids are what upload.js switches on.
+FAILURE_OPTIONS = [
+    {"id": "retake", "label": "Retake photo"},
+    {"id": "type", "label": "Type the medicines"},
+]
 
 
 def _declared_length(request: Request) -> int:
@@ -74,11 +99,10 @@ async def upload(request: Request) -> JSONResponse:
     finally:
         conn.close()
 
-    if not state.providers.vision.live:
-        # Demo mode: nothing is read, nothing is stored. The sample-or-message behaviour is plan 02-12 (D-11).
-        return JSONResponse(status_code=200, content={"status": "demo", "message": DEMO_MESSAGE})
-
     raw = await _read_photo(request)
+    if not state.providers.vision.live:
+        return await _demo_upload(request, raw)
+
     try:
         jpeg = prepare_photo(raw)
     except UnusablePhoto as exc:
@@ -121,6 +145,25 @@ async def upload(request: Request) -> JSONResponse:
     )
 
 
+async def _demo_upload(request: Request, raw: bytes) -> JSONResponse:
+    """No key (D-11): never fake an extraction, never store anything, never call prepare_photo.
+
+    The only photo that maps to a sample is the exact bytes of a recorded sample photo (the sha256 of what was
+    sent, before any re-encode, equal to a usable fixture's recorded image_sha256). Hand-written fixtures carry no
+    hash, so nothing else matches. Anything else gets the plain message.
+    """
+    matcher = getattr(request.app.state.providers.vision, "sample_for_image", None)
+    sample_id = matcher(raw) if callable(matcher) else None
+    del raw
+    if sample_id is None:
+        return JSONResponse(status_code=200, content={"status": "demo", "message": UPLOAD_DEMO_MESSAGE})
+    turn = await start_from_sample(sample_id, request)  # the same helper the tile uses
+    return JSONResponse(
+        status_code=200,
+        content={"status": "sample", "sample_id": sample_id, "turn": turn.model_dump(mode="json")},
+    )
+
+
 @router.get("/api/rx/{rx_id}/extraction")
 async def extraction(rx_id: str, request: Request) -> dict[str, Any]:
     """Where the reading is: state running | done | failed (abandoned when the caregiver started over)."""
@@ -149,4 +192,42 @@ async def extraction(rx_id: str, request: Request) -> dict[str, Any]:
         says = [line("vision_failed", patient["language"], build_ctx(request, patient))]
         await _voice(request, says)
         out["say"] = [s.model_dump() for s in says]
+        out["options"] = [dict(option) for option in FAILURE_OPTIONS]  # D-09
     return out
+
+
+@router.post("/api/rx/{rx_id}/type-instead", response_model=None)
+async def type_instead(rx_id: str, request: Request) -> RxTurn:
+    """The photo could not be read: start the same flow as "Add a medicine" with nothing extracted (D-09, D-04).
+
+    A failed reading only (409 otherwise, so a double tap or a stale page changes nothing). The session has no
+    extracted medicines and one empty caregiver card, read back and confirmed like any other; the photo copy stays
+    until the caregiver confirms or starts over.
+    """
+    rx_id = _check(rx_id)
+    conn = _open(request)
+    try:
+        row = _row(conn, rx_id)
+        if row["status"] != "failed":
+            raise HTTPException(status_code=409, detail="Only a photo that could not be read can be typed instead")
+        patient = _patient(conn)
+        ctx = build_ctx(request, patient)
+        session = new_session(
+            prescription_id=rx_id,
+            lang=patient["language"],
+            source="typed",
+            sample_id=None,
+            provenance_kind="live",
+            provenance_line=TYPED_LINE,
+            cards=[],
+            ctx=ctx,
+        )
+        try:
+            session, turn = add_medicine(session, ctx)
+        except InvalidInput as exc:  # cannot happen with an empty list; kept so the route never 500s on it
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        if not store.set_typed_session(conn, rx_id, session, ctx.now.isoformat()):
+            raise HTTPException(status_code=409, detail="Only a photo that could not be read can be typed instead")
+    finally:
+        conn.close()
+    return await respond(request, rx_id, session, turn, ctx)
