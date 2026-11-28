@@ -133,3 +133,42 @@ def test_get_reference_data_is_cached_per_directory():
     first = get_reference_data(REAL_DATA)
     assert get_reference_data(REAL_DATA) is first
     assert get_reference_data(str(REAL_DATA)) is first
+
+
+SETUP_PHRASE_IDS = {
+    "rx_intro", "rb_sentence", "rb_sentence_ask", "rb_count_tablet_one", "rb_count_tablet_many",
+    "rb_count_capsule_one", "rb_count_capsule_many", "rb_count_half", "rb_when_breakfast", "rb_when_lunch",
+    "rb_when_dinner", "rb_when_bedtime", "rb_and", "rb_or", "rb_sos", "rb_food_AC", "rb_food_PC", "rb_days",
+    "rb_one_day", "rb_ongoing", "rb_unmatched", "ask_brand", "ask_strength", "ask_form", "ask_pattern",
+    "ask_dose", "ask_food", "ask_duration", "ask_unmatched_next", "ask_change_what", "reask_choice",
+    "ack_got_it", "rx_summary", "rx_saved", "sos_explain", "dup_caution", "num_2", "num_3", "num_4",
+    "unsupported_line", "ask_unsupported_next", "ask_fill_in", "rx_added", "rx_removed", "not_caught",
+    "summary_hint", "voice_demo", "voice_failed", "reading_photo", "vision_failed",
+}  # fmt: skip
+
+
+def test_the_whole_setup_phrase_set_exists_in_both_languages():
+    ref = load_reference_data(REAL_DATA)
+    for lang in ("en", "hi"):
+        assert set(ref.phrases[lang]) >= SETUP_PHRASE_IDS, sorted(SETUP_PHRASE_IDS - set(ref.phrases[lang]))
+
+
+def test_the_hindi_phrases_stay_labelled_not_native_reviewed():
+    meta = json.loads((REAL_DATA / "phrases_hi.json").read_text(encoding="utf-8"))["_meta"]
+    assert meta["review"] == "not native-reviewed"
+
+
+def test_slot_names_that_differ_between_languages_are_rejected(data_copy):
+    _edit_json(data_copy / "phrases_hi.json", lambda d: d.update({"ask_strength": "कौन सी स्ट्रेंथ है: {choices}?"}))
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert exc.value.file == "phrases_hi.json"
+    assert "ask_strength" in str(exc.value)
+    assert "options" in str(exc.value) and "choices" in str(exc.value)
+
+
+def test_a_hindi_phrase_with_an_extra_slot_is_rejected(data_copy):
+    _edit_json(data_copy / "phrases_hi.json", lambda d: d.update({"ack_got_it": "{who} ठीक है।"}))
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "ack_got_it" in str(exc.value)

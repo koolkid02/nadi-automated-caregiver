@@ -10,13 +10,25 @@ from pathlib import Path
 
 import pytest
 
+from app.rx.extraction import medicine_doubts
 from app.calls.slots import DEFAULT_MEAL_TIMES
 from app.clock import IST
 from app.refdata.loader import get_reference_data
-from app.rx.machine import Ctx, FinaliseError, finalise_rows, new_session, start
+from app.rx.machine import (
+    DURATION_CHOICES,
+    Ctx,
+    FinaliseError,
+    InvalidInput,
+    apply_input,
+    finalise_rows,
+    new_session,
+    next_turn,
+    reopen,
+    start,
+)
 from app.rx.matcher import BrandMatcher
-from app.rx.model import Input
-from app.samples import load_fixture, normalize_fixture
+from app.rx.model import FieldState, Input
+from app.samples import cards_from_response, load_fixture, normalize_fixture
 
 DATA = Path("data")
 NOW = datetime(2026, 11, 28, 15, 0, tzinfo=IST)
@@ -91,10 +103,8 @@ def drive_to_summary(session, ctx, picks=None):
     raise AssertionError("did not reach the summary")
 
 
-def apply(session, ctx, value, medicine_id=None, type="choice"):
-    from app.rx.machine import apply_input
-
-    return apply_input(session, Input(type=type, value=value, medicine_id=medicine_id), ctx)
+def apply(session, ctx, value, medicine_id=None, type="choice", source="tap"):
+    return apply_input(session, Input(type=type, value=value, medicine_id=medicine_id, source=source), ctx)
 
 
 def test_printed_reaches_the_summary_and_finalises_three_medicines(ctx):
@@ -125,8 +135,6 @@ def test_printed_reaches_the_summary_and_finalises_three_medicines(ctx):
 def test_the_fixture_doubts_really_surface(ctx):
     # Wave 1 could not run the matcher on the host: here, in the image, every planted doubt must appear.
     session, _turn = start(make_session(ctx, "printed"), ctx)
-    from app.rx.extraction import medicine_doubts
-
     doubts = {m.id: {d.field: d.reason for d in medicine_doubts(m, ctx)} for m in session.medicines}
     assert doubts["m1"] == {"strength": "low_confidence"}
     assert doubts["m2"] == {"brand": "sound_alike"}
@@ -155,8 +163,6 @@ def test_the_view_marks_the_doubtful_field_and_highlights_the_cursor(ctx):
 
 
 def test_a_choice_outside_the_options_is_refused(ctx):
-    from app.rx.machine import InvalidInput
-
     session, _turn = start(make_session(ctx, "printed"), ctx)
     with pytest.raises(InvalidInput):
         apply(session, ctx, "strength:999", "m1")
@@ -177,3 +183,371 @@ def test_finalise_refuses_while_a_medicine_is_pending(ctx):
     session, _turn = start(make_session(ctx, "printed"), ctx)
     with pytest.raises(FinaliseError):
         finalise_rows(session, ctx)
+
+
+# -- Task 2: nadi never accepts a guess ------------------------------------------------------
+
+
+def cards_for(*meds, conf=0.9):
+    """Cards for small hand-made prescriptions; a field given as None is 'not read' with confidence 0."""
+    items, annotations = [], []
+    for med in meds:
+        base = {"brand": None, "strength": None, "form": "tablet", "dose_count": 1, "pattern": "1-0-1", "food": "PC", "duration_days": 5}
+        base.update(med)
+        items.append(base)
+        annotations.append({k: {"confidence": conf if v is not None else 0.0} for k, v in base.items()})
+    return cards_from_response({"result": {"medicines": items}, "annotations": {"medicines": annotations}})
+
+
+ATORVA = {"brand": "Atorva 10", "strength": "10", "pattern": "HS", "food": None, "duration_days": None}
+AUGMENTIN = {"brand": "Augmentin 625 Duo", "strength": "375"}
+ZYRTEC = {"brand": "Zyrtec", "strength": "10"}
+
+
+def small(ctx, *meds, lang="en"):
+    return start(make_session(ctx, "hand", lang=lang, cards=cards_for(*meds)), ctx)
+
+
+def at_dolo_strength(ctx, lang="en"):
+    return start(make_session(ctx, "printed", lang=lang), ctx)
+
+
+def test_a_bare_yes_at_a_closed_choice_only_re_asks(ctx):
+    session, turn = at_dolo_strength(ctx)
+    before = session.model_dump_json()
+    for intent in ("yes", "no"):
+        again, turn2 = apply(session, ctx, intent, "m1", type="intent")
+        assert texts(turn2) == ["Please choose one: 500 or 650."]
+        assert again.awaiting == session.awaiting
+        assert again.model_dump_json() == before
+
+
+def test_an_unclear_answer_says_not_caught_and_keeps_the_question(ctx):
+    session, _turn = at_dolo_strength(ctx)
+    again, turn = apply(session, ctx, "unclear", "m1", type="intent")
+    assert texts(turn) == ["Sorry, I didn't catch that. Please tap or type your answer."]
+    assert again.awaiting == session.awaiting
+
+
+def test_text_answers_are_not_accepted_yet(ctx):
+    session, _turn = at_dolo_strength(ctx)
+    with pytest.raises(InvalidInput):
+        apply(session, ctx, "650", "m1", type="text")
+
+
+def test_a_missing_duration_is_asked_with_ongoing_among_the_options(ctx):
+    session, turn = small(ctx, ATORVA)
+    assert turn.awaiting.kind == "duration"
+    assert [o.id for o in turn.awaiting.options] == [o.id for o in DURATION_CHOICES]
+    assert [o.label for o in turn.awaiting.options] == ["5 days", "7 days", "10 days", "14 days", "30 days", "Ongoing"]
+    assert texts(turn)[-2] == "Atorva 10, one tablet, at bedtime."
+    assert texts(turn)[-1] == "How many days should this be taken?"
+    again, reply = apply(session, ctx, "yes", "m1", type="intent")
+    assert again.awaiting.kind == "duration"
+    assert texts(reply) == ["Please choose one: 5 days, 7 days, 10 days, 14 days, 30 days or Ongoing."]
+
+    ongoing, turn = apply(session, ctx, "duration:ongoing", "m1")
+    assert turn.awaiting.kind == "confirm"
+    assert texts(turn)[-1] == "Atorva 10, one tablet, at bedtime, with no end date. Is that correct?"
+    ten, turn = apply(session, ctx, "duration:10", "m1")
+    assert texts(turn)[-1].endswith("for 10 days. Is that correct?")
+    done, _ = apply(ongoing, ctx, "correct", "m1")
+    row = finalise_rows(done, ctx)[0]
+    assert row["ongoing"] == 1 and row["end_date"] is None and row["duration_days"] is None
+
+
+def test_an_sos_medicine_is_never_asked_a_duration(ctx):
+    session, turn = start(make_session(ctx, "printed"), ctx)
+    kinds_for_combiflam = []
+    for _ in range(20):
+        aw = turn.awaiting
+        if aw.kind == "summary":
+            break
+        if aw.medicine_id == "m3":
+            kinds_for_combiflam.append(aw.kind)
+        value = "correct" if aw.kind == "confirm" else ("strength:650" if aw.field == "strength" else aw.options[0].id)
+        session, turn = apply(session, ctx, value, aw.medicine_id)
+    assert kinds_for_combiflam == ["confirm"]
+
+
+def confirm_dolo(ctx, lang="en"):
+    session, _turn = at_dolo_strength(ctx, lang)
+    return apply(session, ctx, "strength:650", "m1")
+
+
+def test_change_lets_the_caregiver_pick_a_field_then_a_value_and_reads_it_back(ctx):
+    session, _turn = confirm_dolo(ctx)
+    session, turn = apply(session, ctx, "change", "m1")
+    assert turn.awaiting.kind == "change_field"
+    assert [o.id for o in turn.awaiting.options] == ["brand", "strength", "pattern", "dose_count", "food", "duration_days"]
+    assert [o.label for o in turn.awaiting.options] == ["Medicine", "Strength", "Timing", "Dose", "Food", "Duration"]
+    assert texts(turn) == ["What should I change?"]
+
+    session, turn = apply(session, ctx, "strength", "m1")
+    assert turn.awaiting.kind == "field" and turn.awaiting.reason == "caregiver_change"
+    assert [o.id for o in turn.awaiting.options] == ["strength:500", "strength:650"]
+
+    session, turn = apply(session, ctx, "strength:500", "m1")
+    med = session.medicines[0]
+    assert med.pending_edit["field"] == "strength"
+    assert med.pending_edit["snapshot"]["fields"]["strength"]["value"] == "650"
+    assert turn.awaiting.kind == "confirm"
+    assert [o.id for o in turn.awaiting.options] == ["correct", "change", "undo"]
+    assert [o.label for o in turn.awaiting.options] == ["Correct", "Change", "Undo change"]
+    assert texts(turn)[-1] == "Dolo 500, one tablet, in the morning and at night, after food, for 5 days. Is that correct?"
+    assert med.status == "pending"
+
+
+def test_undo_change_restores_the_previous_value_and_reads_it_again(ctx):
+    session, _turn = confirm_dolo(ctx)
+    for value in ("change", "strength", "strength:500"):
+        session, turn = apply(session, ctx, value, "m1")
+    session, turn = apply(session, ctx, "undo", "m1")
+    med = session.medicines[0]
+    assert med.pending_edit is None
+    assert med.fields["strength"].value == "650" and med.matched_brand == "Dolo 650"
+    assert texts(turn)[-1].startswith("Dolo 650, one tablet")
+    assert [o.id for o in turn.awaiting.options] == ["correct", "change"]
+
+
+def test_correct_after_a_change_clears_the_pending_edit_and_confirms(ctx):
+    session, _turn = confirm_dolo(ctx)
+    for value in ("change", "pattern", "pattern:1-1-1"):
+        session, turn = apply(session, ctx, value, "m1")
+    assert session.medicines[0].pending_edit is not None
+    assert "morning, at noon and at night" in texts(turn)[-1]
+    session, turn = apply(session, ctx, "correct", "m1")
+    med = session.medicines[0]
+    assert med.status == "confirmed" and med.pending_edit is None
+    assert med.fields["pattern"].source == "caregiver_tap" and med.fields["pattern"].original == "1-0-1"
+    assert texts(turn)[0] == "Got it."
+
+
+def test_a_second_change_before_correct_still_undoes_back_to_the_read_value(ctx):
+    session, _turn = confirm_dolo(ctx)
+    for value in ("change", "strength", "strength:500", "change", "food", "food:AC"):
+        session, turn = apply(session, ctx, value, "m1")
+    assert session.medicines[0].fields["food"].value == "AC"
+    session, turn = apply(session, ctx, "undo", "m1")
+    med = session.medicines[0]
+    assert (med.fields["strength"].value, med.fields["food"].value) == ("650", "PC")
+
+
+def test_intent_no_undoes_a_pending_edit_and_otherwise_starts_a_change(ctx):
+    session, _turn = confirm_dolo(ctx)
+    plain, turn = apply(session, ctx, "no", "m1", type="intent")
+    assert turn.awaiting.kind == "change_field"
+    for value in ("change", "strength", "strength:500"):
+        session, turn = apply(session, ctx, value, "m1")
+    undone, turn = apply(session, ctx, "no", "m1", type="intent")
+    assert undone.medicines[0].pending_edit is None
+    assert undone.medicines[0].fields["strength"].value == "650"
+
+
+def test_intent_yes_at_a_read_back_acts_like_correct_and_voice_is_recorded(ctx):
+    session, _turn = confirm_dolo(ctx)
+    session, turn = apply(session, ctx, "yes", "m1", type="intent", source="voice")
+    assert session.medicines[0].status == "confirmed" and session.medicines[0].confirmed_via == "voice"
+
+
+def test_a_voice_choice_is_recorded_as_a_voice_correction(ctx):
+    session, _turn = at_dolo_strength(ctx)
+    session, _turn = apply(session, ctx, "strength:650", "m1", source="voice")
+    assert session.medicines[0].fields["strength"].source == "caregiver_voice"
+
+
+def test_a_strength_outside_nadis_list_is_kept_as_written_and_noted_after_correct(ctx):
+    session, turn = small(ctx, AUGMENTIN)
+    assert turn.awaiting.field == "strength" and turn.awaiting.reason == "not_in_family"
+    assert [o.id for o in turn.awaiting.options] == ["strength:625", "strength:other:375"]
+    assert "375" not in " ".join(texts(turn)[:-1])
+    session, turn = apply(session, ctx, "strength:other:375", "m1")
+    med = session.medicines[0]
+    assert med.fields["strength"].value == "375"
+    assert med.matched_brand is None and med.generic_ingredients is None
+    assert med.ingredients == ["amoxicillin", "clavulanic acid"]
+    assert med.note is None and med.status == "pending"
+    assert turn.awaiting.kind == "confirm"
+    session, _turn = apply(session, ctx, "correct", "m1")
+    med = session.medicines[0]
+    assert med.note == "Strength not in Nadi's list \u2014 confirmed by caregiver"
+    row = finalise_rows(session, ctx)[0]
+    assert row["strength"] == "375" and row["matched_brand"] is None
+
+
+def test_an_unmatched_brand_is_never_guessed_keep_or_remove(ctx):
+    session, turn = small(ctx, ZYRTEC, ATORVA)
+    assert texts(turn)[-2:] == ["I can't find that name.", "Please keep it as written or remove it."]
+    assert turn.awaiting.kind == "brand_free"
+    assert [(o.id, o.label) for o in turn.awaiting.options] == [("keep", "Keep as written"), ("remove", "Remove")]
+    assert session.medicines[0].match_tier == "none"
+    again, reply = apply(session, ctx, "yes", "m1", type="intent")
+    assert texts(reply) == ["Please choose one: Keep as written or Remove."]
+    assert again.awaiting.kind == "brand_free"
+
+    kept, turn = apply(session, ctx, "keep", "m1")
+    med = kept.medicines[0]
+    assert med.match_tier == "none" and med.matched_family is None
+    assert med.note == "Not in Nadi's medicine list \u2014 ingredients not known"
+    assert turn.awaiting.kind == "confirm"  # the kept name is still read back with its timing
+    assert texts(turn)[-1].startswith("Zyrtec, one tablet")
+    kept, turn = apply(kept, ctx, "correct", "m1")
+    assert kept.medicines[0].status == "confirmed" and turn.awaiting.medicine_id == "m2"
+
+    removed, turn = apply(session, ctx, "remove", "m1")
+    assert removed.medicines[0].status == "removed"
+    assert texts(turn)[0] == "Removed." and turn.awaiting.medicine_id == "m2"
+
+
+def test_none_of_these_at_a_brand_choice_leads_to_the_unmatched_question(ctx):
+    session, turn = small(ctx, {"brand": "Glucomet 500", "strength": "500"})
+    assert turn.awaiting.field == "brand"
+    assert turn.awaiting.options[-1].id == "brand:__none__"
+    assert "None of these" not in texts(turn)[-1]
+    session, turn = apply(session, ctx, "brand:__none__", "m1")
+    assert texts(turn) == ["I can't find that name.", "Please keep it as written or remove it."]
+    assert turn.awaiting.kind == "brand_free"
+
+
+def test_a_brand_choice_resolves_the_family_and_asks_nothing_twice(ctx):
+    session, turn = small(ctx, {"brand": "Glucomet 500", "strength": "500"})
+    session, turn = apply(session, ctx, turn.awaiting.options[0].id, "m1")
+    med = session.medicines[0]
+    assert med.matched_brand == "Glycomet 500" and med.ingredients == ["metformin"]
+    assert turn.awaiting.kind == "confirm"
+    assert texts(turn)[-1].startswith("Glycomet 500, one tablet")
+
+
+def test_reopening_a_confirmed_medicine_reads_it_again_then_goes_on(ctx):
+    session, turn, _reads = drive_to_summary(make_session(ctx, "printed"), ctx, {("m1", "strength"): "strength:650"})
+    session, turn = reopen(session, "m1", ctx)
+    assert session.medicines[0].status == "pending" and session.cursor == "m1"
+    assert turn.awaiting.kind == "confirm" and turn.awaiting.medicine_id == "m1"
+    assert texts(turn)[-1].startswith("Dolo 650, one tablet")
+    session, turn = apply(session, ctx, "correct", "m1")
+    assert turn.status == "summary"
+
+
+def test_after_a_reopen_the_cursor_goes_to_the_first_other_pending_medicine(ctx):
+    session, _turn = confirm_dolo(ctx)
+    session, _turn = apply(session, ctx, "correct", "m1")  # m1 confirmed, cursor on m2
+    session, turn = reopen(session, "m1", ctx)
+    session, turn = apply(session, ctx, "correct", "m1")
+    assert turn.awaiting.medicine_id == "m2"
+
+
+def test_reopen_refuses_an_unknown_or_removed_medicine(ctx):
+    session, _turn = small(ctx, ZYRTEC, ATORVA)
+    with pytest.raises(InvalidInput):
+        reopen(session, "m9", ctx)
+    removed, _turn = apply(session, ctx, "remove", "m1")
+    with pytest.raises(InvalidInput):
+        reopen(removed, "m1", ctx)
+
+
+def test_an_unsupported_medicine_is_never_scheduled(ctx):
+    syrup = {"brand": "Ascoril LS", "strength": None, "form": "syrup", "pattern": "1-0-1", "duration_days": 5}
+    session, turn = small(ctx, syrup, ATORVA)
+    assert texts(turn)[-2].startswith("Ascoril LS: I can't schedule this")
+    assert texts(turn)[-2].endswith("please ask your doctor or pharmacist.")
+    assert texts(turn)[-1] == "Keep it without reminders, or remove it?"
+    assert [o.id for o in turn.awaiting.options] == ["keep", "remove"]
+    again, reply = apply(session, ctx, "yes", "m1", type="intent")
+    assert again.awaiting == session.awaiting and texts(reply)[0].startswith("Please choose one")
+    session, turn = apply(session, ctx, "keep", "m1")
+    assert session.medicines[0].status == "confirmed"
+    session, turn = apply(session, ctx, "duration:7", "m2")
+    session, turn = apply(session, ctx, "correct", "m2")
+    rows = {r["brand"]: r for r in finalise_rows(session, ctx)}
+    syrup_row = rows["Ascoril LS"]
+    assert syrup_row["unsupported_reason"] == "syrup"
+    assert syrup_row["slots_json"] == "[]" and syrup_row["start_date"] is None and syrup_row["end_date"] is None
+
+
+def test_finalise_refuses_a_scheduled_medicine_with_no_duration(ctx):
+    session, _turn, _reads = drive_to_summary(make_session(ctx, "printed"), ctx, {("m1", "strength"): "strength:650"})
+    broken = session.model_copy(deep=True)
+    broken.medicines[0].fields["duration_days"] = FieldState(value=None)
+    with pytest.raises(FinaliseError, match="duration"):
+        finalise_rows(broken, ctx)
+
+
+def test_finalise_skips_removed_medicines_and_refuses_an_empty_list(ctx):
+    session, _turn = small(ctx, ZYRTEC, ATORVA)
+    only_remove, _turn = apply(session, ctx, "remove", "m1")
+    only_remove, _turn = apply(only_remove, ctx, "duration:7", "m2")
+    only_remove, _turn = apply(only_remove, ctx, "correct", "m2")
+    assert [r["brand"] for r in finalise_rows(only_remove, ctx)] == ["Atorva 10"]
+    for med in only_remove.medicines:
+        med.status = "removed"
+    with pytest.raises(FinaliseError):
+        finalise_rows(only_remove, ctx)
+
+
+def test_next_turn_repeats_the_current_question_without_changing_anything(ctx):
+    session, turn = at_dolo_strength(ctx)
+    before = session.model_dump_json()
+    again = next_turn(session, ctx)
+    assert texts(again)[-1] == "Which strength: 500 or 650?"
+    assert again.awaiting == session.awaiting
+    assert session.model_dump_json() == before
+
+
+# -- the safety rules, over every fixture --------------------------------------------------
+
+
+@pytest.mark.parametrize("sample_id", ["printed", "neat", "messy"])
+@pytest.mark.parametrize("lang", ["en", "hi"])
+def test_no_doubtful_value_is_ever_in_a_sentence_that_asks_is_that_correct(ctx, sample_id, lang):
+    """Walk each fixture, choosing the first option; at every confirm no doubt is open, and at every
+    closed choice no line says 'Is that correct?'. A bare yes at every closed choice changes nothing."""
+    session, turn = start(make_session(ctx, sample_id, lang=lang), ctx)
+    asks = {"en": "Is that correct?", "hi": "क्या यह सही है?"}[lang]
+    for _ in range(60):
+        aw = turn.awaiting
+        if aw.kind == "summary":
+            break
+        med = next(m for m in session.medicines if m.id == aw.medicine_id)
+        if aw.kind in ("field", "duration", "brand_free"):
+            assert not any(asks in t for t in texts(turn))
+            held, reply = apply(session, ctx, "yes", aw.medicine_id, type="intent")
+            assert held.model_dump_json() == session.model_dump_json()
+            assert held.awaiting == aw
+            value = aw.options[0].id
+        elif aw.kind == "confirm":
+            assert medicine_doubts(med, ctx) == []
+            assert texts(turn)[-1].endswith(asks)
+            value = "correct"
+        else:
+            raise AssertionError(aw.kind)
+        session, turn = apply(session, ctx, value, aw.medicine_id)
+    assert turn.status == "summary"
+    finalise_rows(session, ctx)
+
+
+def test_the_hindi_read_back_is_spoken_in_hindi_with_the_brand_in_latin(ctx):
+    session, turn = at_dolo_strength(ctx, "hi")
+    assert texts(turn)[0].startswith("मैं हर दवा")
+    assert texts(turn)[1] == "Dolo, एक गोली, सुबह और रात में, खाने के बाद, 5 दिन के लिए।"
+    assert texts(turn)[-1] == "कौन सी स्ट्रेंथ है: 500 या 650?"
+    session, turn = apply(session, ctx, "strength:650", "m1")
+    assert texts(turn)[-1] == "Dolo 650, एक गोली, सुबह और रात में, खाने के बाद, 5 दिन के लिए। क्या यह सही है?"
+    assert [o.label for o in turn.awaiting.options] == ["सही है", "बदलें"]
+
+
+def test_a_brand_that_looks_like_a_template_is_only_ever_a_value(ctx):
+    session, turn = small(ctx, {"brand": "{parts}", "strength": None})
+    assert texts(turn) == ["I'll read each medicine. Please tell me if it is correct."] + texts(turn)[1:]
+    assert turn.awaiting.kind == "brand_free"  # unmatched: the name is never even spoken as a template
+    kept, turn = apply(session, ctx, "keep", "m1")
+    assert "{parts}, one tablet" in texts(turn)[-1]
+
+
+def test_fill_is_strict_about_slots(ctx):
+    from app.rx.readback import fill
+
+    assert fill("{a} and {b}", a="{b}", b="x") == "{b} and x"  # one pass: a value is never re-expanded
+    with pytest.raises(KeyError):
+        fill("{a}", a="1", b="2")
+    with pytest.raises(KeyError):
+        fill("{a} {b}", a="1")
