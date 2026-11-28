@@ -203,7 +203,7 @@ def test_photo_path_is_under_uploads_and_named_by_the_validated_id(settings):
     assert path == settings.nadi_runtime_dir / "uploads" / f"{RX}.jpg"
 
 
-@pytest.mark.parametrize("bad", ["../x", "", "A" * 32, "a" * 31, "a" * 33, "../" + "a" * 29, "a" * 28 + ".jpg", "a" * 31 + "/"])
+@pytest.mark.parametrize("bad", ["../x", "", "A" * 32, "a" * 31, "a" * 33, "../" + "a" * 29, "a" * 28 + ".jpg", "a" * 31 + "/", "a" * 32 + "\n"])
 def test_photo_path_refuses_any_id_that_is_not_32_lowercase_hex(settings, bad):
     with pytest.raises(ValueError):
         store.photo_path(settings, bad)

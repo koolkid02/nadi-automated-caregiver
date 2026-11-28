@@ -10,10 +10,14 @@ Every id is checked against RX_ID_RE before any SQL or file path uses it. Nothin
 clock: `now_iso` is always passed in.
 """
 
+import logging
 import re
 import sqlite3
+from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
+from app.config import Settings
 from app.rx.model import Session
 
 RX_ID_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -170,20 +174,101 @@ def finalise(conn: sqlite3.Connection, rx_id: str, rows: list[dict[str, Any]], n
         raise
 
 
-# -- photo copy lifecycle (filled in by task 3) -----------------------------------
+# -- photo copy lifecycle ------------------------------------------------------------------
+
+_STALE_AFTER = timedelta(hours=24)
+_ORPHAN_NAME = re.compile(r"^[0-9a-f]{32}\.jpg$")
+_log = logging.getLogger("nadi.rx.store")
 
 
-def photo_path(settings: Any, rx_id: str) -> Any:
-    raise NotImplementedError
+def _uploads_dir(settings: Settings) -> Path:
+    return settings.nadi_runtime_dir / "uploads"
 
 
-def delete_photo(conn: sqlite3.Connection, settings: Any, rx_id: str, now_iso: str) -> bool:
-    raise NotImplementedError
+def photo_path(settings: Settings, rx_id: str) -> Path:
+    """runtime/uploads/{rx_id}.jpg for a valid id; ValueError for anything else.
+
+    The only way a file name is ever built: from an id that passed RX_ID_RE, never from request text.
+    """
+    return _uploads_dir(settings) / f"{check_id(rx_id)}.jpg"
 
 
-def janitor(conn: sqlite3.Connection, settings: Any, now: Any) -> dict[str, int]:
-    raise NotImplementedError
+def delete_photo(conn: sqlite3.Connection, settings: Settings, rx_id: str, now_iso: str) -> bool:
+    """Delete the photo copy and stamp photo_deleted_at. True if a file was removed, False if it was already gone.
+
+    Call this only after the status change that makes the copy unnecessary has committed. The path is
+    always under runtime/uploads, so data/samples can never be reached from here.
+    """
+    path = photo_path(settings, rx_id)  # validates the id before any SQL or file access
+    removed = False
+    try:
+        path.unlink()
+        removed = True
+    except FileNotFoundError:
+        pass
+    conn.execute(
+        "UPDATE prescriptions SET photo_deleted_at = ? WHERE id = ? AND photo_deleted_at IS NULL",
+        (now_iso, rx_id),
+    )
+    conn.commit()
+    return removed
+
+
+def _parse(moment: str) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(moment)
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
+def janitor(conn: sqlite3.Connection, settings: Settings, now: datetime) -> dict[str, int]:
+    """Startup clean-up. `now` is passed in (the API passes clock.now()). Logs counts only.
+
+    1. extracting rows died with the process: failed, "interrupted by a restart" (their photo stays for a retry).
+    2. confirming or failed prescriptions not touched for 24 hours: abandoned, photo deleted.
+    3. files in runtime/uploads that no open prescription references: deleted.
+    Never reads or writes data/samples. Returns {"failed", "abandoned", "orphans"}.
+    """
+    now_iso = now.isoformat()
+    stale_rows = [
+        r["id"]
+        for r in conn.execute("SELECT id, updated_at FROM prescriptions WHERE status IN ('confirming', 'failed')")
+        if (moment := _parse(r["updated_at"])) is not None and now - moment > _STALE_AFTER
+    ]
+    failed = conn.execute(
+        "UPDATE prescriptions SET status = 'failed', extraction_error = 'interrupted by a restart', updated_at = ? "
+        "WHERE status = 'extracting'",
+        (now_iso,),
+    ).rowcount
+    conn.commit()
+    for rx_id in stale_rows:
+        conn.execute("UPDATE prescriptions SET status = 'abandoned', updated_at = ? WHERE id = ?", (now_iso, rx_id))
+        conn.commit()
+        delete_photo(conn, settings, rx_id, now_iso)
+
+    wanted = {
+        f"{r['id']}.jpg"
+        for r in conn.execute(
+            "SELECT id FROM prescriptions WHERE status IN ('extracting', 'confirming', 'failed') AND photo_deleted_at IS NULL"
+        )
+    }
+    orphans = 0
+    uploads = _uploads_dir(settings)
+    if uploads.is_dir():
+        for entry in uploads.iterdir():
+            if entry.is_file() and not entry.is_symlink() and _ORPHAN_NAME.fullmatch(entry.name) and entry.name not in wanted:
+                entry.unlink()
+                orphans += 1
+    _log.info("rx janitor: failed=%d abandoned=%d orphan photos=%d", failed, len(stale_rows), orphans)
+    return {"failed": failed, "abandoned": len(stale_rows), "orphans": orphans}
 
 
 def active_prescription(conn: sqlite3.Connection, patient_id: int) -> dict[str, Any] | None:
-    raise NotImplementedError
+    """The newest prescription still open (extracting, confirming or failed) for this patient, else None."""
+    row = conn.execute(
+        "SELECT * FROM prescriptions WHERE patient_id = ? AND status IN ('extracting', 'confirming', 'failed') "
+        "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        (patient_id,),
+    ).fetchone()
+    return dict(row) if row is not None else None
