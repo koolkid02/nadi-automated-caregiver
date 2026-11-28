@@ -169,3 +169,207 @@ def run_to_summary(ctx, meds, lang="en"):
     )  # fmt: skip
     return walk_reducer(session, ctx)
 
+
+
+# -- Task 2: SOS once, unsupported never daily, the duplicate caution is the only advice ----------
+
+from app.rx.machine import reopen  # noqa: E402
+from app.samples import load_fixture, normalize_fixture  # noqa: E402
+
+SOS_LINE = "Medicines marked 'when needed' get no reminder — Nadi will not call for them."
+SUMMARY_LINE = "Here is the full list. Please check it and confirm the schedule."
+UNSUPPORTED_ASK = "Keep it without reminders, or remove it?"
+
+
+def texts(turn):
+    return [s.text for s in turn.say]
+
+
+def printed_session(ctx, lang="en"):
+    view = normalize_fixture(load_fixture(DATA, "printed"), "printed")
+    return new_session(
+        prescription_id="a" * 32, lang=lang, source="sample", sample_id="printed",
+        provenance_kind="hand_written", provenance_line=view.provenance.line, cards=view.medicines, ctx=ctx,
+    )  # fmt: skip
+
+
+def answer_until(session, turn, ctx, stop, limit=60):
+    """Tap Correct, Keep or the first option until `stop(turn)`; returns (session, turn, [every turn's say texts])."""
+    spoken = []
+    for _ in range(limit):
+        if stop(turn):
+            return session, turn, spoken
+        aw = turn.awaiting
+        ids = [o.id for o in aw.options]
+        value = "correct" if "correct" in ids else "keep" if "keep" in ids else ids[0]
+        if aw.kind == "field" and aw.field == "strength" and "strength:650" in ids:
+            value = "strength:650"
+        session, turn = apply_input(session, Input(type="choice", value=value, medicine_id=aw.medicine_id), ctx)
+        spoken.append(texts(turn))
+    raise AssertionError("did not stop")
+
+
+def test_the_printed_sample_says_sos_then_the_paracetamol_caution_once_then_the_summary():
+    ctx = small_ctx()
+    session, turn = start(printed_session(ctx), ctx)
+    session, turn, spoken = answer_until(session, turn, ctx, lambda t: t.status == "summary")
+    assert texts(turn) == ["Got it.", SOS_LINE, DUP_PARACETAMOL, SUMMARY_LINE]
+    # Neither line was said at any earlier turn.
+    for earlier in spoken[:-1]:
+        assert SOS_LINE not in earlier and DUP_PARACETAMOL not in earlier
+    assert session.sos_explained is True and session.dup_cautioned is True
+    summary = turn.view["summary"]
+    assert summary["sos_note"] == SOS_LINE
+    assert [c["text"] for c in summary["dup_cautions"]] == [DUP_PARACETAMOL]
+
+
+def test_reopening_and_reconfirming_a_card_does_not_repeat_either_line():
+    ctx = small_ctx()
+    session, turn = start(printed_session(ctx), ctx)
+    session, turn, _ = answer_until(session, turn, ctx, lambda t: t.status == "summary")
+    session, turn = reopen(session, "m1", ctx)
+    session, turn, spoken = answer_until(session, turn, ctx, lambda t: t.status == "summary")
+    assert texts(turn) == ["Got it.", SUMMARY_LINE]
+    for said in spoken:
+        assert SOS_LINE not in said and DUP_PARACETAMOL not in said
+    # The summary still carries both, so they are never lost.
+    assert turn.view["summary"]["sos_note"] == SOS_LINE
+    assert len(turn.view["summary"]["dup_cautions"]) == 1
+
+
+def test_the_caution_is_the_filled_template_and_nothing_else():
+    ctx = small_ctx()
+    session, turn = start(printed_session(ctx), ctx)
+    session, turn, _ = answer_until(session, turn, ctx, lambda t: t.status == "summary")
+    caution = next(s for s in turn.say if s.phrase_id == "dup_caution")
+    assert caution.text == DUP_PARACETAMOL
+    assert caution.text.count(".") == 1 and caution.text.endswith("doctor.")
+    assert not any(word in caution.text.lower() for word in ("avoid", "stop", "should not", "do not", "dose", "safe"))
+
+
+def test_the_caution_in_hindi_is_the_hindi_template_filled():
+    ctx = small_ctx()
+    session, turn = start(printed_session(ctx, "hi"), ctx)
+    session, turn, _ = answer_until(session, turn, ctx, lambda t: t.status == "summary")
+    caution = next(s for s in turn.say if s.phrase_id == "dup_caution")
+    assert caution.text == "दो दवाओं में paracetamol है — कृपया अपने डॉक्टर से पूछ लें।"
+    assert caution.lang == "hi"
+
+
+def test_pan_40_and_pan_d_share_pantoprazole():
+    ctx = small_ctx()
+    session, turn = run_to_summary(
+        ctx,
+        [
+            {"brand": "Pan 40", "strength": "40", "pattern": "1-0-0", "food": "AC"},
+            {"brand": "Pan-D", "strength": "40", "form": "capsule", "pattern": "1-0-0", "food": "AC"},
+        ],
+    )
+    assert [c["text"] for c in turn.view["summary"]["dup_cautions"]] == [
+        "Two medicines contain pantoprazole — please confirm with your doctor."
+    ]
+    assert turn.view["summary"]["sos_note"] is None
+
+
+def test_medicines_with_no_shared_ingredient_get_no_caution():
+    ctx = small_ctx()
+    session, turn = run_to_summary(
+        ctx,
+        [
+            {"brand": "Dolo 650", "strength": "650"},
+            {"brand": "Pan 40", "strength": "40", "pattern": "1-0-0", "food": "AC"},
+        ],
+    )
+    assert turn.view["summary"]["dup_cautions"] == []
+    assert not any(s.phrase_id == "dup_caution" for s in turn.say)
+    assert session.dup_cautioned is False
+
+
+def test_an_unmatched_medicine_never_takes_part_in_the_caution():
+    ctx = small_ctx()
+    # "Paracetamol Forte Zed" is not on Nadi's list: kept as written, its ingredients are unknown.
+    session, turn = run_to_summary(
+        ctx,
+        [
+            {"brand": "Dolo 650", "strength": "650"},
+            {"brand": "Zzyqx Forte", "strength": "500"},
+        ],
+    )
+    assert turn.view["summary"]["dup_cautions"] == []
+    assert session.dup_cautioned is False
+
+
+def only_medicine(ctx, med, lang="en"):
+    session = new_session(
+        prescription_id="a" * 32, lang=lang, source="sample", sample_id="x",
+        provenance_kind="hand_written", provenance_line="test", cards=cards_for(med), ctx=ctx,
+    )  # fmt: skip
+    return start(session, ctx)
+
+
+@pytest.mark.parametrize(
+    ("med", "brand", "reason"),
+    [
+        ({"brand": "Dolo 650", "strength": "650", "pattern": "once weekly"}, "Dolo 650", "weekly"),
+        ({"brand": "Ascoril LS", "strength": "30", "form": "syrup", "pattern": "1-0-1"}, "Ascoril LS", "syrup"),
+        ({"brand": "Lantus", "strength": "100", "form": "injection", "pattern": "HS"}, "Lantus", "insulin"),
+        ({"brand": "Lantus", "strength": "100", "form": "tablet", "pattern": "HS"}, "Lantus", "insulin"),
+    ],
+)
+def test_an_unsupported_medicine_is_flagged_and_can_only_be_kept_without_reminders_or_removed(med, brand, reason):
+    ctx = small_ctx()
+    session, turn = only_medicine(ctx, med)
+    # Walk past any doubt questions that come before the unsupported reason shows (none should block it).
+    assert turn.awaiting.reason == "unsupported", (texts(turn), turn.awaiting)
+    assert session.medicines[0].unsupported_reason == reason
+    assert texts(turn)[-2:] == [f"{brand}: I can't schedule this — please ask your doctor or pharmacist.", UNSUPPORTED_ASK]
+    assert [o.id for o in turn.awaiting.options] == ["keep", "remove"]
+    assert [o.label for o in turn.awaiting.options] == ["Keep without reminders", "Remove"]
+    # No duration, timing or dose question is ever asked, and a bare yes does not keep it.
+    again, reply = apply_input(session, Input(type="intent", value="yes", medicine_id="m1"), ctx)
+    assert again.medicines[0].status == "pending"
+    assert texts(reply)[0].startswith("Please choose one")
+
+    kept, turn = apply_input(session, Input(type="choice", value="keep", medicine_id="m1"), ctx)
+    assert turn.status == "summary"
+    row = finalise_rows(kept, ctx)[0]
+    assert row["slots_json"] == "[]" and row["start_date"] is None and row["end_date"] is None
+    assert row["unsupported_reason"] == reason
+    card = turn.view["summary"]["medicines"][0]
+    assert card["kind"] == "unsupported" and card["times_line"] == "Not scheduled — no reminder"
+    assert card["dates_line"] is None
+    assert turn.view["summary"]["groups"] == []
+
+    removed, turn = apply_input(session, Input(type="choice", value="remove", medicine_id="m1"), ctx)
+    assert removed.medicines[0].status == "removed"
+
+
+def test_a_pattern_cannot_be_chosen_for_a_clinical_reason_such_as_weekly():
+    ctx = small_ctx()
+    session, turn = only_medicine(ctx, {"brand": "Dolo 650", "strength": "650", "pattern": "once weekly"})
+    with pytest.raises(Exception):  # noqa: B017 - InvalidInput: the option was not offered
+        apply_input(session, Input(type="choice", value="pattern:OD", medicine_id="m1"), ctx)
+
+
+def test_an_unreadable_pattern_can_be_corrected_and_then_reads_back_normally():
+    ctx = small_ctx()
+    session, turn = only_medicine(ctx, {"brand": "Dolo 650", "strength": "650", "pattern": "1-0-l"})
+    assert turn.awaiting.reason == "unsupported"
+    assert session.medicines[0].unsupported_reason == "pattern_unreadable"
+    ids = [o.id for o in turn.awaiting.options]
+    assert ids[:2] == ["keep", "remove"] and "pattern:1-0-1" in ids
+    assert texts(turn)[-2].startswith("Dolo 650: I can't schedule this")
+
+    session, turn = apply_input(session, Input(type="choice", value="pattern:1-0-1", medicine_id="m1"), ctx)
+    med = session.medicines[0]
+    assert med.unsupported_reason is None
+    assert med.fields["pattern"].value == "1-0-1" and med.fields["pattern"].source == "caregiver_tap"
+    assert turn.awaiting.kind == "confirm" and turn.awaiting.reason is None
+    assert texts(turn)[-1] == "Dolo 650, one tablet, in the morning and at night, after food, for 5 days. Is that correct?"
+
+
+def test_an_sos_medicine_is_never_asked_a_duration_and_is_not_unsupported():
+    ctx = small_ctx()
+    session, turn = only_medicine(ctx, {"brand": "Combiflam", "strength": None, "pattern": "SOS", "duration_days": None})
+    assert turn.awaiting.kind == "confirm" and turn.awaiting.reason is None
+    assert session.medicines[0].is_sos is True

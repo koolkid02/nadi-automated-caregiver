@@ -48,7 +48,7 @@ from app.rx.readback import (
 )
 from app.samples import FIELDS, HAND_WRITTEN_LABEL, NOT_READ, RECORDED_LABEL, MedicineCard, confidence_level
 from app.schedule.engine import course_dates
-from app.schedule.patterns import resolve_slots
+from app.schedule.patterns import CORRECTABLE_REASONS, resolve_slots
 
 __all__ = [
     "Ctx",
@@ -321,11 +321,15 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[S
     lang = session.lang
     session.cursor = med.id
     if med.unsupported_reason is not None:
-        # Nadi never schedules this (SCHED-05). "keep" is the id the screen sends; the label says what it means.
+        # Nadi never schedules this (SCHED-05): keep it without reminders or remove it. "keep" is the id the
+        # screen sends; the label says what it means. Only an unreadable pattern can be fixed, by picking
+        # one of the known patterns; a clinical reason (weekly, syrup, insulin, ...) has no edit that makes it daily.
         options = [OptionOut(id="keep", label=option_label("keep_unsupported", "keep", lang)), *_options(["remove"], lang)]
-        session.awaiting = Awaiting(
-            kind="confirm", medicine_id=med.id, reason="unsupported", options=options
-        )
+        if med.unsupported_reason in CORRECTABLE_REASONS:
+            options += localise([Option(f"pattern:{code}", code) for code in PATTERN_CHOICES], lang)
+        if med.pending_edit is not None:
+            options += _options(["undo"], lang)
+        session.awaiting = Awaiting(kind="confirm", medicine_id=med.id, reason="unsupported", options=options)
         return _unsupported_lines(session, med, ctx)
     doubts = medicine_doubts(med, ctx)
     if doubts:
@@ -378,13 +382,26 @@ def _to_brand_free(session: Session, med: Medicine, ctx: Ctx, *, reason: str) ->
 
 
 def _advance(session: Session, ctx: Ctx) -> list[Say]:
-    """Move to the first pending medicine, or to the summary when none is left."""
+    """Move to the first pending medicine, or to the summary when none is left.
+
+    Just before the summary Nadi says, once per prescription, what an SOS medicine means (SCHED-03) and,
+    once, the duplicate-ingredient caution (CONF-07). A card reopened and confirmed again repeats neither;
+    the summary keeps showing both.
+    """
     for med in session.medicines:
         if med.status == "pending":
             return _prompt(session, med, ctx, first=True)
     session.cursor = None
     session.awaiting = Awaiting(kind="summary")
-    return [line("rx_summary", session.lang, ctx)]
+    lines: list[Say] = []
+    if _has_confirmed_sos(session) and not session.sos_explained:
+        lines.append(line("sos_explain", session.lang, ctx))
+        session.sos_explained = True
+    if not session.dup_cautioned:
+        shared = _duplicate_ingredients(session)
+        lines.extend(dup_caution(ingredient, count, session.lang, ctx) for ingredient, count in shared)
+        session.dup_cautioned = session.dup_cautioned or bool(shared)
+    return [*lines, line("rx_summary", session.lang, ctx)]
 
 
 def start(session: Session, ctx: Ctx) -> tuple[Session, RxTurn]:
@@ -570,7 +587,17 @@ def _on_choice(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
         return _remove(s, med, ctx)
     # confirm
     if aw.reason == "unsupported":
-        return _remove(s, med, ctx) if choice == "remove" else _confirm(s, med, ctx, inp.source)
+        if choice == "remove":
+            return _remove(s, med, ctx)
+        if choice == "undo":
+            return _undo(s, med, ctx)
+        if choice.startswith("pattern:"):
+            # An unreadable pattern, fixed from the known patterns: read back like any other change.
+            snapshot = _pending_snapshot(med)
+            _apply_option(med, choice, ctx, source)
+            med.pending_edit = {"field": "pattern", "snapshot": snapshot}
+            return _prompt(s, med, ctx, first=True)
+        return _confirm(s, med, ctx, inp.source)
     if choice == "correct":
         return _confirm(s, med, ctx, inp.source)
     if choice == "change":

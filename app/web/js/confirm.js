@@ -62,6 +62,20 @@ function photoNode(view, done, zoom) {
 
 // The summary before Confirm schedule: dose times per meal slot, then one line block per medicine.
 // Every card that has a provenance label shows it (the hand-written fixture label, D-16).
+function summaryCard(medicine) {
+  const card = el("section", "card rx-summary-card");
+  card.dataset.medicineId = medicine.id;
+  const header = el("div", "row");
+  header.append(el("h3", "", medicine.name));
+  if (medicine.provenance_label) header.append(el("span", "chip rx-label", medicine.provenance_label));
+  card.append(header);
+  if (medicine.ingredients_line) card.append(el("p", "hint", "Contains: " + medicine.ingredients_line));
+  if (medicine.times_line) card.append(el("p", "", medicine.times_line));
+  if (medicine.dates_line) card.append(el("p", "", medicine.dates_line));
+  if (medicine.note) card.append(el("p", "hint", medicine.note));
+  return card;
+}
+
 function summaryNode(summary) {
   const wrap = el("div", "stack");
   if (summary.groups && summary.groups.length) {
@@ -75,18 +89,16 @@ function summaryNode(summary) {
     }
     wrap.append(times);
   }
-  for (const medicine of summary.medicines) {
-    const card = el("section", "card rx-summary-card");
-    card.dataset.medicineId = medicine.id;
-    const header = el("div", "row");
-    header.append(el("h3", "", medicine.name));
-    if (medicine.provenance_label) header.append(el("span", "chip rx-label", medicine.provenance_label));
-    card.append(header);
-    if (medicine.ingredients_line) card.append(el("p", "hint", "Contains: " + medicine.ingredients_line));
-    if (medicine.times_line) card.append(el("p", "", medicine.times_line));
-    if (medicine.dates_line) card.append(el("p", "", medicine.dates_line));
-    if (medicine.note) card.append(el("p", "hint", medicine.note));
-    wrap.append(card);
+  // The two notes Nadi also says aloud (once): what "when needed" means, and the duplicate-ingredient caution.
+  if (summary.sos_note) wrap.append(el("p", "notice rx-sos-note", summary.sos_note));
+  for (const caution of summary.dup_cautions || []) wrap.append(el("p", "notice rx-caution", caution.text));
+  const scheduled = summary.medicines.filter((medicine) => medicine.kind !== "unsupported");
+  const notScheduled = summary.medicines.filter((medicine) => medicine.kind === "unsupported");
+  for (const medicine of scheduled) wrap.append(summaryCard(medicine));
+  if (notScheduled.length) {
+    wrap.append(el("h3", "", "Not scheduled"));
+    wrap.append(el("p", "hint", "Nadi cannot make a schedule for these. Please ask your doctor or pharmacist."));
+    for (const medicine of notScheduled) wrap.append(summaryCard(medicine));
   }
   return wrap;
 }
@@ -315,9 +327,19 @@ export function mountConfirm(host, firstTurn, options = {}) {
       if (view.summary) summaryBody.append(summaryNode(view.summary));
       summary.append(button("Confirm schedule", "btn--primary", confirmSchedule));
     } else {
+      const patterns = [];
       for (const option of next.awaiting.options) {
+        if (next.awaiting.reason === "unsupported" && option.id.startsWith("pattern:")) {
+          patterns.push(option);
+          continue;
+        }
         const primary = option.id === "correct" ? "btn--primary" : "";
         choices.append(button(option.label, primary, () => answer(option.id)));
+      }
+      if (patterns.length) {
+        // An unreadable pattern can be fixed by choosing the timing; nothing is picked for the caregiver.
+        choices.append(el("p", "hint", "Or choose the timing:"));
+        for (const option of patterns) choices.append(button(option.label, "btn--ghost", () => answer(option.id)));
       }
     }
     again.hidden = false;
