@@ -14,8 +14,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [ ] **Phase 1: Skeleton + Demo Mode** - A no-keys `docker compose up` opens "Nadi — demo mode" with profile, sample prescriptions, time travel and a simulated phone that rings (Fri 27 Nov)
 - [ ] **Phase 2: Setup Flow** - Photo to matched medicines to voice read-back and correction to a confirmed, unit-tested schedule (Sat 28 Nov)
-- [ ] **Phase 2.1: Chat Setup** (INSERTED) - Prescription photo or typed text in a chat, one plan message with the call times, doubtful items only, one tap to confirm (Sat 28 – Sun 29 Nov)
-- [ ] **Phase 3: Reminder Calls & Alerts** - Welcome call that explains each medicine, dose calls with taken / not yet and one re-call, missed-dose alert, warning words, today's doses on the dashboard (Sun 29 Nov)
+- [ ] **Phase 2.1: Chat + Call Setup** (INSERTED) - Prescription photo or text in a chat, doubts answered by tap, then a setup call that asks meal times, explains each medicine and tells the call plan (Sat 28 – Sun 29 Nov)
+- [ ] **Phase 3: Reminder Calls & Alerts** - Dose calls with taken / not yet and one re-call, missed-dose alert, warning words, today's doses on the dashboard (Sun 29 Nov)
 - [ ] **Phase 4: Ship** - Eval script, README, claims table and a fresh-clone test before the 2 PM IST code freeze (Mon 30 Nov)
 
 ## Phase Details
@@ -90,30 +90,30 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] 02-13-PLAN.md — Demo audio and composition spot-check (developer checkpoint), Phase 2 smoke and fresh-clone proof (wave 9)
 **UI hint**: yes
 
-### Phase 2.1: Chat Setup (INSERTED)
-**Goal**: Setup is easy: the patient or caregiver sends the prescription (photo or typed text) in a chat on the simulated phone, Nadi replies with one plan message saying when it will call and for which medicines, asks only about items it is not sure of, and one tap starts the reminders
-**Why inserted**: User and doctor feedback after Phase 2 (2026-11-28): the read-aloud confirmation page made setup heavy and could make a patient wary; doctors write and draw on paper, so the photo stays the entry point, and trust depends on good transcription, so doubtful items are still asked. Reuses the Phase 2 engine (extraction, matcher, doubt policy, schedule engine, utterance parser, PII scrub, photo lifecycle).
+### Phase 2.1: Chat + Call Setup (INSERTED)
+**Goal**: Setup is easy: the patient or caregiver sends the prescription (photo or typed text) in a chat on the simulated phone, answers any doubtful item with one tap, and Nadi then calls the patient to ask their meal times, explain each medicine and why, and tell them when it will call; the patient's "yes" starts the reminders
+**Why inserted**: User and doctor feedback after Phase 2 (2026-11-28): the read-aloud confirmation page made setup heavy and could make a patient wary; a call is easier for an elderly patient to take in. Doctors write and draw on paper, so the photo stays the entry point, and trust depends on good transcription, so doubtful items are still asked (to the sender, in the chat). Reuses the Phase 2 engine (extraction, matcher, doubt policy, schedule engine, utterance parser, PII scrub, photo lifecycle) and the Phase 1 simulated phone.
 **Mode:** mvp
 **Depends on**: Phase 2
 **Target day**: Sat 28 – Sun 29 Nov
-**Requirements**: SETUP-01, SETUP-02, SETUP-03, SETUP-04, SETUP-05
+**Requirements**: SETUP-01, SETUP-02, SETUP-03, SETUP-04, SETUP-05, SETUP-06, CALL-02, CALL-03
 **Success Criteria** (what must be TRUE):
-  1. On the phone, a chat lets the patient or caregiver send a prescription photo or type the medicines; demo mode can send one of the 3 samples with one tap
-  2. Nadi answers with one plan message: each call time (IST) and the medicines due at it, in English or Hindi, e.g. "I will call you at 7:30 for Pan 40 (before breakfast) and at 8:30 for Dolo 650 (after breakfast)"
-  3. Only doubtful items are asked, one at a time, as one-tap quick replies; a bare "yes" never passes a doubt; confident items are not read out one by one
-  4. "Looks good" saves the schedule, deletes the photo and shows the dashboard's upcoming doses; nothing is ever guessed or defaulted to daily
-  5. Time travel lives only in a labelled "Demo controls" panel; the no-key fresh clone runs chat setup → plan → schedule end to end
+  1. On the phone, a chat lets the patient or caregiver send a prescription photo or type the medicines; demo mode sends one of the 3 samples with one tap
+  2. Only doubtful items are asked in the chat, one at a time, as one-tap quick replies; a bare "yes" never passes a doubt; confident items are never read out one by one
+  3. Nadi then calls the patient: discloses it is an automated assistant set up by the family and asks agreement before naming any medicine ("no" stops all calls and notifies the caregiver), then asks breakfast, lunch, dinner and bedtime by voice or tap
+  4. On the call Nadi explains each medicine in plain words and tells the plan grouped by call time (e.g. "I'll call you at 7:30 for Pan 40, before breakfast, and at 8:30 for Dolo 650, after breakfast"); the same plan appears in the chat as one message
+  5. The patient's "yes" saves the schedule, deletes the photo and shows upcoming doses; nothing is guessed or defaulted to daily; time travel lives only in a labelled "Demo controls" panel; the no-key fresh clone runs chat → setup call → schedule end to end
 **Plans**: TBD (run /gsd-plan-phase 2.1)
 **UI hint**: yes
 
 ### Phase 3: Reminder Calls & Alerts
-**Goal**: After setup the patient never misses a dose: Nadi calls once to explain each medicine, then calls at each dose time, records "taken", calls back once on "not yet", and alerts the caregiver when doses are missed or a warning symptom is mentioned
+**Goal**: After setup the patient never misses a dose: Nadi calls at each dose time, records "taken", calls back once on "not yet", and alerts the caregiver when doses are missed or a warning symptom is mentioned
 **Mode:** mvp
 **Depends on**: Phase 2.1
 **Target day**: Sun 29 Nov
-**Requirements**: CALL-02, CALL-03, CALL-07, CALL-08, CALL-10, CALL-11, ESC-01, ESC-02, SAFE-01, DASH-01, DASH-03, INFRA-04
+**Requirements**: CALL-07, CALL-08, CALL-10, CALL-11, ESC-01, ESC-02, SAFE-01, DASH-01, DASH-03, INFRA-04
 **Success Criteria** (what must be TRUE):
-  1. After setup, the welcome call says Nadi is an automated assistant set up by the family and asks the patient to agree before naming any medicine; "yes" explains each medicine in plain words (when, how many, before/after food, a safe purpose); "no", or later "stop calling me" / "band karo", stops all calls and notifies the caregiver
+  1. "Stop calling me" / "band karo" on any call stops all calls and notifies the caregiver (the consent and medicine explanation now happen on the Phase 2.1 setup call)
   2. At each dose time (before-food at meal −30 min, after-food and food-independent at meal +30 min) the phone rings; Nadi names each medicine due, how many and the food relation; "taken" gets "Thank you" and is recorded
   3. "Not yet" gets one re-call after 15 minutes; silence or an unclear reply is never recorded as taken (after 2 unclear replies tap buttons appear); a dose call and its re-call both ending without "taken" is a missed slot, and two missed slots in a row raise exactly one caregiver alert
   4. Any warning word (breathing trouble, chest pain, swelling, bleeding, fainting) on any call gets "Please see a doctor right now. If it is serious, call 108." plus a caregiver alert and a dashboard flag
@@ -146,7 +146,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Skeleton + Demo Mode | 7/7 | In Progress | - |
 | 2. Setup Flow | 13/13 | In Progress | - |
-| 2.1. Chat Setup (INSERTED) | 0/TBD | Not started | - |
+| 2.1. Chat + Call Setup (INSERTED) | 0/TBD | Not started | - |
 | 3. Reminder Calls & Alerts | 0/TBD | Not started | - |
 | 4. Ship | 0/TBD | Not started | - |
 

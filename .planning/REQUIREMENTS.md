@@ -49,13 +49,14 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [x] **SCHED-05**: Unsupported patterns (weekly, tapering, insulin, drops, syrups) are flagged "I can't schedule this — please ask your doctor or pharmacist", never defaulted to daily
 - [x] **SCHED-06**: The schedule engine passes unit tests from a hand-written expectation table, including a UTC container clock
 
-### Chat Setup (added 2026-11-28)
+### Chat + Call Setup (added 2026-11-28)
 
-- [ ] **SETUP-01**: The patient or caregiver sets up Nadi in a text chat on the simulated phone by sending a prescription photo or typing the medicines as a message
-- [ ] **SETUP-02**: Nadi replies with one plan message listing each call time and the medicines due at it ("These are the times I will call you"), in the profile language
-- [ ] **SETUP-03**: Only doubtful items (low confidence, unmatched, sound-alike, missing duration, unsupported) are asked, one at a time, as one-tap quick replies a bare "yes" cannot pass; confident items are not read out
-- [ ] **SETUP-04**: One tap ("Looks good") confirms the plan and creates the schedule; the photo is deleted
-- [ ] **SETUP-05**: Time travel is shown only inside a clearly labelled "Demo controls" panel, never as a product control
+- [ ] **SETUP-01**: The patient or caregiver sends the prescription in a text chat on the simulated phone, as a photo or as typed medicines; demo mode can send one of the 3 samples with one tap
+- [ ] **SETUP-02**: Only doubtful items (low confidence, unmatched, sound-alike, missing duration, unsupported) are asked to the sender in the chat, one at a time, as one-tap quick replies a bare "yes" cannot pass; confident items are not read out
+- [ ] **SETUP-03**: Nadi then calls the patient for setup: it says it is an automated assistant set up by the family, asks for agreement before naming any medicine, and asks the patient's meal times (voice, or tap a suggested time)
+- [ ] **SETUP-04**: On the setup call Nadi explains each medicine in plain words (when, how many, before/after food, a safe purpose) and tells the call plan grouped by call time; the same plan is sent to the chat as one message
+- [ ] **SETUP-05**: The patient's "yes" on the setup call (or a tap) confirms the plan, saves the schedule, deletes the photo and starts the reminder calls; "no" stops all calls and notifies the caregiver
+- [ ] **SETUP-06**: Time travel is shown only inside a clearly labelled "Demo controls" panel, never as a product control
 
 ### Calls
 
@@ -197,9 +198,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SETUP-03 | Phase 2.1 | Pending |
 | SETUP-04 | Phase 2.1 | Pending |
 | SETUP-05 | Phase 2.1 | Pending |
+| SETUP-06 | Phase 2.1 | Pending |
 | CALL-01 | Phase 1 | Pending |
-| CALL-02 | Phase 3 | Pending |
-| CALL-03 | Phase 3 | Pending |
+| CALL-02 | Phase 2.1 | Pending |
+| CALL-03 | Phase 2.1 | Pending |
 | CALL-04 | v2 (deferred) | Deferred |
 | CALL-05 | v2 (deferred) | Deferred |
 | CALL-06 | v2 (deferred) | Deferred |
