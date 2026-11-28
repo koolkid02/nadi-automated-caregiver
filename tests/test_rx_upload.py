@@ -683,3 +683,19 @@ def test_the_upload_route_imports_nothing_it_does_not_use():
     }
     assert "hashlib" not in imported
     assert imported <= used | {"annotations"}, sorted(imported - used)
+
+
+# -- WR-04: a failed reading also sweeps ------------------------------------------------------------------------
+
+
+def test_a_failed_reading_sweeps_orphan_copies_and_keeps_its_own_photo(rx_open, rx_env):
+    client = rx_open()
+    folder = uploads_dir(rx_env)
+    folder.mkdir(parents=True, exist_ok=True)
+    orphan = folder / ("c" * 32 + ".jpg")
+    orphan.write_bytes(b"left behind")
+    swap_vision(client, FakeVision(error=ProviderUnavailable("no")))
+    rx_id = upload(client, encode(Image.new("RGB", (60, 80), (210, 200, 190)), "JPEG")).json()["prescription_id"]
+    assert wait_until_settled(client, rx_id)["state"] == "failed"
+    assert not orphan.exists()
+    assert [p.name for p in stored_photos(rx_env)] == [f"{rx_id}.jpg"]  # kept for Retake or Type the medicines

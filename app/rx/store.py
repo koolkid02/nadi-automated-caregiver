@@ -252,7 +252,8 @@ def finalise(conn: sqlite3.Connection, rx_id: str, rows: list[dict[str, Any]], n
 
 # -- photo copy lifecycle ------------------------------------------------------------------
 
-_STALE_AFTER = timedelta(hours=24)
+_STALE_AFTER = timedelta(hours=24)  # a confirmation nobody has touched for a day
+_FAILED_STALE_AFTER = timedelta(minutes=30)  # a reading that failed: its photo is no longer needed once nobody acts
 _ORPHAN_NAME = re.compile(r"^[0-9a-f]{32}\.jpg$")
 _log = logging.getLogger("nadi.rx.store")
 
@@ -302,24 +303,43 @@ def janitor(conn: sqlite3.Connection, settings: Settings, now: datetime) -> dict
     """Startup clean-up. `now` is passed in (the API passes clock.now()). Logs counts only.
 
     1. extracting rows died with the process: failed, "interrupted by a restart" (their photo stays for a retry).
-    2. confirming or failed prescriptions not touched for 24 hours: abandoned, photo deleted.
-    3. files in runtime/uploads that no open prescription references: deleted.
+    2. then `sweep`: stale prescriptions are abandoned with their photo, and orphan files are deleted.
     Never reads or writes data/samples. Returns {"failed", "abandoned", "orphans"}.
+
+    Step 1 is for a process that has just started. A running process must call `sweep` only: an extracting row there
+    is a reading in progress, not a casualty.
     """
-    now_iso = now.isoformat()
-    stale_rows = [
-        r["id"]
-        for r in conn.execute("SELECT id, updated_at FROM prescriptions WHERE status IN ('confirming', 'failed')")
-        if (moment := _parse(r["updated_at"])) is not None and now - moment > _STALE_AFTER
-    ]
     failed = conn.execute(
         "UPDATE prescriptions SET status = 'failed', extraction_error = 'interrupted by a restart', updated_at = ? "
         "WHERE status = 'extracting'",
-        (now_iso,),
+        (now.isoformat(),),
     ).rowcount
     conn.commit()
+    counts = sweep(conn, settings, now)
+    _log.info("rx janitor: failed=%d abandoned=%d orphan photos=%d", failed, counts["abandoned"], counts["orphans"])
+    return {"failed": failed, **counts}
+
+
+def sweep(conn: sqlite3.Connection, settings: Settings, now: datetime) -> dict[str, int]:
+    """Delete the photo copies nobody needs any more; safe to run while the app is serving (RX-05, WR-04).
+
+    1. confirming prescriptions not touched for 24 hours, and failed ones not touched for 30 minutes: abandoned,
+       photo deleted.
+    2. files in runtime/uploads that no open prescription references: deleted.
+    Never touches an extracting row, a fresh one, or data/samples. Returns {"abandoned", "orphans"}.
+    """
+    now_iso = now.isoformat()
+    limits = {"confirming": _STALE_AFTER, "failed": _FAILED_STALE_AFTER}
+    stale_rows = [
+        r["id"]
+        for r in conn.execute("SELECT id, status, updated_at FROM prescriptions WHERE status IN ('confirming', 'failed')")
+        if (moment := _parse(r["updated_at"])) is not None and now - moment > limits[r["status"]]
+    ]
     for rx_id in stale_rows:
-        conn.execute("UPDATE prescriptions SET status = 'abandoned', updated_at = ? WHERE id = ?", (now_iso, rx_id))
+        conn.execute(
+            "UPDATE prescriptions SET status = 'abandoned', updated_at = ? WHERE id = ? AND status IN ('confirming', 'failed')",
+            (now_iso, rx_id),
+        )
         conn.commit()
         delete_photo(conn, settings, rx_id, now_iso)
 
@@ -336,8 +356,7 @@ def janitor(conn: sqlite3.Connection, settings: Settings, now: datetime) -> dict
             if entry.is_file() and not entry.is_symlink() and _ORPHAN_NAME.fullmatch(entry.name) and entry.name not in wanted:
                 entry.unlink()
                 orphans += 1
-    _log.info("rx janitor: failed=%d abandoned=%d orphan photos=%d", failed, len(stale_rows), orphans)
-    return {"failed": failed, "abandoned": len(stale_rows), "orphans": orphans}
+    return {"abandoned": len(stale_rows), "orphans": orphans}
 
 
 def active_prescription(conn: sqlite3.Connection, patient_id: int) -> dict[str, Any] | None:

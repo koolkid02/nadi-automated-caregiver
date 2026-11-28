@@ -311,3 +311,53 @@ def test_active_prescription_is_the_newest_open_one_else_none(conn):
     found = store.active_prescription(conn, 1)
     assert found["id"] == "4" * 32 and found["status"] == "confirming"
     assert store.active_prescription(conn, 2) is None
+
+
+# -- WR-04: the sweep a running app can run, and the shorter limit for a failed reading ---------------------------
+
+
+def test_sweep_abandons_a_failed_reading_after_thirty_minutes_but_not_before(conn, settings):
+    old, recent = "1" * 32, "2" * 32
+    add_rx(conn, old, "failed", NOW - timedelta(minutes=31))
+    add_rx(conn, recent, "failed", NOW - timedelta(minutes=29))
+    photos = {old: put_photo(settings, old), recent: put_photo(settings, recent)}
+    counts = store.sweep(conn, settings, NOW)
+    assert counts == {"abandoned": 1, "orphans": 0}
+    assert row(conn, old)["status"] == "abandoned" and row(conn, old)["photo_deleted_at"] == NOW.isoformat()
+    assert not photos[old].exists()
+    assert row(conn, recent)["status"] == "failed" and photos[recent].exists()
+
+
+def test_sweep_keeps_a_confirmation_for_a_day_and_never_touches_a_reading_in_progress(conn, settings):
+    reading, confirming, abandoned_later = "1" * 32, "2" * 32, "3" * 32
+    add_rx(conn, reading, "extracting", NOW - timedelta(hours=3))
+    add_rx(conn, confirming, "confirming", NOW - timedelta(hours=23))
+    add_rx(conn, abandoned_later, "confirming", NOW - timedelta(hours=25))
+    photos = [put_photo(settings, rx) for rx in (reading, confirming, abandoned_later)]
+    counts = store.sweep(conn, settings, NOW)
+    assert counts == {"abandoned": 1, "orphans": 0}
+    assert row(conn, reading)["status"] == "extracting"  # the janitor's restart rule is not the sweep's
+    assert row(conn, confirming)["status"] == "confirming"
+    assert [p.exists() for p in photos] == [True, True, False]
+
+
+def test_sweep_deletes_an_orphan_copy_and_leaves_samples_and_other_files(conn, settings):
+    add_rx(conn, RX, "confirming", NOW)
+    kept = put_photo(settings, RX)
+    orphan = put_photo(settings, "c" * 32)
+    note = settings.nadi_runtime_dir / "uploads" / "notes.txt"
+    note.write_text("not ours")
+    assert store.sweep(conn, settings, NOW) == {"abandoned": 0, "orphans": 1}
+    assert kept.exists() and note.exists() and not orphan.exists() and sample_untouched(settings)
+
+
+def test_the_startup_janitor_still_fails_a_reading_the_restart_interrupted_then_sweeps(conn, settings):
+    reading, stale = "1" * 32, "2" * 32
+    add_rx(conn, reading, "extracting", NOW - timedelta(minutes=1))
+    add_rx(conn, stale, "failed", NOW - timedelta(hours=1))
+    for rx in (reading, stale):
+        put_photo(settings, rx)
+    counts = store.janitor(conn, settings, NOW)
+    assert counts == {"failed": 1, "abandoned": 1, "orphans": 0}
+    assert row(conn, reading)["status"] == "failed" and store.photo_path(settings, reading).exists()
+    assert row(conn, stale)["status"] == "abandoned" and not store.photo_path(settings, stale).exists()

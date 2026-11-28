@@ -67,6 +67,14 @@ def _fail(app_state: Any, rx_id: str, code: str) -> None:
     finally:
         conn.close()
     log.info("photo extraction failed: code=%s recorded=%s", code, moved)
+    try:  # WR-04: a failed reading is a moment to drop any other photo copy nobody needs, never to break the failure path
+        conn = connect(app_state.settings.db_path)
+        try:
+            store.sweep(conn, app_state.settings, app_state.clock.now())
+        finally:
+            conn.close()
+    except Exception as exc:
+        log.warning("photo sweep after a failed reading failed: %s", type(exc).__name__)
 
 
 def classify_failure(failure: BaseException | None) -> str:

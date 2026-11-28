@@ -227,3 +227,55 @@ def test_the_new_prescription_exists_before_the_earlier_one_is_abandoned(rx_clie
     second_id = start(rx_client)["prescription_id"]
     assert seen["keep"] == second_id and set(seen["open_before"]) == {first_id, second_id}
     assert statuses(rx_env) == {first_id: "abandoned", second_id: "confirming"}
+
+
+# -- WR-04: a running app deletes forgotten photo copies on a schedule, not only at startup ---------------------------
+
+
+def test_the_running_app_sweeps_a_forgotten_photo_every_fifteen_minutes(rx_env):
+    import asyncio
+
+    from app.main import SWEEP_EVERY, maybe_sweep
+
+    with TestClient(create_app(rx_env)) as client:
+        app = client.app
+        app.state.clock.jump_to(RX_NOW)
+        assert client.put("/api/patient", json=PROFILE).status_code == 200
+        rx_id = start(client)["prescription_id"]
+        assert uploads(rx_env) == [f"{rx_id}.jpg"]
+        app.state.rx_swept_at = RX_NOW
+        app.state.clock.jump_to(datetime(2026, 11, 29, 16, 0, tzinfo=IST))  # a day and an hour on, the tab long closed
+        assert asyncio.run(maybe_sweep(app, rx_env)) is True
+        assert statuses(rx_env)[rx_id] == "abandoned" and uploads(rx_env) == []
+        assert asyncio.run(maybe_sweep(app, rx_env)) is False  # not again within the interval
+        assert SWEEP_EVERY.total_seconds() == 15 * 60
+        app.state.rx_swept_at = app.state.clock.now() - SWEEP_EVERY
+        assert asyncio.run(maybe_sweep(app, rx_env)) is True
+
+
+def test_the_five_second_heartbeat_carries_the_sweep_and_stays_the_only_job(rx_env, monkeypatch):
+    import asyncio
+
+    import app.main as main_module
+
+    calls = []
+
+    async def spy(app, settings):
+        calls.append(settings)
+        return True
+
+    monkeypatch.setattr(main_module, "maybe_sweep", spy)
+    with TestClient(create_app(rx_env)) as client:
+        scheduler = main_module.build_scheduler(client.app, rx_env)
+        (job,) = scheduler.get_jobs()
+        assert job.id == "tick"
+        asyncio.run(job.func())
+    assert calls == [rx_env]
+
+
+def test_start_over_also_sweeps_an_orphan_copy(rx_client, rx_env):
+    turn = start(rx_client)
+    orphan = rx_env.nadi_runtime_dir / "uploads" / ("c" * 32 + ".jpg")
+    orphan.write_bytes(b"left behind")
+    assert rx_client.post(f"/api/rx/{turn['prescription_id']}/abandon").status_code == 200
+    assert uploads(rx_env) == []

@@ -126,6 +126,14 @@ def _abandon(conn: sqlite3.Connection, request: Request, rx_id: str, now_iso: st
     store.delete_photo(conn, request.app.state.settings, rx_id, now_iso)
 
 
+def _sweep(conn: sqlite3.Connection, request: Request) -> None:
+    """After a Start over: also delete any other stale prescription's photo and any orphan file (WR-04). Never raises."""
+    try:
+        store.sweep(conn, request.app.state.settings, request.app.state.clock.now())
+    except Exception as exc:
+        log.warning("photo sweep after abandon failed: %s", type(exc).__name__)
+
+
 def _abandon_open(conn: sqlite3.Connection, request: Request, patient_id: int, now_iso: str, *, keep: str) -> None:
     """Starting a new prescription ends every other one still being confirmed or read (never `keep`, the new one).
 
@@ -509,6 +517,7 @@ def abandon(rx_id: str, request: Request) -> dict:
             raise HTTPException(status_code=409, detail="This schedule is already saved")
         if row["status"] != "abandoned":
             _abandon(conn, request, rx_id, request.app.state.clock.now().isoformat())
+        _sweep(conn, request)
     finally:
         conn.close()
     return {"prescription_id": rx_id, "status": "abandoned"}
