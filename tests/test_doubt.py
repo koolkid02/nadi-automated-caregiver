@@ -111,7 +111,7 @@ def test_near_brand_does_not_ask_the_strength_of_a_family_it_has_not_matched(run
     assert only(run("Glucomet 500"), "strength") is None
 
 
-def test_short_margin_brand_is_called_low_margin(run):
+def test_short_margin_brand_is_a_closed_choice_with_its_neighbours(run):
     d = only(run("Zerodol-P"), "brand")
     assert d.reason == "near"
     assert labels(d)[0] == "Zerodol P" and labels(d)[-1] == "None of these"
