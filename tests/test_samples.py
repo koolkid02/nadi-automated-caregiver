@@ -13,6 +13,7 @@ from app.samples import (
     FIELDS,
     SAMPLES,
     UnknownSampleError,
+    cards_from_response,
     list_samples,
     load_fixture,
     normalize_fixture,
@@ -509,3 +510,37 @@ def test_recorded_provider_still_answers_only_for_the_sample_ids(data_dir):
     # no image_sha256 in a hand-written fixture, so no photo can ever match
     with pytest.raises(_demo().NotASampleError):
         asyncio.run(provider.extract(image_bytes=b"someone's own prescription"))
+
+
+# -- cards_from_response: the one normaliser (D-12) ---------------------------------
+
+
+def test_cards_from_response_equals_the_fixture_view_for_the_synthetic_fixture():
+    synthetic = json.loads(SYNTHETIC.read_text(encoding="utf-8"))
+    assert cards_from_response(synthetic["response"]) == normalize_fixture(synthetic).medicines
+    assert len(cards_from_response(synthetic["response"])) == 3
+
+
+def test_cards_from_response_reads_a_flat_response_without_a_schema_variant():
+    fixture = _flat_fixture({"m1_brand": {"confidence": 0.9}})
+    cards = cards_from_response(fixture["response"])
+    assert [c.title for c in cards] == ["Dolo 650", "Pan 40", "Combiflam"]
+    assert cards[0].fields["brand"].level == "high"
+    assert cards == cards_from_response(fixture["response"], schema_variant="flat")
+
+
+def test_cards_from_response_reads_dotted_annotations():
+    response = _array_fixture_with_annotations(_dotted("medicines[{i}].{name}"))["response"]
+    assert cards_from_response(response)[0].fields["brand"].confidence == 0.93
+
+
+@pytest.mark.parametrize("unreadable", [None, [], ["Dolo 650"], "Dolo 650", 7, {}, {"result": "x"}, {"result": {"medicines": "x"}}])
+def test_cards_from_response_gives_an_empty_list_for_any_shape_it_cannot_read(unreadable):
+    assert cards_from_response(unreadable) == []
+
+
+def test_cards_from_response_skips_non_object_medicines_and_invents_nothing():
+    cards = cards_from_response({"result": {"medicines": ["junk", {"brand": "Dolo 650"}]}})
+    assert [c.title for c in cards] == ["Dolo 650"]
+    assert all(f.confidence is None and f.level == "none" for f in cards[0].fields.values())
+    assert cards[0].fields["strength"].display == "not read"

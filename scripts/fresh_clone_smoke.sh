@@ -58,13 +58,31 @@ tiles = json.loads(sys.argv[1])["samples"]
 assert [t["id"] for t in tiles] == ["printed", "neat", "messy"], tiles
 PY
 if [ -f data/samples/fixtures/printed.json ] && [ -f data/samples/fixtures/neat.json ] && [ -f data/samples/fixtures/messy.json ]; then
+  # Fixtures are committed; the photos are a user action, so has_image may be false.
   python3 - "$samples" <<'PY'
 import json, sys
-for t in json.loads(sys.argv[1])["samples"]:
-    assert t["has_image"] and t["has_fixture"], t
+tiles = json.loads(sys.argv[1])["samples"]
+for t in tiles:
+    assert t["has_fixture"], t
+missing = [t["id"] for t in tiles if not t["has_image"]]
+if missing:
+    print("  photos not added yet: " + ", ".join(missing))
 PY
-  curl -fsS "$BASE/api/samples/printed" | grep -q 'Recorded Sarvam Document AI output'
-  echo "  recorded fixtures are committed: has_image, has_fixture and the recorded label verified"
+  printed_view=$(curl -fsS "$BASE/api/samples/printed")
+  if echo "$printed_view" | grep -q 'Recorded Sarvam Document AI output'; then
+    echo "  fixtures are committed: saw the label 'Recorded Sarvam Document AI output'"
+  elif echo "$printed_view" | grep -q 'Hand-written fixture (not recorded output)'; then
+    echo "  fixtures are committed: saw the label 'Hand-written fixture (not recorded output)'"
+  else
+    echo "FAIL: /api/samples/printed carries neither the recorded nor the hand-written label" >&2
+    exit 1
+  fi
+  echo "$printed_view" | grep -q '"status":"ok"'
+  caps_detail=$(echo "$caps" | python3 -c 'import json,sys; print(json.load(sys.stdin)["capabilities"]["vision"]["detail"])')
+  case "$caps_detail" in
+    Hand-written*"(not recorded output)"|"Recorded output for"*) echo "  vision capability: $caps_detail" ;;
+    *) echo "FAIL: vision capability detail is '$caps_detail'" >&2; exit 1 ;;
+  esac
 else
   curl -fsS "$BASE/api/samples/printed" | grep -q '"status":"missing"'
   echo "  fixtures not recorded yet: the viewer reports status missing (run the Document AI probe)"

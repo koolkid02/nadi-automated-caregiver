@@ -217,13 +217,11 @@ def _result_body(response: Any) -> Any:
     return response
 
 
-def _is_flat(fixture: dict[str, Any], body: Any) -> bool:
+def _is_flat(body: Any, schema_variant: str | None) -> bool:
     """The flat six-slot schema: recorded as schema_variant "flat", or m1_ keys in the result."""
     if not isinstance(body, dict) or isinstance(body.get("medicines"), list):
         return False
-    provenance = fixture.get("provenance")
-    variant = provenance.get("schema_variant") if isinstance(provenance, dict) else None
-    return variant == "flat" or any(f"m1_{name}" in body for name in FIELDS)
+    return schema_variant == "flat" or any(f"m1_{name}" in body for name in FIELDS)
 
 
 def _array_items(body: Any) -> list[tuple[int, dict[str, Any]]]:
@@ -330,10 +328,15 @@ def _provenance(fixture: dict[str, Any]) -> ProvenanceView:
     return ProvenanceView(kind=kind, label=label, recorded_on=recorded_on, latency=latency, line=line)
 
 
-def _cards(fixture: dict[str, Any]) -> list[MedicineCard]:
-    response = fixture.get("response")
+def cards_from_response(response: Any, *, schema_variant: str | None = None) -> list[MedicineCard]:
+    """One MedicineCard per medicine in a raw extraction response (the one normaliser, D-12).
+
+    Reads the array, flat, nested-annotation and dotted-annotation shapes, for
+    recorded samples and live uploads alike. Returns [] for any shape it cannot
+    read and never raises; it never invents a value or a confidence.
+    """
     body = _result_body(response)
-    flat = _is_flat(fixture, body)
+    flat = _is_flat(body, schema_variant)
     items = _flat_items(body) if flat else _array_items(body)
     cards: list[MedicineCard] = []
     for position, (index, item) in enumerate(items, start=1):
@@ -349,6 +352,12 @@ def _cards(fixture: dict[str, Any]) -> list[MedicineCard]:
             )
         cards.append(MedicineCard(position=position, title=_title(item), fields=fields, summary=_summary(item)))
     return cards
+
+
+def _cards(fixture: dict[str, Any]) -> list[MedicineCard]:
+    provenance = fixture.get("provenance")
+    variant = provenance.get("schema_variant") if isinstance(provenance, dict) else None
+    return cards_from_response(fixture.get("response"), schema_variant=variant if isinstance(variant, str) else None)
 
 
 def _error_message(error: dict[str, Any]) -> str:
