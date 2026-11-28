@@ -162,6 +162,11 @@ async def reply_to_call(call_id: int, body: ReplyIn, request: Request) -> TurnOu
             raise HTTPException(status_code=409, detail="call is not active")
         now = state.clock.now()
         now_iso = now.isoformat(timespec="microseconds")
+        # Claim the active -> ended transition first: only the request that wins it may
+        # write the closing turns and publish call.ended (a double submit gets 409).
+        if not end_call(conn, call_id, "replied", now, ("active",)):
+            conn.rollback()
+            raise HTTPException(status_code=409, detail="call is not active")
         received = Received(kind="tap", text=body.value, note="Reply received")
         turn = closing_turn(call_id, _ref(request), row["language"], received)
         conn.execute(
@@ -174,7 +179,6 @@ async def reply_to_call(call_id: int, body: ReplyIn, request: Request) -> TurnOu
             "VALUES (?, 3, 'nadi', ?, ?, ?)",
             (call_id, turn.say[0].phrase_id, turn.say[0].text, now_iso),
         )
-        end_call(conn, call_id, "replied", now, ("active",))
         conn.commit()
     finally:
         conn.close()
@@ -246,6 +250,11 @@ async def reply_voice(call_id: int, request: Request) -> TurnOut:
             raise HTTPException(status_code=409, detail="call is not active")
         now = state.clock.now()
         now_iso = now.isoformat(timespec="microseconds")
+        # Claim the active -> ended transition first: only the request that wins it may
+        # write the closing turns and publish call.ended (a double submit gets 409).
+        if not end_call(conn, call_id, "replied", now, ("active",)):
+            conn.rollback()
+            raise HTTPException(status_code=409, detail="call is not active")
         received = Received(kind="voice", text=transcript_text, note="Voice reply received")
         turn = closing_turn(call_id, _ref(request), language, received)
         conn.execute(
@@ -258,7 +267,6 @@ async def reply_voice(call_id: int, request: Request) -> TurnOut:
             "VALUES (?, 3, 'nadi', ?, ?, ?)",
             (call_id, turn.say[0].phrase_id, turn.say[0].text, now_iso),
         )
-        end_call(conn, call_id, "replied", now, ("active",))
         conn.commit()
     finally:
         conn.close()

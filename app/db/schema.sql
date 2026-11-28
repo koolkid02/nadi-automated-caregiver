@@ -58,3 +58,5 @@ CREATE TABLE IF NOT EXISTS call_turns (
     text TEXT,
     created_at TEXT NOT NULL
 );
+-- A call has at most one turn per position; backstop for the reply endpoints (review WR-02).
+CREATE UNIQUE INDEX IF NOT EXISTS ux_turn_seq ON call_turns (call_id, seq);

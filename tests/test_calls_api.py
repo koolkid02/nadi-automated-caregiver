@@ -305,3 +305,100 @@ def test_recent_calls_is_capped_at_ten(client):
         if state:
             client.post(f"/api/calls/{state['id']}/decline")
     assert len(client.get("/api/calls/recent").json()["calls"]) == 10
+
+
+# ---- double submit (review WR-02) -----------------------------------------------
+
+
+def _stale_active(monkeypatch):
+    """Make the handler see the call as still 'active' after another request already ended it."""
+    import app.api.calls as calls_module
+
+    real = calls_module._call_row
+
+    def stale(conn, call_id):
+        row = real(conn, call_id)
+        return {"id": row["id"], "state": "active", "language": row["language"]}
+
+    monkeypatch.setattr(calls_module, "_call_row", stale)
+
+
+def test_losing_the_end_race_on_a_tap_reply_is_409_with_no_duplicate_turns(client, settings, monkeypatch):
+    call_id = ring(client)
+    client.post(f"/api/calls/{call_id}/answer")
+    assert client.post(f"/api/calls/{call_id}/reply", json={"type": "choice", "value": "OK"}).status_code == 200
+    _stale_active(monkeypatch)
+    res = client.post(f"/api/calls/{call_id}/reply", json={"type": "choice", "value": "OK"})
+    assert res.status_code == 409
+    seqs = [r["seq"] for r in db_rows(settings, "SELECT seq FROM call_turns ORDER BY seq")]
+    assert seqs == [1, 2, 3]
+
+
+def test_losing_the_end_race_on_a_voice_reply_is_409_with_no_duplicate_turns(client, settings, monkeypatch):
+    call_id = ring(client)
+    client.post(f"/api/calls/{call_id}/answer")
+    files = {"audio": ("rec.webm", b"x" * 400, "audio/webm")}
+    assert client.post(f"/api/calls/{call_id}/reply-voice", files=files).status_code == 200
+    _stale_active(monkeypatch)
+    res = client.post(f"/api/calls/{call_id}/reply-voice", files=files)
+    assert res.status_code == 409
+    seqs = [r["seq"] for r in db_rows(settings, "SELECT seq FROM call_turns ORDER BY seq")]
+    assert seqs == [1, 2, 3]
+
+
+def test_losing_the_race_publishes_no_second_call_ended_event(client, monkeypatch):
+    call_id = ring(client)
+    client.post(f"/api/calls/{call_id}/answer")
+    published = []
+    real_publish = client.app.state.bus.publish
+    monkeypatch.setattr(
+        client.app.state.bus, "publish", lambda kind, data: (published.append(kind), real_publish(kind, data))[1]
+    )
+    client.post(f"/api/calls/{call_id}/reply", json={"type": "choice", "value": "OK"})
+    _stale_active(monkeypatch)
+    client.post(f"/api/calls/{call_id}/reply", json={"type": "choice", "value": "OK"})
+    assert published.count("call.ended") == 1
+
+
+def test_call_turns_has_a_unique_call_seq_index(client, settings):
+    call_id = ring(client)
+    client.post(f"/api/calls/{call_id}/answer")
+    conn = sqlite3.connect(settings.db_path)
+    try:
+        try:
+            conn.execute(
+                "INSERT INTO call_turns (call_id, seq, speaker, text, created_at) VALUES (?, 1, 'nadi', 'dup', 'now')",
+                (call_id,),
+            )
+            raised = False
+        except sqlite3.IntegrityError:
+            raised = True
+    finally:
+        conn.close()
+    assert raised
+
+
+def test_init_db_removes_old_duplicate_turns_before_creating_the_index(tmp_path):
+    from app.db.connection import init_db
+
+    db = tmp_path / "old.sqlite3"
+    conn = sqlite3.connect(db)
+    conn.executescript(
+        """
+        CREATE TABLE call_turns (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, call_id INTEGER NOT NULL, seq INTEGER NOT NULL,
+            speaker TEXT NOT NULL, phrase_id TEXT, intent TEXT, intent_source TEXT, text TEXT,
+            created_at TEXT NOT NULL);
+        INSERT INTO call_turns (call_id, seq, speaker, text, created_at) VALUES
+            (1, 2, 'patient', 'first', 't'), (1, 2, 'patient', 'second', 't'), (1, 3, 'nadi', 'x', 't');
+        """
+    )
+    conn.commit()
+    conn.close()
+    init_db(db)
+    conn = sqlite3.connect(db)
+    try:
+        rows = conn.execute("SELECT seq, text FROM call_turns ORDER BY seq").fetchall()
+    finally:
+        conn.close()
+    assert rows == [(2, "first"), (3, "x")]
