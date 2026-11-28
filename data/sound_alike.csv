@@ -1,3 +1,9 @@
 brand_a,brand_b,kind,note,source
 Glycomet 500,Glucobay 50,sound_alike,both for blood sugar but different medicines,"team-curated, not from an official LASA list"
 Pan 40,Pan-D,subset_name,Pan-D also contains domperidone,team-curated
+Zerodol,Zerodol P,subset_name,Zerodol P also contains paracetamol,"team-curated, not from an official LASA list"
+Zerodol,Zerodol SP,subset_name,Zerodol SP also contains paracetamol and serratiopeptidase,"team-curated, not from an official LASA list"
+Zerodol P,Zerodol SP,sound_alike,names differ by one letter; SP also contains serratiopeptidase,"team-curated, not from an official LASA list"
+Telma 40,Telma H,subset_name,Telma H also contains hydrochlorothiazide,"team-curated, not from an official LASA list"
+Ecosprin 75,Ecosprin AV 75,subset_name,Ecosprin AV also contains atorvastatin,"team-curated, not from an official LASA list"
+Amaryl 1,Amlong 5,sound_alike,one for blood sugar and one for blood pressure,"team-curated, not from an official LASA list"

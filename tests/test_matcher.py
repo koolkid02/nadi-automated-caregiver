@@ -107,6 +107,13 @@ def test_a_generic_name_is_never_exact(matcher, text):
     assert matcher.match(text).tier != "exact"
 
 
+@pytest.mark.parametrize("text", NOT_ON_THE_LIST + GENERIC_NAMES)
+def test_negative_set_is_none_with_no_suggestion_on_the_final_list(matcher, text):
+    """Measured on the final drugs.csv (assumption A16): every one lands below every cut-off."""
+    m = matcher.match(text)
+    assert m.tier == "none" and m.candidates == ()
+
+
 def test_negative_set_has_at_least_fifteen_brands():
     assert len(NOT_ON_THE_LIST) >= 15
 
