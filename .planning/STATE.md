@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 2
+current_phase: 02
 current_phase_name: Setup Flow
 status: executing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-11-28T02:34:03.956Z"
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-11-28T02:39:48.098Z"
 last_activity: 2026-11-28
-last_activity_desc: Phase 01 execution started
-state_head: e2dfe107ca3b5dd42b80ee5c30156b47792e6204
+last_activity_desc: Phase 02 execution started
+state_head: 0da19820ccee65beee983ae6d93b40214c37e7e8
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 20
-  completed_plans: 7
+  completed_plans: 8
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** Photo → voice confirmation → schedule. A caregiver photographs an Indian prescription, Nadi reads each medicine back aloud in Hindi or English, the caregiver confirms or corrects by voice, and a correct schedule comes out.
-**Current focus:** Phase 01 — Skeleton + Demo Mode
+**Current focus:** Phase 02 — Setup Flow
 
 ## Current Position
 
-Phase: 2 (Setup Flow) — READY TO EXECUTE
-Plan: 7 of 7
+Phase: 02 (Setup Flow) — EXECUTING
+Plan: 2 of 13
 Status: Ready to execute
-Last activity: 2026-11-28 — Phase 01 execution started
+Last activity: 2026-11-28 — Phase 02 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -72,6 +72,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P05 | 8 min | 3 tasks | 15 files |
 | Phase 01 P06 | 5 min | 2 tasks | 8 files |
 | Phase 01 P07 | n/a (two sessions) | 3 tasks | 27 files |
+| Phase 02 P01 | 30min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -101,6 +102,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-06: a recorded fixture error is shown as recorded (no cards); a confidence outside 0..1 reads as 'confidence not given'; RecordedVisionProvider answers only for the 3 sample ids or an exact image sha256
 - [Phase 01]: 01-07: build_providers is the only live-vs-demo switch; tick takes optional providers+ref; TTS providers expose live for cache warm-up; voice replies are stored as intent 'voice' with no text
 - [Phase 01]: 01-07: Day-1 probe steps 1-3 and 6 skipped by user; Document AI and Saaras are PENDING, RX-03 and CALL-01 stay pending; Bulbul GO (bulbul:v3, en priya, hi ritu, pace 0.9)
+- [Phase 02]: Clinical keywords are checked before positional and letter parsing so a taper is never read as a daily pattern
+- [Phase 02]: first_dose_day takes the earliest ring after now across yesterday, today and tomorrow in IST so a dinner ring spilling past midnight can be day 1
+- [Phase 02]: resolve_slots raises for a letter pattern with no dose count and for missing or unsupported patterns; the caller asks, never defaults
 
 ### Pending Todos
 
@@ -125,6 +129,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T01:13:16.117Z
-Stopped at: Phase 2 context gathered
-Resume file: /Users/yash/WisprFlow Challenge/.planning/phases/02-setup-flow/02-CONTEXT.md
+Last session: 2026-11-28T02:39:48.075Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: None

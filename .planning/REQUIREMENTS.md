@@ -42,12 +42,12 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 ### Schedule Engine
 
-- [ ] **SCHED-01**: Patterns 1-0-0, 0-1-0, 0-0-1, 1-0-1, 1-1-1, OD, BD, TDS, QID and HS map to dose times from the patient's meal times, in IST
+- [x] **SCHED-01**: Patterns 1-0-0, 0-1-0, 0-0-1, 1-0-1, 1-1-1, OD, BD, TDS, QID and HS map to dose times from the patient's meal times, in IST
 - [ ] **SCHED-02**: Medicines are grouped per meal slot: before-food doses share one call 30 min before the meal, and after-food plus food-independent doses share one check-in 30 min after it
 - [ ] **SCHED-03**: SOS medicines get no reminder, and Nadi explains this once
-- [ ] **SCHED-04**: Each medicine stops on its end date ("ongoing" has no end date)
+- [x] **SCHED-04**: Each medicine stops on its end date ("ongoing" has no end date)
 - [ ] **SCHED-05**: Unsupported patterns (weekly, tapering, insulin, drops, syrups) are flagged "I can't schedule this — please ask your doctor or pharmacist", never defaulted to daily
-- [ ] **SCHED-06**: The schedule engine passes unit tests from a hand-written expectation table, including a UTC container clock
+- [x] **SCHED-06**: The schedule engine passes unit tests from a hand-written expectation table, including a UTC container clock
 
 ### Calls
 
@@ -178,12 +178,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CONF-06 | Phase 2 | Pending |
 | CONF-07 | Phase 2 | Pending |
 | CONF-08 | Phase 2 | Pending |
-| SCHED-01 | Phase 2 | Pending |
+| SCHED-01 | Phase 2 | Complete |
 | SCHED-02 | Phase 2 | Pending |
 | SCHED-03 | Phase 2 | Pending |
-| SCHED-04 | Phase 2 | Pending |
+| SCHED-04 | Phase 2 | Complete |
 | SCHED-05 | Phase 2 | Pending |
-| SCHED-06 | Phase 2 | Pending |
+| SCHED-06 | Phase 2 | Complete |
 | CALL-01 | Phase 1 | Pending |
 | CALL-02 | Phase 3 | Pending |
 | CALL-03 | Phase 3 | Pending |
