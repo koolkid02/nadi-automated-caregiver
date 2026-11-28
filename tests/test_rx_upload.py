@@ -420,12 +420,102 @@ def test_confirming_deletes_the_uploaded_photo(rx_open, rx_env, rx_walk):
 # -- the gates: demo mode, profile, size, type (Task 2) --------------------------------------------
 
 
+DEMO_UPLOAD_MESSAGE = "Reading new photos needs a Sarvam key — try one of the 3 sample prescriptions."
+
+
+def prescription_count(env):
+    conn = connect(env.db_path)
+    try:
+        return conn.execute("SELECT COUNT(*) FROM prescriptions").fetchone()[0]
+    finally:
+        conn.close()
+
+
 def test_demo_mode_stores_and_reads_nothing(rx_open, rx_env):
     client = rx_open()  # RecordedVisionProvider: not live
     res = upload(client, jpeg_with_exif())
     assert res.status_code == 200
-    assert res.json()["status"] == "demo" and res.json()["message"]
+    assert res.json() == {"status": "demo", "message": DEMO_UPLOAD_MESSAGE}
     assert stored_photos(rx_env) == []
+    assert prescription_count(rx_env) == 0  # no prescription row either
+
+
+@pytest.mark.parametrize("data", [b"", b"not an image", jpeg_with_exif()], ids=["empty", "text", "jpeg"])
+def test_demo_mode_says_the_same_thing_for_any_bytes(rx_open, rx_env, data):
+    client = rx_open()
+    res = upload(client, data)
+    assert res.status_code == 200 and res.json()["message"] == DEMO_UPLOAD_MESSAGE
+    assert stored_photos(rx_env) == [] and prescription_count(rx_env) == 0
+
+
+def test_demo_mode_never_calls_prepare_photo_or_the_vision_provider(rx_open, monkeypatch):
+    import app.api.rx_upload as route
+
+    def boom(*_a, **_k):
+        raise AssertionError("demo mode must not read or clean a photo")
+
+    monkeypatch.setattr(route, "prepare_photo", boom)
+    client = rx_open()
+    assert upload(client, jpeg_with_exif()).json()["status"] == "demo"
+
+
+def test_demo_mode_keeps_an_open_prescription(rx_open, rx_env):
+    client = rx_open()
+    started = client.post("/api/rx/sample/printed").json()["prescription_id"]
+    assert upload(client, jpeg_with_exif()).json()["status"] == "demo"
+    assert row_of(rx_env, started)["status"] == "confirming"  # a message, not a new setup
+
+
+def _record_hash(rx_env, sample_id, data):
+    import hashlib
+
+    path = rx_env.nadi_data_dir / "samples" / "fixtures" / f"{sample_id}.json"
+    fixture = json.loads(path.read_text(encoding="utf-8"))
+    fixture["provenance"]["image_sha256"] = hashlib.sha256(data).hexdigest()
+    path.write_text(json.dumps(fixture), encoding="utf-8")
+
+
+def test_the_exact_bytes_of_a_recorded_sample_photo_start_that_sample(rx_open, rx_env):
+    photo = jpeg_with_exif((60, 40), orientation=1)
+    _record_hash(rx_env, "printed", photo)
+    client = rx_open()
+    res = upload(client, photo)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "sample" and body["sample_id"] == "printed"
+    turn = body["turn"]
+    assert turn["awaiting"] is not None and turn["view"]["medicines"]
+    row = row_of(rx_env, turn["prescription_id"])
+    assert row["sample_id"] == "printed" and row["source"] == "sample" and row["status"] == "confirming"
+    # The same session a tap on the tile starts: same medicines, same provenance line.
+    tile = client.post("/api/rx/sample/printed").json()
+    assert [m["title"] for m in tile["view"]["medicines"]] == [m["title"] for m in turn["view"]["medicines"]]
+    assert tile["view"]["provenance_line"] == turn["view"]["provenance_line"]
+
+
+def test_a_different_photo_never_matches_a_sample_with_a_recorded_hash(rx_open, rx_env):
+    _record_hash(rx_env, "printed", jpeg_with_exif((60, 40), orientation=1))
+    client = rx_open()
+    res = upload(client, jpeg_with_exif((61, 40), orientation=1))  # one pixel wider
+    assert res.json() == {"status": "demo", "message": DEMO_UPLOAD_MESSAGE}
+    assert prescription_count(rx_env) == 0
+
+
+def test_a_hand_written_fixture_without_a_hash_never_matches(rx_open, rx_env):
+    # As shipped: the fixtures hand-written for the demo record no image_sha256, so no photo maps to them.
+    client = rx_open()
+    for data in (jpeg_with_exif(), jpeg_with_exif((60, 40), orientation=1)):
+        assert upload(client, data).json()["status"] == "demo"
+    assert prescription_count(rx_env) == 0
+
+
+def test_the_recorded_provider_gives_no_canned_output_for_an_arbitrary_image(rx_open):
+    from app.providers.base import ProviderUnavailable  # noqa: F401
+    from app.providers.demo_vision import NotASampleError
+
+    client = rx_open()
+    with pytest.raises(NotASampleError):
+        asyncio.run(client.app.state.providers.vision.extract(image_bytes=jpeg_with_exif()))
 
 
 def test_no_profile_is_a_409(rx_env):
