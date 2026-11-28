@@ -60,6 +60,37 @@ function photoNode(view, done, zoom) {
   return wrap;
 }
 
+// The summary before Confirm schedule: dose times per meal slot, then one line block per medicine.
+// Every card that has a provenance label shows it (the hand-written fixture label, D-16).
+function summaryNode(summary) {
+  const wrap = el("div", "stack");
+  if (summary.groups && summary.groups.length) {
+    const times = el("section", "card");
+    times.append(el("h3", "", "Dose times (India time)"));
+    for (const group of summary.groups) {
+      const row = el("p", "rx-dose-group");
+      const parts = group.entries.map((entry) => entry.time + " " + entry.phase_label + ": " + entry.names.join(", "));
+      row.append(el("strong", "", group.meal_label + " \u00b7 "), document.createTextNode(parts.join(" \u00b7 ")));
+      times.append(row);
+    }
+    wrap.append(times);
+  }
+  for (const medicine of summary.medicines) {
+    const card = el("section", "card rx-summary-card");
+    card.dataset.medicineId = medicine.id;
+    const header = el("div", "row");
+    header.append(el("h3", "", medicine.name));
+    if (medicine.provenance_label) header.append(el("span", "chip rx-label", medicine.provenance_label));
+    card.append(header);
+    if (medicine.ingredients_line) card.append(el("p", "hint", "Contains: " + medicine.ingredients_line));
+    if (medicine.times_line) card.append(el("p", "", medicine.times_line));
+    if (medicine.dates_line) card.append(el("p", "", medicine.dates_line));
+    if (medicine.note) card.append(el("p", "hint", medicine.note));
+    wrap.append(card);
+  }
+  return wrap;
+}
+
 function medicineCard(medicine, onReopen) {
   const classes = ["card", "rx-card"];
   if (medicine.highlight) classes.push("card--current");
@@ -127,6 +158,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
   const choices = el("div", "rx-options");
   choices.setAttribute("role", "group");
   choices.setAttribute("aria-label", "Your answer");
+  const summaryBody = el("div", "rx-summary-body");
   const summary = el("div", "rx-summary");
   const notice = el("p", "notice");
   notice.hidden = true;
@@ -136,7 +168,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
   const startOver = el("button", "btn btn--ghost", "Start over");
   startOver.type = "button";
   actions.append(again, startOver);
-  talk.append(caption, notice, choices, summary, actions);
+  talk.append(caption, notice, choices, summaryBody, summary, actions);
 
   const layout = el("div", "sample-layout");
   const photoColumn = el("div", "sample-photo");
@@ -263,6 +295,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
       caption.textContent = "";
       choices.textContent = "";
       summary.textContent = "";
+      summaryBody.textContent = "";
       cardsColumn.textContent = "";
       again.hidden = true;
       startOver.hidden = true;
@@ -277,7 +310,9 @@ export function mountConfirm(host, firstTurn, options = {}) {
 
     choices.textContent = "";
     summary.textContent = "";
+    summaryBody.textContent = "";
     if (next.awaiting.kind === "summary") {
+      if (view.summary) summaryBody.append(summaryNode(view.summary));
       summary.append(button("Confirm schedule", "btn--primary", confirmSchedule));
     } else {
       for (const option of next.awaiting.options) {

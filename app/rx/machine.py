@@ -10,6 +10,8 @@ asked as a closed choice, then (if missing) the duration, then the whole sentenc
 """
 
 import json
+from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from app.calls.turns import Say
@@ -26,9 +28,25 @@ from app.rx.extraction import (
     to_medicines,
     written_numbers,
 )
+from app.rx.ingredients import shared_ingredients
 from app.rx.model import Awaiting, Ctx, FieldState, Input, Medicine, OptionOut, RxTurn, Session
-from app.rx.readback import ask, display_brand, line, localise, option_label, question, reask, sentence
-from app.samples import FIELDS, NOT_READ, MedicineCard, confidence_level
+from app.rx.readback import (
+    NOT_SCHEDULED_LINE,
+    SOS_TIMES_LINE,
+    ask,
+    dates_line,
+    display_brand,
+    dose_groups,
+    dup_caution,
+    line,
+    localise,
+    option_label,
+    question,
+    reask,
+    sentence,
+    times_line,
+)
+from app.samples import FIELDS, HAND_WRITTEN_LABEL, NOT_READ, RECORDED_LABEL, MedicineCard, confidence_level
 from app.schedule.engine import course_dates
 from app.schedule.patterns import resolve_slots
 
@@ -52,6 +70,7 @@ DURATION_CHOICES: tuple[Option, ...] = (
 )
 
 
+ADDED_LABEL = "Added by caregiver"
 NOTE_STRENGTH = "Strength not in Nadi's list \u2014 confirmed by caregiver"
 NOTE_UNMATCHED = "Not in Nadi's medicine list \u2014 ingredients not known"
 _SNAPSHOT_KEYS = {
@@ -162,7 +181,114 @@ def view(session: Session, ctx: Ctx) -> dict[str, Any]:
         "cursor": session.cursor,
         "provenance": {"kind": session.provenance_kind, "line": session.provenance_line},
         "source": session.source,
+        "summary": _summary(session, ctx) if session.awaiting.kind == "summary" else None,
     }
+
+
+# -- the summary: what will be saved, computed by the same calls that save it ----------
+
+
+@dataclass(frozen=True)
+class Plan:
+    """When a scheduled medicine rings and for how long: the one calculation behind the summary and the saved rows."""
+
+    slots: tuple[tuple[str, float], ...]
+    food: str | None  # "AC", "PC" or None (no food instruction)
+    start: date
+    end: date | None  # inclusive; None = ongoing
+
+
+def _plan(med: Medicine, ctx: Ctx) -> Plan | None:
+    """None for an SOS or unsupported medicine (Nadi never rings for it, SCHED-03, SCHED-05).
+
+    Raises FinaliseError when a scheduled medicine has no duration or no usable timing.
+    """
+    if med.is_sos or med.unsupported_reason is not None:
+        return None
+    f: Facts = facts(med, ctx)
+    if f.duration is None:
+        raise FinaliseError(f"{display_brand(med, ctx)} has no duration")
+    try:
+        slots = resolve_slots(f.pattern, f.dose_count)
+    except ValueError as exc:
+        raise FinaliseError(f"{display_brand(med, ctx)} has no usable timing ({exc})") from exc
+    food = f.food if f.food in ("AC", "PC") else None
+    start, end = course_dates([meal for meal, _count in slots], food, ctx.meals, ctx.now, f.duration)
+    return Plan(slots=slots, food=food, start=start, end=end)
+
+
+def _provenance_label(session: Session, med: Medicine) -> str | None:
+    """The honesty label on a summary card (D-16): where this card's data came from."""
+    if med.origin == "caregiver":
+        return ADDED_LABEL
+    if session.provenance_kind == "hand_written":
+        return HAND_WRITTEN_LABEL
+    if session.provenance_kind == "recorded":
+        return RECORDED_LABEL
+    return None
+
+
+def _has_confirmed_sos(session: Session) -> bool:
+    return any(m.is_sos and m.status == "confirmed" for m in session.medicines)
+
+
+def _duplicate_ingredients(session: Session) -> list[tuple[str, int]]:
+    """(ingredient, how many medicines) for each ingredient two or more confirmed, matched medicines share (CONF-07).
+
+    A medicine takes part only when Nadi knows its ingredients from its own list; an unmatched
+    one, or one kept as written, never does.
+    """
+    items = [
+        (m.id, m.generic_ingredients or " + ".join(m.ingredients))
+        for m in session.medicines
+        if m.status == "confirmed" and m.match_tier != "none" and (m.generic_ingredients or m.ingredients)
+    ]
+    return [(shared.ingredient, len(shared.medicine_ids)) for shared in shared_ingredients(items)]
+
+
+def _summary(session: Session, ctx: Ctx) -> dict[str, Any]:
+    cards: list[dict[str, Any]] = []
+    entries: list[tuple[str, str, float, str]] = []
+    first_day: date | None = None
+    for med in sorted((m for m in session.medicines if m.status != "removed"), key=lambda m: m.position):
+        name = _title(med, ctx)
+        card: dict[str, Any] = {
+            "id": med.id,
+            "name": name,
+            "ingredients_line": " + ".join(med.ingredients),
+            "times_line": None,
+            "dates_line": None,
+            "note": med.note,
+            "provenance_label": _provenance_label(session, med),
+            "kind": "scheduled",
+            "unsupported_reason": med.unsupported_reason,
+        }
+        if med.unsupported_reason is not None:
+            card.update(kind="unsupported", times_line=NOT_SCHEDULED_LINE)
+        elif med.is_sos:
+            card.update(kind="sos", times_line=SOS_TIMES_LINE)
+        else:
+            try:
+                plan = _plan(med, ctx)
+            except FinaliseError as exc:
+                card.update(kind="incomplete", times_line=str(exc))
+            else:
+                assert plan is not None
+                card.update(
+                    times_line=times_line(plan.slots, plan.food, ctx.meals, plan.start),
+                    dates_line=dates_line(plan.start, plan.end),
+                )
+                first_day = plan.start if first_day is None else min(first_day, plan.start)
+                entries.extend((name, meal, count, plan.food or "none") for meal, count in plan.slots)
+        cards.append(card)
+    # Ring times of a meal do not depend on the day (only the date they belong to does).
+    groups = dose_groups(entries, ctx.meals, first_day) if first_day is not None else []
+    sos_note = line("sos_explain", session.lang, ctx).text if _has_confirmed_sos(session) else None
+    cautions = [
+        {"ingredient": ingredient, "count": count, "text": dup_caution(ingredient, count, session.lang, ctx).text}
+        for ingredient, count in _duplicate_ingredients(session)
+    ]
+    return {"medicines": cards, "groups": groups, "sos_note": sos_note, "dup_cautions": cautions}
 
 
 # -- prompting (what Nadi says and waits for next) ------------------------------
@@ -530,17 +656,9 @@ def finalise_rows(session: Session, ctx: Ctx) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for med in sorted(kept, key=lambda m: m.position):
         f: Facts = facts(med, ctx)
-        scheduled = not med.is_sos and med.unsupported_reason is None
-        slots: tuple[tuple[str, float], ...] = ()
-        start = end = None
-        if scheduled:
-            if f.duration is None:
-                raise FinaliseError(f"{display_brand(med, ctx)} has no duration")
-            try:
-                slots = resolve_slots(f.pattern, f.dose_count)
-            except ValueError as exc:
-                raise FinaliseError(f"{display_brand(med, ctx)} has no usable timing ({exc})") from exc
-            start, end = course_dates([meal for meal, _count in slots], f.food if f.food in ("AC", "PC") else None, ctx.meals, ctx.now, f.duration)
+        plan = _plan(med, ctx)
+        slots: tuple[tuple[str, float], ...] = plan.slots if plan else ()
+        start, end = (plan.start, plan.end) if plan else (None, None)
         rows.append(
             {
                 "position": med.position,

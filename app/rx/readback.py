@@ -10,13 +10,15 @@ A doubtful field is passed in `omit` and never appears in the sentence (D-01).
 
 import re
 from collections.abc import Iterable, Sequence
+from datetime import date
 
 from app.calls.turns import Say
 from app.refdata.loader import phrase
 from app.rx.doubt import NONE_OF_THESE, Doubt, Option
 from app.rx.extraction import facts, text_of
 from app.rx.model import Ctx, Medicine, OptionOut
-from app.schedule.patterns import resolve_slots
+from app.schedule.engine import ring_at
+from app.schedule.patterns import POSITION_MEALS, resolve_slots
 
 _SLOT = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 _NUMBER_TOKEN = re.compile(r"\d+(?:\.\d+)?")
@@ -239,3 +241,89 @@ def sentence(med: Medicine, lang: str, ctx: Ctx, *, omit: Iterable[str] = (), as
     parts[0] = parts[0][:1].upper() + parts[0][1:]
     phrase_id = "rb_sentence_ask" if ask else "rb_sentence"
     return Say(text=fill(phrase(ctx.ref, lang, phrase_id), parts=", ".join(parts)), lang=lang, phrase_id=phrase_id)
+
+
+# -- the summary's times, dates and caution ----------------------------------------
+# The summary screen is English text (like the card labels); only Nadi's spoken lines are localised.
+
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+MEAL_LABELS = {"breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "bedtime": "Bedtime"}
+_PHASE_ORDER = {"before": 0, "after": 1, "at": 2}
+SOS_TIMES_LINE = "When needed \u2014 no reminder"
+NOT_SCHEDULED_LINE = "Not scheduled \u2014 no reminder"
+ONGOING_LINE = "No end date (ongoing)"
+
+
+def short_date(day: date) -> str:
+    """28 Nov (no locale, no leading zero)."""
+    return f"{day.day} {_MONTHS[day.month - 1]}"
+
+
+def dates_line(start: date | None, end: date | None) -> str | None:
+    """"from 28 Nov to 2 Dec", "No end date (ongoing)", or None when the medicine has no course dates (D-08, SCHED-04)."""
+    if start is None:
+        return None
+    if end is None:
+        return ONGOING_LINE
+    if end == start:
+        return f"on {short_date(start)} only"
+    return f"from {short_date(start)} to {short_date(end)}"
+
+
+def phase_label(phase: str) -> str:
+    return {"before": "before food", "after": "after food", "at": "at bedtime"}[phase]
+
+
+def _when(meal: str, phase: str) -> str:
+    return "at bedtime" if phase == "at" else f"{phase} {meal}"
+
+
+def times_line(slots: Sequence[tuple[str, float]], food: str | None, meals: dict[str, str], day: date) -> str:
+    """"08:30 after breakfast, 21:00 after dinner": the real ring time of each slot (D-07)."""
+    parts = []
+    for meal, _count in slots:
+        ring = ring_at(day, meal, food, meals)
+        parts.append(f"{ring.at:%H:%M} {_when(meal, ring.phase)}")
+    return ", ".join(parts)
+
+
+def dose_groups(entries: Iterable[tuple[str, str, float, str]], meals: dict[str, str], day: date) -> list[dict]:
+    """Group (medicine name, meal, count, food) rows per meal slot, each at its real ring time.
+
+    Result: [{meal, meal_label, entries: [{time, phase, phase_label, names}]}] in meal order,
+    and inside a meal in ring order (before, after, at).
+    """
+    by_meal: dict[str, dict[tuple[str, str], list[str]]] = {}
+    for name, meal, _count, food in entries:
+        ring = ring_at(day, meal, food if food in ("AC", "PC") else None, meals)
+        names = by_meal.setdefault(meal, {}).setdefault((ring.phase, f"{ring.at:%H:%M}"), [])
+        if name not in names:
+            names.append(name)
+    groups = []
+    for meal in POSITION_MEALS:
+        if meal not in by_meal:
+            continue
+        slots = sorted(by_meal[meal].items(), key=lambda item: (_PHASE_ORDER[item[0][0]], item[0][1]))
+        groups.append(
+            {
+                "meal": meal,
+                "meal_label": MEAL_LABELS[meal],
+                "entries": [
+                    {"time": clock, "phase": phase, "phase_label": phase_label(phase), "names": names}
+                    for (phase, clock), names in slots
+                ],
+            }
+        )
+    return groups
+
+
+def count_word(count: int, lang: str, ctx: Ctx) -> str:
+    """Two, Three, Four from the phrase files; digits from five up (and for anything below two)."""
+    if count in (2, 3, 4):
+        return phrase(ctx.ref, lang, f"num_{count}")
+    return str(count)
+
+
+def dup_caution(ingredient: str, count: int, lang: str, ctx: Ctx) -> Say:
+    """The one caution Nadi gives (CONF-07): the template filled with a count word and an ingredient, nothing else."""
+    return line("dup_caution", lang, ctx, count=count_word(count, lang, ctx), ingredient=ingredient)
