@@ -71,6 +71,8 @@ Not in this phase: dose calls, the welcome call, missed-dose escalation, Ask Nad
   - Start dates are tracked per medicine.
   - Hindi caution and SOS lines are authored by Claude and labelled "not native-reviewed".
 
+- **D-18:** **Clarifies D-09 against D-17.** The 90 s timeout is terminal and gets no retry. Every other vision failure gets exactly one automatic retry before the Retake / Type the medicines choice. That covers a fast API error, a result with no usable medicines (zero medicines or all-null brands) and an unknown response shape. This follows D-09's original wording.
+
 ### Claude's Discretion
 - How the confirmation state machine is modelled (per-medicine states, doubtful-field queue), and the API shape.
 - Which fields count as "doubtful". This means the confidence threshold, the rapidfuzz cutoff plus the margin over the runner-up, and always for `sound_alike.csv` pairs. The researcher and planner pick and test these.

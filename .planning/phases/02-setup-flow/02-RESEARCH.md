@@ -714,22 +714,22 @@ def prep(raw: bytes, max_edge=2000) -> bytes:
 | A15 | Half-tablet doses supported (`0.5` steps) | Schedule | Extra table rows; can be cut to integers |
 | A16 | The matcher scores in this document come from a probe over ~50 brands written from memory, not the final `drugs.csv` | Matcher | Re-run the negative set once `drugs.csv` is final |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Fixtures and photos: hand-written (labelled) or wait for the probe?**
+1. **Fixtures and photos: hand-written (labelled) or wait for the probe?** — RESOLVED: user chose hand-written, labelled fixtures (02-CONTEXT D-16).
    - Known: no photos, no fixtures exist (Phase 1 gaps); the Phase 1 D-14 allows hand-written fixtures "labelled and not claimed as recorded"; `samples.py` and `RecordedVisionProvider` already support `hand_written` provenance.
    - Unclear: whether the user will run the Document AI probe today.
    - Recommendation: Wave 0 ships three labelled hand-written fixtures built from `SAMPLE_SCRIPTS.md` with injected doubt; the viewer already shows "Hand-written fixture (not recorded output)". Photos remain a **user action** (the UI already degrades to "Photo not added yet"). Do not block the phase on the probe.
 
-2. **SCHED-02 wording versus D-07.** REQUIREMENTS says before-, after- and no-food medicines around a meal "share one check-in"; D-07 (locked) gives AC its own meal-30 call and PC plus food-independent the meal+30 check-in. Recommendation: follow D-07 with the `before`/`after`/`at` group model; it still groups per meal slot and Phase 3 decides the spoken framing.
+2. **SCHED-02 wording versus D-07.** — RESOLVED: user kept separate AC call; SCHED-02 reworded (02-CONTEXT D-17). REQUIREMENTS says before-, after- and no-food medicines around a meal "share one check-in"; D-07 (locked) gives AC its own meal-30 call and PC plus food-independent the meal+30 check-in. Recommendation: follow D-07 with the `before`/`after`/`at` group model; it still groups per meal slot and Phase 3 decides the spoken framing.
 
-3. **D-09 retry versus D-10 90 s.** See A7. Recommendation: retry only fast failures; timeout is terminal.
+3. **D-09 retry versus D-10 90 s.** — RESOLVED (02-CONTEXT D-17, clarified D-18): timeout is terminal; fast failures AND no-usable-medicines / unknown-shape results get the one retry per D-09. See A7. Recommendation: retry only fast failures; timeout is terminal.
 
-4. **Bedtime and food (A5).** Recommendation as stated; confirm with the user while writing the summary text.
+4. **Bedtime and food (A5).** — RESOLVED: bedtime ignores AC/PC (02-CONTEXT D-17). Recommendation as stated; confirm with the user while writing the summary text.
 
-5. **Global versus per-medicine start (A14).** Recommendation: per medicine; the summary shows each medicine's own dates.
+5. **Global versus per-medicine start (A14).** — RESOLVED: per-medicine start (02-CONTEXT D-17). Recommendation: per medicine; the summary shows each medicine's own dates.
 
-6. **Hindi duplicate-caution and SOS wording.** Author in both languages, label "not native-reviewed", and include them in the audition list.
+6. **Hindi duplicate-caution and SOS wording.** — RESOLVED: Claude authors both, labelled "not native-reviewed" (02-CONTEXT D-17). Author in both languages, label "not native-reviewed", and include them in the audition list.
 
 ## Environment Availability
 
