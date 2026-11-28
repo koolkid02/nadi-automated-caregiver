@@ -1,13 +1,14 @@
 """The prescription store: versioned saves, one-transaction finalise, provenance on every row (plan 02-04)."""
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from app.calls.slots import DEFAULT_MEAL_TIMES
 from app.clock import IST
+from app.config import Settings
 from app.db.connection import connect, init_db
 from app.refdata.loader import get_reference_data
 from app.rx import store
@@ -158,3 +159,155 @@ def test_a_failed_finalise_rolls_back_everything(conn, ctx):
         store.finalise(conn, RX, rows, NOW_ISO)
     assert conn.execute("SELECT COUNT(*) FROM medicines").fetchone()[0] == 0
     assert conn.execute("SELECT status FROM prescriptions WHERE id = ?", (RX,)).fetchone()[0] == "confirming"
+
+
+# -- the photo copy: validated paths, delete after commit, janitor ---------------------------
+
+SAMPLE_BYTES = b"\xff\xd8\xff sample photo, never to be touched"
+
+
+@pytest.fixture
+def settings(tmp_path):
+    data = tmp_path / "data"
+    (data / "samples").mkdir(parents=True)
+    (data / "samples" / "printed.jpg").write_bytes(SAMPLE_BYTES)
+    return Settings(nadi_runtime_dir=tmp_path / "runtime", nadi_data_dir=data, sarvam_api_key="")
+
+
+def sample_untouched(settings):
+    return (settings.nadi_data_dir / "samples" / "printed.jpg").read_bytes() == SAMPLE_BYTES
+
+
+def put_photo(settings, rx_id, payload=b"photo"):
+    path = store.photo_path(settings, rx_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload)
+    return path
+
+
+def add_rx(conn, rx_id, status, updated, *, photo=True, patient_id=1):
+    conn.execute(
+        "INSERT INTO prescriptions (id, patient_id, source, provenance_kind, status, photo_name, created_at, updated_at) "
+        "VALUES (?, ?, 'upload', 'live', ?, ?, ?, ?)",
+        (rx_id, patient_id, status, f"{rx_id}.jpg" if photo else None, updated.isoformat(), updated.isoformat()),
+    )
+    conn.commit()
+
+
+def row(conn, rx_id):
+    return conn.execute("SELECT * FROM prescriptions WHERE id = ?", (rx_id,)).fetchone()
+
+
+def test_photo_path_is_under_uploads_and_named_by_the_validated_id(settings):
+    path = store.photo_path(settings, RX)
+    assert path == settings.nadi_runtime_dir / "uploads" / f"{RX}.jpg"
+
+
+@pytest.mark.parametrize("bad", ["../x", "", "A" * 32, "a" * 31, "a" * 33, "../" + "a" * 29, "a" * 28 + ".jpg", "a" * 31 + "/"])
+def test_photo_path_refuses_any_id_that_is_not_32_lowercase_hex(settings, bad):
+    with pytest.raises(ValueError):
+        store.photo_path(settings, bad)
+
+
+def test_delete_photo_removes_the_copy_stamps_the_row_and_is_a_no_op_after(conn, settings):
+    add_rx(conn, RX, "confirming", NOW)
+    path = put_photo(settings, RX)
+    assert store.delete_photo(conn, settings, RX, NOW_ISO) is True
+    assert not path.exists()
+    stamped = row(conn, RX)["photo_deleted_at"]
+    assert stamped == NOW_ISO
+    later = (NOW + timedelta(hours=1)).isoformat()
+    assert store.delete_photo(conn, settings, RX, later) is False  # already gone
+    assert row(conn, RX)["photo_deleted_at"] == stamped
+    assert sample_untouched(settings)
+
+
+def test_delete_photo_stamps_the_row_even_when_the_file_was_already_missing(conn, settings):
+    add_rx(conn, RX, "confirming", NOW)
+    assert store.delete_photo(conn, settings, RX, NOW_ISO) is False
+    assert row(conn, RX)["photo_deleted_at"] == NOW_ISO
+
+
+def test_delete_photo_with_a_bad_id_touches_nothing(conn, settings):
+    other = put_photo(settings, RX)
+    with pytest.raises(ValueError):
+        store.delete_photo(conn, settings, "../" + RX[3:], NOW_ISO)
+    assert other.exists() and sample_untouched(settings)
+
+
+def test_the_photo_is_deleted_only_after_the_finalise_commit_leaves_uploads_empty(conn, ctx, settings):
+    create(conn, ctx)
+    path = put_photo(settings, RX)
+    session = confirm_everything(printed_session(ctx), ctx)
+    store.finalise(conn, RX, finalise_rows(session, ctx), NOW_ISO)
+    assert path.exists()  # finalise itself never unlinks: the caller does, after the commit
+    store.delete_photo(conn, settings, RX, NOW_ISO)
+    assert list((settings.nadi_runtime_dir / "uploads").iterdir()) == []
+    assert row(conn, RX)["status"] == "confirmed" and row(conn, RX)["photo_deleted_at"] == NOW_ISO
+    assert sample_untouched(settings)
+
+
+def test_janitor_marks_extracting_rows_failed_as_interrupted_by_a_restart(conn, settings):
+    add_rx(conn, RX, "extracting", NOW - timedelta(minutes=2))
+    photo = put_photo(settings, RX)
+    counts = store.janitor(conn, settings, NOW)
+    found = row(conn, RX)
+    assert found["status"] == "failed" and found["extraction_error"] == "interrupted by a restart"
+    assert photo.exists()  # kept so the caregiver can retry or retake
+    assert counts["failed"] == 1
+
+
+def test_janitor_abandons_stale_confirming_and_failed_prescriptions_and_deletes_their_photos(conn, settings):
+    stale = NOW - timedelta(hours=25)
+    first, second = "1" * 32, "2" * 32
+    add_rx(conn, first, "confirming", stale)
+    add_rx(conn, second, "failed", stale)
+    photos = [put_photo(settings, first), put_photo(settings, second)]
+    counts = store.janitor(conn, settings, NOW)
+    for rx_id in (first, second):
+        found = row(conn, rx_id)
+        assert found["status"] == "abandoned" and found["photo_deleted_at"] == NOW.isoformat()
+    assert not any(p.exists() for p in photos)
+    assert counts["abandoned"] == 2
+
+
+def test_janitor_leaves_a_fresh_confirming_prescription_and_its_photo_alone(conn, settings):
+    add_rx(conn, RX, "confirming", NOW - timedelta(hours=23))
+    photo = put_photo(settings, RX)
+    store.janitor(conn, settings, NOW)
+    assert row(conn, RX)["status"] == "confirming" and row(conn, RX)["photo_deleted_at"] is None
+    assert photo.exists()
+
+
+def test_janitor_deletes_orphan_copies_but_not_other_files_and_never_touches_samples(conn, settings):
+    add_rx(conn, RX, "confirming", NOW)
+    kept = put_photo(settings, RX)
+    orphan = put_photo(settings, "c" * 32)
+    confirmed_leftover = put_photo(settings, "d" * 32)
+    add_rx(conn, "d" * 32, "confirmed", NOW)
+    note = settings.nadi_runtime_dir / "uploads" / "notes.txt"
+    note.write_text("not ours")
+    counts = store.janitor(conn, settings, NOW)
+    assert kept.exists() and note.exists()
+    assert not orphan.exists() and not confirmed_leftover.exists()
+    assert counts["orphans"] == 2
+    assert sample_untouched(settings)
+    store.janitor(conn, settings, NOW + timedelta(days=3))  # a second, later run is harmless
+    assert sample_untouched(settings)
+
+
+def test_janitor_copes_with_no_uploads_directory(conn, settings):
+    assert store.janitor(conn, settings, NOW) == {"failed": 0, "abandoned": 0, "orphans": 0}
+
+
+def test_active_prescription_is_the_newest_open_one_else_none(conn):
+    assert store.active_prescription(conn, 1) is None
+    add_rx(conn, "1" * 32, "confirmed", NOW - timedelta(days=2))
+    add_rx(conn, "2" * 32, "abandoned", NOW - timedelta(days=1))
+    assert store.active_prescription(conn, 1) is None
+    add_rx(conn, "3" * 32, "failed", NOW - timedelta(hours=3))
+    add_rx(conn, "4" * 32, "confirming", NOW - timedelta(hours=1))
+    add_rx(conn, "5" * 32, "superseded", NOW)
+    found = store.active_prescription(conn, 1)
+    assert found["id"] == "4" * 32 and found["status"] == "confirming"
+    assert store.active_prescription(conn, 2) is None
