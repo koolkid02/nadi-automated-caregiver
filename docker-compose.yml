@@ -7,6 +7,7 @@ services:
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       NADI_ENABLE_PROBE: ${NADI_ENABLE_PROBE:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       WEB_CONCURRENCY: "1"
     volumes:
       - nadi-data:/code/data/runtime

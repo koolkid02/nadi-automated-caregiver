@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     nadi_enable_probe: bool = False
     nadi_scheduler_enabled: bool = True
     log_level: str = "info"
+    # Extra Host names the app answers to (comma-separated; "*.example.com" matches subdomains).
+    # localhost and 127.0.0.1 are always allowed. Needed for a tunnel such as cloudflared.
+    allowed_hosts: str = ""
 
     @property
     def db_path(self) -> Path:

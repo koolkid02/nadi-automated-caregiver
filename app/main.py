@@ -24,6 +24,7 @@ from app.config import Settings
 from app.db.connection import init_db
 from app.providers.registry import build_providers, log_providers
 from app.refdata.loader import get_reference_data
+from app.security import HostOriginGuard
 
 log = logging.getLogger("nadi")
 
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.providers = build_providers(settings, app.state.bus)
     app.state.scheduler = None
     include_api_routers(app)
+    app.add_middleware(HostOriginGuard, allowed_hosts=settings.allowed_hosts)
     app.mount("/static", StaticFiles(directory=_WEB), name="static")
     return app
 

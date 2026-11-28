@@ -11,6 +11,12 @@ def _scrub_sarvam_key(monkeypatch):
     monkeypatch.delenv("SARVAM_API_KEY", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _allow_testserver_host(monkeypatch):
+    # TestClient sends Host: testserver; the Host guard (WR-01) refuses it unless listed.
+    monkeypatch.setenv("ALLOWED_HOSTS", "testserver")
+
+
 @pytest.fixture
 def settings(tmp_path):
     return Settings(
