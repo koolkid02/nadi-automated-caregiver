@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Setup Flow
 status: executing
-stopped_at: Completed 02-06-PLAN.md
-last_updated: "2026-11-28T08:01:14.086Z"
+stopped_at: Completed 02-07-PLAN.md
+last_updated: "2026-11-28T08:07:32.622Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: b041e046704e781b8135635c5befa3ee9224df53
+state_head: 53ce0f9f094021e233e3c840eab5adb058251fe3
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 20
-  completed_plans: 13
+  completed_plans: 14
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Setup Flow) — EXECUTING
-Plan: 7 of 13
+Plan: 8 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -78,6 +78,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P04 | 16min | 3 tasks | 14 files |
 | Phase 02 P05 | 14min | 3 tasks | 10 files |
 | Phase 02 P06 | 40min | 3 tasks | 7 files |
+| Phase 02 P07 | 25min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -123,6 +124,7 @@ Recent decisions affecting current work:
 - [Phase 02]: A caregiver-added card is labelled 'Added by caregiver' on the summary instead of the hand-written fixture label, because it is not fixture data
 - [Phase 02]: A typed brand is settled only when it matches exactly with no sound-alike partner; otherwise it keeps source 'typed' so the normal doubt questions still run
 - [Phase 02]: A caregiver-typed form other than tablet or capsule makes the medicine unsupported 'form' and it is never scheduled
+- [Phase 02]: 02-07: dashboard upcoming doses reuse engine.upcoming and readback.when_label; caregiver-added medicines labelled 'Added by caregiver' rather than as hand-written fixtures; DASH-02/SCHED-02/SCHED-03 left pending until the browser check and Phase 3 calls
 
 ### Pending Todos
 
@@ -147,6 +149,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T08:01:14.063Z
-Stopped at: Completed 02-06-PLAN.md
+Last session: 2026-11-28T08:07:32.598Z
+Stopped at: Completed 02-07-PLAN.md
 Resume file: None
