@@ -39,6 +39,14 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _DIGIT_EDGE = re.compile(r"(?<=\d)(?=[^\d\s\-./])|(?<=[^\d\s\-./])(?=\d)")
 _HALF_AFTER_DIGIT = re.compile(r"(\d)\s*½")
 _STRENGTH_UNITS = frozenset({"mg", "mcg", "ml", "g"})
+_APOSTROPHES = re.compile("[’‘ʼ`´′]")
+_IRREGULAR_NEGATIONS = (
+    (re.compile(r"\bcan't\b|\bcannot\b"), " can not "),
+    (re.compile(r"\bwon't\b"), " will not "),
+    (re.compile(r"\bshan't\b"), " shall not "),
+    (re.compile(r"\bain't\b"), " is not "),
+)
+_NEGATED_CONTRACTION = re.compile(r"(?<=[a-z])n't\b")
 _DEFAULT_BEFORE = ("no", "not")
 _DEFAULT_AFTER = ("nahi", "nahin", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat")
 _MAX_TEXT = 400
@@ -109,10 +117,16 @@ UNCLEAR = Parsed("unclear")
 def normalise(text: str) -> str:
     """Lower-case, Devanagari digits to ASCII, chandrabindu to anusvara; keep letters, marks, numbers, - . / and spaces.
 
-    A Unicode-category filter, never a `\\w` regex (which deletes Devanagari vowel signs).
+    A Unicode-category filter, never a `\\w` regex (which deletes Devanagari vowel signs). English negated
+    contractions are spelled out first ("isn't" and "isn’t" become "is not"): the punctuation filter would
+    otherwise split them into "isn" and "t" and lose the negation (CR-01).
     """
     text = _HALF_AFTER_DIGIT.sub(r"\1.5", text).replace("½", " 0.5 ")
     text = unicodedata.normalize("NFKC", text).casefold().translate(_DEVANAGARI_DIGITS).replace(_CHANDRABINDU, _ANUSVARA)
+    text = _APOSTROPHES.sub("'", text)
+    for pattern, spelled in _IRREGULAR_NEGATIONS:
+        text = pattern.sub(spelled, text)
+    text = _NEGATED_CONTRACTION.sub(" not", text)
     kept = "".join(
         ch if unicodedata.category(ch)[0] in "LMN" or ch in _KEPT_PUNCTUATION or ch.isspace() else " " for ch in text
     )
@@ -559,6 +573,8 @@ def _slot_op(ann: _Ann, ctx: ParseCtx) -> tuple[str, Parsed | None]:
     live = [slot for slot in slots if not ann.rejected(slot.start, slot.end)]
     if not live:
         return "rejected", None
+    if ann.of("neg") and ann.of("remove", "stop"):
+        return "rejected", None  # "don't remove the morning", "morning band mat karo": a no, never a removal
     removed = {id(slot) for word in ann.of("remove", "stop") if (slot := _owned(word, live)) is not None}
     if ann.of("only"):
         kept = {id(slot) for word in ann.of("only") if (slot := _owned(word, live)) is not None} - removed
@@ -696,8 +712,8 @@ def _label_choice(ann: _Ann, ctx: ParseCtx) -> Parsed | None:
     if len(top) > 1:
         return Parsed("ambiguous", ctx.field)
     size, option_id, start = top[0]
-    if ann.rejected(start, start + size):
-        return Parsed("no")
+    if ann.rejected(start, start + size) or (option_id in ("remove", "keep") and ann.of("neg")):
+        return Parsed("no")  # "i don't want to remove it" is never a removal
     return Parsed("choose", ctx.field, option_id.partition(":")[2] or option_id, option_id)
 
 
@@ -707,7 +723,8 @@ def _keyword_choice(ann: _Ann, ctx: ParseCtx) -> Parsed | None:
     for category, option_id in (("remove", "remove"), ("keep", "keep")):
         for hit in ann.of(category):
             if option_id in ids:
-                if ann.rejected(hit.start, hit.end):
+                # A negation anywhere in the sentence ("don't want to remove it", "mat hatao") is a no, never a pick.
+                if ann.of("neg") or ann.rejected(hit.start, hit.end):
                     return Parsed("no")
                 return Parsed("choose", ctx.field, option_id, option_id)
     if len(ann.tokens) == 1 and len(ann.tokens[0]) >= 3:

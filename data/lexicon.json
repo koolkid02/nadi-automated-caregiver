@@ -73,8 +73,8 @@
   "ongoing": ["ongoing", "continue", "lifelong", "chalta rahega", "chalta rahe", "hamesha", "चलता रहेगा", "हमेशा"],
   "also": ["also", "bhi", "भी"],
   "only": ["only", "sirf", "bas", "सिर्फ", "बस"],
-  "negation": ["no", "nope", "not", "nahi", "nahin", "nhi", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat", "मत"],
-  "negation_before": ["no", "not", "nope"],
+  "negation": ["no", "nope", "not", "nahi", "nahin", "nhi", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat", "मत", "isnt", "arent", "wasnt", "werent", "dont", "doesnt", "didnt", "cant", "wont", "aint", "couldnt", "shouldnt", "wouldnt", "havent", "hasnt", "hadnt", "neednt", "never"],
+  "negation_before": ["no", "not", "nope", "isnt", "arent", "wasnt", "werent", "dont", "doesnt", "didnt", "cant", "wont", "aint", "couldnt", "shouldnt", "wouldnt", "havent", "hasnt", "hadnt", "neednt", "never"],
   "negation_after": ["nahi", "nahin", "nhi", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat", "मत"],
   "yes": ["yes", "yep", "yeah", "correct", "right", "ok", "okay", "sure", "haan", "haa", "han", "hanji", "haanji", "ji", "jee", "theek", "thik", "sahi", "bilkul", "हाँ", "हां", "जी", "ठीक", "सही", "बिलकुल", "बिल्कुल"],
   "forms": {

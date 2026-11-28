@@ -602,3 +602,70 @@ def test_the_safety_rules_hold_for_the_new_spellings(ref):
     assert parse("not khali pet", ctx) == Parsed("no")
     assert parse("aadha nahi", ctx) == Parsed("no")
     assert parse("haan", strength_ctx(ref)) == Parsed("yes")
+
+
+# -- CR-01: English negated contractions are a no, never a yes or a remove -------------------
+
+CONTRACTIONS = [
+    "isn't correct", "that isn't right", "it isn't correct", "wasn't right", "doesn't look right", "isnt right",
+    "aint right", "aren't right", "don't think it's right", "can't say it's correct", "that doesn't sound right",
+    "it isn’t right", "doesn’t look correct", "won't say it's right", "didn't say ok", "cannot say it's right",
+    "dont think it is correct", "never correct", "that ain’t right",
+]  # fmt: skip
+
+
+def test_normalise_spells_out_negated_contractions_with_either_apostrophe():
+    assert normalise("isn't") == "is not"
+    assert normalise("isn’t") == "is not"
+    assert normalise("doesn't") == "does not"
+    assert normalise("don`t") == "do not"
+    assert normalise("can't") == "can not"
+    assert normalise("cannot") == "can not"
+    assert normalise("won't") == "will not"
+    assert normalise("ain't") == "is not"
+    assert normalise("it's right") == "it s right"  # a contraction that is not a negation is left alone
+
+
+@pytest.mark.parametrize("text", CONTRACTIONS)
+def test_a_negated_contraction_at_a_read_back_is_a_no(ref, text):
+    assert parse(text, confirm_ctx(ref)) == Parsed("no")
+
+
+@pytest.mark.parametrize("text", CONTRACTIONS[:6])
+def test_a_negated_contraction_at_a_closed_choice_is_never_a_yes(ref, text):
+    assert parse(text, strength_ctx(ref)) == Parsed("no")
+
+
+@pytest.mark.parametrize(
+    "text", ["don't remove", "dont remove", "i don't want to remove it", "don’t remove it", "never remove it", "can't remove it"]
+)
+def test_do_not_remove_never_removes(ref, text):
+    assert parse(text, confirm_ctx(ref)) == Parsed("no")
+    brand_free = closed_ctx(ref, "brand", (("keep", "Keep as written"), ("remove", "Remove")), kind="brand_free")
+    assert parse(text, brand_free) == Parsed("no")
+    unsupported = ParseCtx(
+        awaiting="confirm", lexicon=ref.lexicon, intents=ref.intents, reason="unsupported",
+        options=(("keep", "Keep without reminders"), ("remove", "Remove")),
+    )  # fmt: skip
+    assert parse(text, unsupported) == Parsed("no")
+
+
+def test_hindi_negation_next_to_a_yes_word_or_a_remove_word_is_a_no(ref):
+    for text in ("haan nahi", "sahi nahi lagta", "bilkul sahi nahi", "ठीक नही", "हाँ नहीं", "haan par galat hai"):
+        assert parse(text, confirm_ctx(ref)) == Parsed("no"), text
+    brand_free = closed_ctx(ref, "brand", (("keep", "Keep as written"), ("remove", "Remove")), kind="brand_free")
+    assert parse("mat hatao", brand_free) == Parsed("no")
+    assert parse("mat hatao", confirm_ctx(ref)) == Parsed("no")
+
+
+def test_a_negated_remove_never_removes_a_time_of_day(ref):
+    ctx = confirm_ctx(ref)
+    assert parse("don't remove the morning", ctx) == Parsed("no")
+    assert parse("subah wali band mat karo", ctx) == Parsed("no")
+
+
+def test_plain_remove_and_keep_still_work(ref):
+    brand_free = closed_ctx(ref, "brand", (("keep", "Keep as written"), ("remove", "Remove")), kind="brand_free")
+    assert parse("remove it", brand_free).option_id == "remove"
+    assert parse("keep it", brand_free).option_id == "keep"
+    assert parse("remove", confirm_ctx(ref)) == Parsed("remove")

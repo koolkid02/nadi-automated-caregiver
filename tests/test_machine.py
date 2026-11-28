@@ -570,3 +570,32 @@ def test_fill_is_strict_about_slots(ctx):
         fill("{a}", a="1", b="2")
     with pytest.raises(KeyError):
         fill("{a} {b}", a="1")
+
+
+# -- CR-01: what a caregiver says at a read-back never confirms or removes by a contraction ---------------
+
+
+@pytest.mark.parametrize("text", ["isn't correct", "that isn't right", "doesn't look right", "isn’t correct"])
+def test_a_denial_in_words_never_confirms_the_medicine(ctx, text):
+    from app.rx.machine import parse_ctx
+    from app.rx.utterance import parse
+
+    session, _turn = start(make_session(ctx, "printed"), ctx)
+    session, _turn = apply(session, ctx, "strength:650", "m1")
+    assert session.awaiting.kind == "confirm"
+    parsed = parse(text, parse_ctx(session, ctx))
+    after, turn = apply_input(session, Input(type="intent", value=parsed, source="text"), ctx)
+    assert after.medicines[0].status == "pending"
+    assert turn.awaiting.kind == "change_field"
+
+
+@pytest.mark.parametrize("text", ["don't remove", "dont remove", "i don't want to remove it", "mat hatao"])
+def test_do_not_remove_in_words_never_removes_the_medicine(ctx, text):
+    from app.rx.machine import parse_ctx
+    from app.rx.utterance import parse
+
+    session, _turn = start(make_session(ctx, "printed"), ctx)
+    session, _turn = apply(session, ctx, "strength:650", "m1")
+    parsed = parse(text, parse_ctx(session, ctx))
+    after, _turn = apply_input(session, Input(type="intent", value=parsed, source="text"), ctx)
+    assert after.medicines[0].status == "pending"
