@@ -3,6 +3,10 @@
 Read-only. The rings come from the pure engine (`upcoming`) over the active medicines rows plan
 02-04 saved, with the app clock's now and the profile's meal times, so a time-travelled clock
 moves the list. SOS and unsupported medicines are listed separately and never in a group.
+Every medicine entry carries where its data came from (D-16, T-02-17): `provenance_kind` and
+`provenance_label`, and the response lists each distinct label once in `provenance_notes` so the card can
+say it a single time. Hand-written fixture medicines are never listed without the label.
+
 Upcoming doses are the caregiver's own setup data, so unlike adherence they are not consent-gated
 (research A12, T-02-16).
 """
@@ -32,7 +36,7 @@ _FOOD = {"AC": "before food", "PC": "after food"}
 
 
 def _empty(reason: str) -> dict[str, Any]:
-    return {"groups": [], "sos": [], "not_scheduled": [], "empty_reason": reason}
+    return {"groups": [], "sos": [], "not_scheduled": [], "provenance_notes": [], "empty_reason": reason}
 
 
 def _name(row: dict[str, Any]) -> str:
@@ -49,7 +53,8 @@ def _count_label(count: float, form: str | None) -> str:
 
 
 def _entry(row: dict[str, Any], **extra: Any) -> dict[str, Any]:
-    return {"name": _name(row), **extra}
+    kind = row["provenance_kind"]
+    return {"name": _name(row), "provenance_kind": kind, "provenance_label": store.provenance_label(kind), **extra}
 
 
 def _group(group: RingGroup, rows_by_id: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -93,9 +98,13 @@ async def upcoming_doses(request: Request, limit: int = Query(8, ge=1, le=20)) -
     not_scheduled = [
         _entry(row, line=NOT_SCHEDULED_LINE) for row in rows if row["unsupported_reason"] is not None and not row["is_sos"]
     ]
+    shown = [_group(group, rows_by_id) for group in groups]
+    entries = [m for g in shown for m in g["medicines"]] + sos + not_scheduled
+    notes = list(dict.fromkeys(e["provenance_label"] for e in entries if e["provenance_label"]))
     return {
-        "groups": [_group(group, rows_by_id) for group in groups],
+        "groups": shown,
         "sos": sos,
         "not_scheduled": not_scheduled,
+        "provenance_notes": notes,
         "empty_reason": None if groups else NO_DOSES,
     }

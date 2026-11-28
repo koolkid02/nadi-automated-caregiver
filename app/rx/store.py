@@ -20,6 +20,7 @@ from typing import Any
 
 from app.config import Settings
 from app.rx.model import Session
+from app.samples import HAND_WRITTEN_LABEL, RECORDED_LABEL
 from app.schedule.engine import MedSpec
 
 RX_ID_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -304,3 +305,12 @@ def med_specs(rows: list[dict[str, Any]]) -> list[MedSpec]:
         food = row["food"] if row["food"] in ("AC", "PC") else None
         specs.append(MedSpec(str(row["id"]), slots, food, date.fromisoformat(row["start_date"]), end))
     return specs
+
+
+def provenance_label(kind: str | None) -> str | None:
+    """The honesty label for where a medicine came from (D-16); a live photo or typed list needs none."""
+    if kind == "hand_written":
+        return HAND_WRITTEN_LABEL
+    if kind == "recorded":
+        return RECORDED_LABEL
+    return None

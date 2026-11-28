@@ -10,23 +10,39 @@ function node(tag, className, text) {
   return n;
 }
 
-function medicineText(med) {
-  return med.name + " (" + med.count_label + ")";
+// The label goes next to a medicine only when the card's note does not already say it (D-16):
+// with one source for everything the note at the top is enough; mixed sources are labelled one by one.
+function labelFor(entry, notes) {
+  const label = entry.provenance_label;
+  if (!label || (notes.length === 1 && notes[0] === label)) return null;
+  return label;
 }
 
-function groupLine(group) {
+function medicineSpan(med, notes, text) {
+  const span = node("span", "", text);
+  const label = labelFor(med, notes);
+  if (label) span.append(node("span", "upcoming__label", " [" + label + "]"));
+  return span;
+}
+
+function groupLine(group, notes) {
   const line = node("li", "upcoming__dose");
   line.append(node("span", "upcoming__time", group.time_label + " · " + group.phase_label + ": "));
-  line.append(node("span", "", group.medicines.map(medicineText).join(", ")));
+  group.medicines.forEach((med, index) => {
+    if (index) line.append(document.createTextNode(", "));
+    line.append(medicineSpan(med, notes, med.name + " (" + med.count_label + ")"));
+  });
   return line;
 }
 
-function plainList(title, entries) {
+function plainList(title, entries, notes) {
   const box = node("div", "upcoming__list");
   box.append(node("h4", "", title));
   const list = node("ul", "upcoming__lines");
   for (const entry of entries) {
-    list.append(node("li", "", entry.name + " — " + entry.line));
+    const item = node("li", "");
+    item.append(medicineSpan(entry, notes, entry.name + " — " + entry.line));
+    list.append(item);
   }
   box.append(list);
   return box;
@@ -38,6 +54,8 @@ function render(el, data) {
     el.append(node("p", "muted", data.empty_reason));
     return;
   }
+  const notes = data.provenance_notes || [];
+  for (const note of notes) el.append(node("p", "provenance-note", note));
   let day = null;
   let list = null;
   for (const group of data.groups) {
@@ -47,11 +65,11 @@ function render(el, data) {
       list = node("ul", "upcoming__lines");
       el.append(list);
     }
-    list.append(groupLine(group));
+    list.append(groupLine(group, notes));
   }
   if (!data.groups.length && data.empty_reason) el.append(node("p", "muted", data.empty_reason));
-  if (data.sos.length) el.append(plainList("When needed (no reminder)", data.sos));
-  if (data.not_scheduled.length) el.append(plainList("Not scheduled", data.not_scheduled));
+  if (data.sos.length) el.append(plainList("When needed (no reminder)", data.sos, notes));
+  if (data.not_scheduled.length) el.append(plainList("Not scheduled", data.not_scheduled, notes));
 }
 
 export async function mountUpcoming(el) {

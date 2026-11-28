@@ -72,3 +72,103 @@ def test_time_travel_moves_the_list_on(rx_client, rx_walk):
     rx_client.app.state.clock.jump_to(datetime(2026, 11, 28, 21, 30, tzinfo=IST))
     first = upcoming(rx_client)["groups"][0]
     assert (first["time_label"], first["phase_label"]) == ("22:00", "at bedtime")
+
+
+# -- Task 2: the dashboard never hides where the data came from ----------------------------
+
+HAND_WRITTEN = "Hand-written fixture (not recorded output)"
+RECORDED = "Recorded Sarvam Document AI output"
+SOS_LINE = "When needed — no reminder"
+NOT_SCHEDULED_LINE = "I can't schedule this — please ask your doctor or pharmacist"
+
+
+def every_entry(body):
+    return [m for g in body["groups"] for m in g["medicines"]] + body["sos"] + body["not_scheduled"]
+
+
+def test_the_hand_written_fixture_is_labelled_on_every_entry_and_once_in_the_notes(rx_client, rx_walk):
+    confirm_sample(rx_client, rx_walk, "printed")
+    body = upcoming(rx_client)
+    entries = every_entry(body)
+    assert entries and len(body["groups"]) >= 2
+    for entry in entries:
+        assert entry["provenance_kind"] == "hand_written"
+        assert entry["provenance_label"] == HAND_WRITTEN
+    assert body["provenance_notes"] == [HAND_WRITTEN]
+
+
+def test_a_recorded_row_is_labelled_and_a_live_row_adds_no_note(rx_client, rx_walk, rx_env):
+    from app.db.connection import connect
+
+    confirm_sample(rx_client, rx_walk, "printed")
+    conn = connect(rx_env.db_path)
+    try:
+        conn.execute("UPDATE medicines SET provenance_kind = 'recorded' WHERE brand = 'Dolo 650'")
+        conn.execute("UPDATE medicines SET provenance_kind = 'live' WHERE brand = 'Pan 40'")
+        conn.execute("UPDATE medicines SET provenance_kind = 'live' WHERE brand = 'Combiflam'")
+        conn.commit()
+    finally:
+        conn.close()
+    body = upcoming(rx_client)
+    by_name = {m["name"]: m for m in every_entry(body)}
+    assert by_name["Dolo 650"]["provenance_label"] == RECORDED
+    assert by_name["Pan 40"]["provenance_kind"] == "live" and by_name["Pan 40"]["provenance_label"] is None
+    assert by_name["Combiflam"]["provenance_label"] is None
+    assert body["provenance_notes"] == [RECORDED]
+
+    conn = connect(rx_env.db_path)
+    try:
+        conn.execute("UPDATE medicines SET provenance_kind = 'live'")
+        conn.commit()
+    finally:
+        conn.close()
+    assert upcoming(rx_client)["provenance_notes"] == []
+
+
+def test_combiflam_is_listed_as_when_needed_and_never_in_a_group(rx_client, rx_walk):
+    confirm_sample(rx_client, rx_walk, "printed")
+    body = upcoming(rx_client)
+    assert [(m["name"], m["line"]) for m in body["sos"]] == [("Combiflam", SOS_LINE)]
+    assert all("Combiflam" not in names(g) for g in body["groups"])
+    assert body["not_scheduled"] == []
+
+
+def _weekly_row(position, brand, **over):
+    row = {
+        "position": position, "brand": brand, "matched_brand": None, "generic_ingredients": None,
+        "strength": None, "form": "tablet", "dose_count": 1, "pattern_code": "1-0-0", "slots_json": "[]",
+        "food": None, "is_sos": 0, "unsupported_reason": None, "duration_days": None, "ongoing": 0,
+        "start_date": None, "end_date": None, "origin": "extracted", "original_json": "{}",
+    }
+    row.update(over)
+    return row
+
+
+def test_an_unsupported_medicine_is_not_scheduled_and_never_in_a_group(rx_client, rx_env):
+    from app.db.connection import connect
+    from app.rx import store
+
+    rx_id = start_sample(rx_client, "printed")["prescription_id"]
+    daily = _weekly_row(
+        1, "Dolo 650", slots_json='[["breakfast", 1]]', food="PC", start_date="2026-11-29", end_date="2026-12-05",
+    )
+    weekly = _weekly_row(2, "Alendronate 70", unsupported_reason="weekly")
+    conn = connect(rx_env.db_path)
+    try:
+        store.finalise(conn, rx_id, [daily, weekly], "2026-11-28T15:00:00+05:30")
+    finally:
+        conn.close()
+    body = upcoming(rx_client)
+    assert [(m["name"], m["line"]) for m in body["not_scheduled"]] == [("Alendronate 70", NOT_SCHEDULED_LINE)]
+    assert body["sos"] == []
+    assert all("Alendronate 70" not in names(g) for g in body["groups"])
+    assert names(body["groups"][0]) == ["Dolo 650"]
+    assert body["not_scheduled"][0]["provenance_label"] == HAND_WRITTEN
+
+
+def test_the_served_dashboard_modules_show_the_provenance_note(rx_client):
+    js = rx_client.get("/static/js/upcoming.js").text
+    assert "provenance_label" in js and "provenance_notes" in js and "provenance-note" in js
+    assert "mountUpcoming" in rx_client.get("/static/js/dashboard.js").text
+    css = rx_client.get("/static/css/app.css").text
+    assert ".provenance-note" in css and ".upcoming" in css

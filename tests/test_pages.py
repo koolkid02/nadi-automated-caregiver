@@ -27,7 +27,7 @@ def test_every_page_has_header_and_safe_title(client, path):
     assert "/static/js/app.js" in html
 
 
-@pytest.mark.parametrize("name", ["app", "header", "phone", "dashboard", "setup", "confirm", "voice_io"])
+@pytest.mark.parametrize("name", ["app", "header", "phone", "dashboard", "setup", "confirm", "voice_io", "upcoming"])
 def test_js_modules_are_served(client, name):
     res = client.get(f"/static/js/{name}.js")
     assert res.status_code == 200
