@@ -827,14 +827,23 @@
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:20.026270+00:00"
   },
-  "4cc52e3d0bec91e2": {
+  "7797bf7727b0707b": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "Augmentin 625 Duo, after food, for 5 days.",
+    "text": "Augmentin Duo, after food, for 5 days.",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-28T09:24:21.111822+00:00"
+    "generated_at": "2026-11-28T13:38:08.490440+00:00"
+  },
+  "aded6ef50c862bd3": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Which strength: 625?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T13:38:09.480275+00:00"
   },
   "289cb239ec12e996": {
     "phrase_id": "demo_line",
@@ -844,6 +853,15 @@
     "speaker": "priya",
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:21.901316+00:00"
+  },
+  "b3462c86fdee8b74": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Augmentin 625 Duo, one tablet, in the morning, at noon and at night, after food.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T13:38:11.251675+00:00"
   },
   "3f72cbdee5bd4e8c": {
     "phrase_id": "demo_line",
@@ -872,6 +890,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:25.674359+00:00"
   },
+  "1ef1468d3c0796ba": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Which strength: 40?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T13:38:11.852528+00:00"
+  },
   "218132b4c8377d7b": {
     "phrase_id": "demo_line",
     "lang": "en",
@@ -880,6 +907,15 @@
     "speaker": "priya",
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:26.880012+00:00"
+  },
+  "41fa39aba4c94c6b": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Pan-D, one capsule, in the morning, before food.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T13:38:13.040905+00:00"
   },
   "672451b25b4ab510": {
     "phrase_id": "demo_line",
@@ -1043,14 +1079,23 @@
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:48.638371+00:00"
   },
-  "d1001ca4d7c0d1c0": {
+  "55462035b3dda7f5": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "Augmentin 625 Duo, खाने के बाद, 5 दिन के लिए।",
+    "text": "Augmentin Duo, खाने के बाद, 5 दिन के लिए।",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-28T09:24:49.619996+00:00"
+    "generated_at": "2026-11-28T13:38:14.166956+00:00"
+  },
+  "179fb7917dc41a55": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "कौन सी स्ट्रेंथ है: 625?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T13:38:14.874646+00:00"
   },
   "0c0be983958b6384": {
     "phrase_id": "demo_line",
@@ -1060,6 +1105,15 @@
     "speaker": "ritu",
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:50.443895+00:00"
+  },
+  "6012225b0178e519": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Augmentin 625 Duo, एक गोली, सुबह, दोपहर में और रात में, खाने के बाद।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T13:38:16.317645+00:00"
   },
   "58a98ff0bb002084": {
     "phrase_id": "demo_line",
@@ -1088,6 +1142,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:53.776659+00:00"
   },
+  "54315152bcae95c4": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "कौन सी स्ट्रेंथ है: 40?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T13:38:16.814579+00:00"
+  },
   "132ab3df9aa0d163": {
     "phrase_id": "demo_line",
     "lang": "hi",
@@ -1096,6 +1159,15 @@
     "speaker": "ritu",
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:54.972612+00:00"
+  },
+  "0a878db865fb3ac9": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Pan-D, एक कैप्सूल, सुबह, खाने से पहले।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T13:38:17.714212+00:00"
   },
   "1cf6e21989e93512": {
     "phrase_id": "demo_line",
