@@ -1,0 +1,423 @@
+"""Photo upload and the background reading, through the API (plan 02-11: RX-01, RX-02, D-10, T-02-27, T-02-28).
+
+Document AI is played by httpx.MockTransport (or a fake provider): no network, no key. The vision provider is
+swapped into the running app, so the app itself stays in demo mode and no live TTS is ever reached.
+"""
+
+import asyncio
+import dataclasses
+import io
+import json
+import time
+from datetime import timedelta
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.db.connection import connect
+from app.main import create_app
+from app.providers.base import ProviderUnavailable
+from app.providers.sarvam.adapters import SarvamVisionProvider
+from app.rx import store, vision_job
+from app.rx.photo import MAX_PHOTO_BYTES, UNUSABLE_MESSAGE
+from app.rx.vision_job import run_extraction
+
+from tests.test_photo_prep import GPS_IFD, encode, gif_bytes, jpeg_with_exif, png_header_only
+
+RESULTS = {
+    "result": {
+        "medicines": [
+            {"brand": "Dolo 650", "strength": "650", "form": "tablet", "dose_count": 1, "pattern": "1-0-1", "food": "PC", "duration_days": 5},
+            {"brand": "Pan 40", "strength": "40 mg", "form": "tablet", "dose_count": 1, "pattern": "1-0-0", "food": "AC", "duration_days": 14},
+        ]
+    },
+    "annotations": {
+        "medicines": [
+            {name: {"confidence": 0.9} for name in ("brand", "strength", "form", "dose_count", "pattern", "food", "duration_days")},
+            {name: {"confidence": 0.8} for name in ("brand", "strength", "form", "dose_count", "pattern", "food", "duration_days")},
+        ]
+    },
+}
+
+
+class DocAI:
+    """Plays the Document AI job API: submit, one 'completed' status, results. Records every request."""
+
+    def __init__(self, results=RESULTS):
+        self.results = results
+        self.requests: list[httpx.Request] = []
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        path = request.url.path
+        if request.method == "POST" and path == "/doc-ai/v1/job/extract":
+            return httpx.Response(200, json={"job_id": "job-1", "status": "pending"})
+        if path.endswith("/status"):
+            return httpx.Response(200, json={"job_id": "job-1", "status": "completed"})
+        if path.endswith("/results"):
+            return httpx.Response(200, json=self.results)
+        return httpx.Response(404, json={"error": {"message": "not found"}})
+
+
+class FakeVision:
+    """A live provider that records what it was given and then answers, fails or sleeps."""
+
+    name = "fake-live"
+    live = True
+
+    def __init__(self, *, response=RESULTS, error=None, delay=0.0):
+        self.response, self.error, self.delay = response, error, delay
+        self.calls: list[bytes] = []
+
+    async def extract(self, *, sample_id=None, image_bytes=None):
+        self.calls.append(image_bytes)
+        if self.delay:
+            await asyncio.sleep(self.delay)
+        if self.error:
+            raise self.error
+        return self.response
+
+
+def swap_vision(client, provider):
+    client.app.state.providers = dataclasses.replace(client.app.state.providers, vision=provider)
+    return provider
+
+
+def upload(client, data, name="rx.jpg", type_="image/jpeg"):
+    return client.post("/api/rx/upload", files={"photo": (name, data, type_)})
+
+
+def wait_until_settled(client, rx_id, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        body = client.get(f"/api/rx/{rx_id}/extraction").json()
+        if body["state"] != "running":
+            return body
+        time.sleep(0.05)
+    raise AssertionError("the extraction never settled")
+
+
+def uploads_dir(env):
+    return env.nadi_runtime_dir / "uploads"
+
+
+def stored_photos(env):
+    folder = uploads_dir(env)
+    return sorted(folder.glob("*")) if folder.is_dir() else []
+
+
+def row_of(env, rx_id):
+    conn = connect(env.db_path)
+    try:
+        return dict(conn.execute("SELECT * FROM prescriptions WHERE id = ?", (rx_id,)).fetchone())
+    finally:
+        conn.close()
+
+
+@pytest.fixture
+def live_env(rx_env):
+    return rx_env.model_copy(update={"sarvam_api_key": "sk-test"})
+
+
+@pytest.fixture
+def docai_client(rx_open, live_env):
+    """A client whose vision provider is the real SarvamVisionProvider over a mocked Document AI."""
+    client = rx_open()
+    mock = DocAI()
+    swap_vision(client, SarvamVisionProvider(live_env, transport=httpx.MockTransport(mock.handler)))
+    client.docai = mock
+    return client
+
+
+# -- the tracer: photo in, confirmation flow out --------------------------------------------------
+
+
+def test_upload_to_confirmation_with_document_ai(docai_client, rx_env):
+    client = docai_client
+    res = upload(client, jpeg_with_exif())
+    assert res.status_code == 202, res.text
+    body = res.json()
+    rx_id = body["prescription_id"]
+    assert body["status"] == "extracting"
+    assert [s["phrase_id"] for s in body["say"]] == ["reading_photo"]
+    assert body["say"][0]["text"] == "I'm reading the prescription, this takes about a minute."
+    assert "audio_url" in body["say"][0]
+
+    settled = wait_until_settled(client, rx_id)
+    assert settled["state"] == "done" and settled["status"] == "confirming" and settled["error"] is None
+
+    turn = client.get(f"/api/rx/{rx_id}")
+    assert turn.status_code == 200, turn.text
+    turn = turn.json()
+    assert turn["status"] == "confirming" and turn["awaiting"] is not None
+    assert [m["title"] for m in turn["view"]["medicines"]] == ["Dolo 650", "Pan 40"]
+    assert turn["view"]["provenance_line"] == "Read by Sarvam Document AI from your photo"
+    assert turn["view"]["photo_url"] == f"/api/rx/{rx_id}/photo"
+    assert client.get(turn["view"]["photo_url"]).headers["content-type"] == "image/jpeg"
+    row = row_of(rx_env, rx_id)
+    assert row["source"] == "upload" and row["provenance_kind"] == "live" and row["status"] == "confirming"
+
+    # Document AI got the cleaned photo: one submit, a status poll, the results (no other call).
+    assert [(r.method, r.url.path) for r in client.docai.requests] == [
+        ("POST", "/doc-ai/v1/job/extract"),
+        ("GET", "/doc-ai/v1/job/job-1/status"),
+        ("GET", "/doc-ai/v1/job/job-1/results"),
+    ]
+
+    # The same flow as a sample from here on: the page finds it again after a reload.
+    active = client.get("/api/rx/active")
+    assert active.status_code == 200 and active.json()["prescription_id"] == rx_id
+
+
+def test_every_field_keeps_its_confidence(docai_client):
+    client = docai_client
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    wait_until_settled(client, rx_id)
+    first = client.get(f"/api/rx/{rx_id}").json()["view"]["medicines"][0]
+    assert first["fields"]["brand"]["value"] == "Dolo 650"
+    assert first["fields"]["brand"]["confidence"] == 0.9
+
+
+def test_the_stored_photo_has_no_exif_and_is_at_most_2000_px(docai_client, rx_env):
+    source = jpeg_with_exif()
+    assert dict(Image.open(io.BytesIO(source)).getexif().get_ifd(GPS_IFD))
+    rx_id = upload(docai_client, source).json()["prescription_id"]
+    wait_until_settled(docai_client, rx_id)
+    path = store.photo_path(rx_env, rx_id)
+    stored = path.read_bytes()
+    image = Image.open(io.BytesIO(stored))
+    assert image.format == "JPEG" and max(image.size) <= 2000 and image.size == (1333, 2000)
+    assert len(image.getexif()) == 0 and b"Exif" not in stored
+    assert stored != source  # the original bytes are never what is stored
+    assert stored == docai_client.get(f"/api/rx/{rx_id}/photo").content
+
+
+def test_what_document_ai_receives_is_the_cleaned_photo(rx_open, live_env, rx_env):
+    client = rx_open()
+    fake = swap_vision(client, FakeVision())
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    wait_until_settled(client, rx_id)
+    assert len(fake.calls) == 1
+    assert fake.calls[0] == store.photo_path(rx_env, rx_id).read_bytes()
+    assert len(Image.open(io.BytesIO(fake.calls[0])).getexif()) == 0
+
+
+def test_a_failed_read_ends_failed_with_the_vision_failed_line(rx_open):
+    client = rx_open()
+    swap_vision(client, FakeVision(error=ProviderUnavailable("no")))
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    settled = wait_until_settled(client, rx_id)
+    assert settled["state"] == "failed" and settled["error"] == "provider_error"
+    assert [s["phrase_id"] for s in settled["say"]] == ["vision_failed"]
+    assert settled["options"] == []
+    # The page can still show something sensible for it.
+    view = client.get(f"/api/rx/{rx_id}").json()
+    assert view["status"] == "failed" and view["awaiting"] is None
+
+
+@pytest.mark.parametrize(
+    "response",
+    [{}, {"result": {"medicines": []}}, {"result": {"medicines": [{"brand": None}, {"brand": "  "}]}}, "not json"],
+    ids=["empty", "no-medicines", "no-brand", "garbage"],
+)
+def test_nothing_readable_ends_failed_unreadable(rx_open, response):
+    client = rx_open()
+    swap_vision(client, FakeVision(response=response))
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    settled = wait_until_settled(client, rx_id)
+    assert settled["state"] == "failed" and settled["error"] == "unreadable"
+
+
+def test_a_brandless_row_is_dropped_but_the_rest_are_kept(rx_open):
+    client = rx_open()
+    rows = [{"brand": None, "pattern": "1-0-1"}, *RESULTS["result"]["medicines"]]
+    swap_vision(client, FakeVision(response={"result": {"medicines": rows}}))
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    wait_until_settled(client, rx_id)
+    assert [m["title"] for m in client.get(f"/api/rx/{rx_id}").json()["view"]["medicines"]] == ["Dolo 650", "Pan 40"]
+
+
+# -- the 90 second hard timeout (D-10) -----------------------------------------------------------
+
+
+def test_the_hard_timeout_is_90_seconds_and_polling_is_2_5():
+    assert vision_job.HARD_TIMEOUT_SECONDS == 90
+    import inspect
+
+    from app.providers.sarvam.docai import run_extract
+
+    assert inspect.signature(run_extract).parameters["poll_seconds"].default == 2.5
+    assert inspect.signature(run_extract).parameters["timeout_seconds"].default == 90
+
+
+def test_a_provider_slower_than_the_budget_ends_failed_timeout(rx_open, monkeypatch):
+    monkeypatch.setattr(vision_job, "HARD_TIMEOUT_SECONDS", 0.3)  # the 90 s mark, shrunk for the test
+    client = rx_open()
+    slow = swap_vision(client, FakeVision(delay=30))
+    started = time.monotonic()
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    settled = wait_until_settled(client, rx_id)
+    assert settled["state"] == "failed" and settled["error"] == "timeout"
+    assert time.monotonic() - started < 5  # the provider was cut off, not waited for
+    assert len(slow.calls) == 1  # and never retried after the timeout
+    assert [s["phrase_id"] for s in settled["say"]] == ["vision_failed"]
+
+
+def test_the_budget_counts_from_the_upload_not_from_the_job_start(rx_open, rx_env):
+    client = rx_open()
+    fake = swap_vision(client, FakeVision())
+    state = client.app.state
+    rx_id = "a" * 32
+    store.photo_path(rx_env, rx_id).parent.mkdir(parents=True, exist_ok=True)
+    store.photo_path(rx_env, rx_id).write_bytes(encode(Image.new("RGB", (30, 30)), "JPEG"))
+    conn = connect(rx_env.db_path)
+    try:
+        created = (state.clock.now() - timedelta(seconds=100)).isoformat()  # already past 90 s
+        store.create_extracting(conn, rx_id=rx_id, patient_id=1, photo_name=f"{rx_id}.jpg", now_iso=created)
+    finally:
+        conn.close()
+    asyncio.run(run_extraction(state, rx_id))
+    assert fake.calls == []  # no budget left: Document AI was never asked
+    assert row_of(rx_env, rx_id)["status"] == "failed" and row_of(rx_env, rx_id)["extraction_error"] == "timeout"
+
+
+def test_a_result_for_an_abandoned_prescription_is_discarded(rx_open, rx_env):
+    client = rx_open()
+    swap_vision(client, FakeVision(delay=0.5))
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    assert client.post(f"/api/rx/{rx_id}/abandon").status_code == 200
+    time.sleep(1.0)
+    row = row_of(rx_env, rx_id)
+    assert row["status"] == "abandoned" and row["session_json"] is None
+    assert not store.photo_path(rx_env, rx_id).exists()
+
+
+def test_a_new_upload_abandons_the_one_still_being_read(rx_open, rx_env):
+    client = rx_open()
+    swap_vision(client, FakeVision(delay=0.3))
+    first = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    second = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    assert row_of(rx_env, first)["status"] == "abandoned"
+    assert not store.photo_path(rx_env, first).exists()
+    assert wait_until_settled(client, second)["state"] == "done"
+    assert client.get(f"/api/rx/{first}/extraction").json()["state"] == "abandoned"
+
+
+def test_confirming_deletes_the_uploaded_photo(rx_open, rx_env, rx_walk):
+    client = rx_open()
+    swap_vision(client, FakeVision())
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    wait_until_settled(client, rx_id)
+    assert store.photo_path(rx_env, rx_id).is_file()
+    turn = rx_walk(client, client.get(f"/api/rx/{rx_id}").json())
+    assert client.post(f"/api/rx/{rx_id}/confirm", json={"expected_version": turn["version"]}).status_code == 200
+    assert not store.photo_path(rx_env, rx_id).exists()
+    assert row_of(rx_env, rx_id)["photo_deleted_at"] is not None
+
+
+# -- the gates: demo mode, profile, size, type (Task 2) --------------------------------------------
+
+
+def test_demo_mode_stores_and_reads_nothing(rx_open, rx_env):
+    client = rx_open()  # RecordedVisionProvider: not live
+    res = upload(client, jpeg_with_exif())
+    assert res.status_code == 200
+    assert res.json()["status"] == "demo" and res.json()["message"]
+    assert stored_photos(rx_env) == []
+
+
+def test_no_profile_is_a_409(rx_env):
+    with TestClient(create_app(rx_env)) as client:
+        swap_vision(client, FakeVision())
+        assert upload(client, jpeg_with_exif()).status_code == 409
+    assert stored_photos(rx_env) == []
+
+
+@pytest.mark.parametrize(
+    "data",
+    [b"", b"just some text", gif_bytes(), b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"\x00" * 64, png_header_only(9000, 9000)],
+    ids=["empty", "text", "gif", "heic", "pixel-bomb"],
+)
+def test_unusable_uploads_are_415_and_nothing_is_written(rx_open, rx_env, data):
+    client = rx_open()
+    fake = swap_vision(client, FakeVision())
+    res = upload(client, data, name="rx.jpg", type_="image/jpeg")  # the declared type is never trusted
+    assert res.status_code == 415
+    assert res.json()["detail"] == UNUSABLE_MESSAGE == "Please use a JPEG or PNG photo"
+    assert stored_photos(rx_env) == [] and fake.calls == []
+
+
+def test_a_bad_upload_does_not_abandon_the_open_prescription(rx_open, rx_env):
+    client = rx_open()
+    swap_vision(client, FakeVision())
+    good = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    wait_until_settled(client, good)
+    assert upload(client, b"not a photo").status_code == 415
+    assert row_of(rx_env, good)["status"] == "confirming" and store.photo_path(rx_env, good).is_file()
+
+
+def test_a_png_is_accepted_and_stored_as_jpeg(rx_open, rx_env):
+    client = rx_open()
+    swap_vision(client, FakeVision())
+    png = encode(Image.new("RGB", (300, 200), (120, 130, 140)), "PNG")
+    res = upload(client, png, name="rx.png", type_="image/png")
+    assert res.status_code == 202
+    stored = store.photo_path(rx_env, res.json()["prescription_id"]).read_bytes()
+    assert stored[:2] == b"\xff\xd8" and Image.open(io.BytesIO(stored)).format == "JPEG"
+
+
+def test_a_missing_content_length_is_411(rx_open, rx_env):
+    client = rx_open()
+    swap_vision(client, FakeVision())
+    res = client.post("/api/rx/upload", content=iter([b"--x\r\n", b"--x--\r\n"]), headers={"content-type": "multipart/form-data; boundary=x"})
+    assert res.status_code == 411
+    assert stored_photos(rx_env) == []
+
+
+def test_an_oversized_declared_body_is_413_before_the_form_is_parsed(rx_open, rx_env, monkeypatch):
+    client = rx_open()
+    fake = swap_vision(client, FakeVision())
+
+    async def never(self, *args, **kwargs):
+        raise AssertionError("the form must not be parsed for an oversized body")
+
+    monkeypatch.setattr("starlette.requests.Request.form", never)
+    res = client.post(
+        "/api/rx/upload",
+        content=b"x",
+        headers={"content-type": "multipart/form-data; boundary=x", "content-length": str(MAX_PHOTO_BYTES + 64 * 1024 + 1)},
+    )
+    assert res.status_code == 413
+    assert stored_photos(rx_env) == [] and fake.calls == []
+
+
+def test_an_oversized_photo_part_is_413(rx_open, rx_env):
+    client = rx_open()
+    swap_vision(client, FakeVision())
+    res = upload(client, b"\xff\xd8" + b"0" * (MAX_PHOTO_BYTES + 10))
+    assert res.status_code == 413
+    assert stored_photos(rx_env) == []
+
+
+def test_the_photo_field_is_required(rx_open):
+    client = rx_open()
+    swap_vision(client, FakeVision())
+    res = client.post("/api/rx/upload", files={"other": ("a.jpg", b"x", "image/jpeg")})
+    assert res.status_code == 422
+
+
+def test_the_extraction_route_checks_the_id(rx_open):
+    client = rx_open()
+    assert client.get("/api/rx/not-an-id/extraction").status_code == 404
+    assert client.get(f"/api/rx/{'b' * 32}/extraction").status_code == 404
+
+
+def test_nothing_about_the_response_is_stored(rx_open, rx_env):
+    client = rx_open()
+    swap_vision(client, FakeVision())
+    rx_id = upload(client, jpeg_with_exif()).json()["prescription_id"]
+    wait_until_settled(client, rx_id)
+    row = row_of(rx_env, rx_id)
+    assert "annotations" not in json.dumps(row)  # the session holds fields, never the raw provider response

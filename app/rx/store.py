@@ -68,6 +68,57 @@ def create_prescription(
     conn.commit()
 
 
+def create_extracting(
+    conn: sqlite3.Connection, *, rx_id: str, patient_id: int, photo_name: str, now_iso: str
+) -> None:
+    """Insert an uploaded photo's prescription: status 'extracting', no session yet, provenance 'live'."""
+    create_prescription(
+        conn,
+        rx_id=rx_id,
+        patient_id=patient_id,
+        source="upload",
+        sample_id=None,
+        provenance_kind="live",
+        session=None,
+        photo_name=photo_name,
+        now_iso=now_iso,
+    )
+
+
+def set_extraction_result(conn: sqlite3.Connection, rx_id: str, session: Session, now_iso: str) -> bool:
+    """Save the first session of a read photo and move it to 'confirming'. False if it is no longer extracting.
+
+    A prescription the caregiver abandoned (or that a restart marked failed) while Document AI worked is left
+    exactly as it is.
+    """
+    check_id(rx_id)
+    payload = session.model_copy(update={"version": 0}).model_dump_json()
+    _begin(conn)
+    try:
+        cursor = conn.execute(
+            "UPDATE prescriptions SET session_json = ?, version = 0, status = 'confirming', extraction_error = NULL, "
+            "updated_at = ? WHERE id = ? AND status = 'extracting'",
+            (payload, now_iso, rx_id),
+        )
+        conn.commit()
+        return cursor.rowcount == 1
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def set_extraction_failed(conn: sqlite3.Connection, rx_id: str, code: str, now_iso: str) -> bool:
+    """Mark an extracting prescription failed with a short code (never provider text). False if it moved on."""
+    check_id(rx_id)
+    cursor = conn.execute(
+        "UPDATE prescriptions SET status = 'failed', extraction_error = ?, updated_at = ? "
+        "WHERE id = ? AND status = 'extracting'",
+        (code, now_iso, rx_id),
+    )
+    conn.commit()
+    return cursor.rowcount == 1
+
+
 def load_session(conn: sqlite3.Connection, rx_id: str) -> Session | None:
     """The saved session (version taken from the column), or None when there is no such session yet."""
     check_id(rx_id)

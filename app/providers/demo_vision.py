@@ -28,6 +28,7 @@ class NotASampleError(Exception):
 
 class RecordedVisionProvider:
     name = "recorded"
+    live = False
 
     def __init__(self, data_dir: Path | str) -> None:
         self.data_dir = Path(data_dir)

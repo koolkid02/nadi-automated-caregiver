@@ -28,6 +28,7 @@ class _SarvamBase:
 
 class SarvamVisionProvider(_SarvamBase):
     name = "sarvam-docai"
+    live = True
 
     async def extract(self, *, sample_id: str | None = None, image_bytes: bytes | None = None):
         # sample_id means nothing live: only real image bytes go to Document AI.

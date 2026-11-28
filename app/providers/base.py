@@ -16,8 +16,14 @@ class ProviderUnavailable(Exception):
     """The capability is switched off in this build or has no key."""
 
 
+class VisionTimeout(Exception):
+    """Document AI did not finish inside the time we gave it."""
+
+
 class VisionProvider(Protocol):
     name: str
+    # True when this provider can read a new photo (the recorded demo provider only knows the three samples).
+    live: bool
 
     async def extract(self, *, sample_id: str | None = None, image_bytes: bytes | None = None) -> Any: ...
 

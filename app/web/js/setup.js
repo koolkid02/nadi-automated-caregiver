@@ -1,5 +1,6 @@
 // Patient profile form. DOM is built with createElement/textContent/input.value only.
 import { mountSamples } from "./samples.js";
+import { mountUpload } from "./upload.js";
 
 const DEFAULT_TIMES = { breakfast: "08:00", lunch: "13:30", dinner: "20:30", bedtime: "22:00" };
 
@@ -96,18 +97,21 @@ export function mountSetup(el) {
   status.setAttribute("aria-live", "polite");
   form.append(save, status);
 
-  // Profile form lives in a card; the sample viewer mounts in #samples-section.
+  // Profile form lives in a card; the upload card mounts in #upload-section and the sample viewer in #samples-section.
   const card = document.createElement("section");
   card.className = "card";
   const heading = document.createElement("h2");
   heading.textContent = "Patient profile";
   card.append(heading, form);
+  const upload = document.createElement("section");
+  upload.id = "upload-section";
   const samples = document.createElement("section");
   samples.id = "samples-section";
   const stack = document.createElement("div");
   stack.className = "stack";
-  stack.append(card, samples);
+  stack.append(card, upload, samples);
   el.append(stack);
+  mountUpload(upload);
   mountSamples(samples);
 
   function clearErrors() {
