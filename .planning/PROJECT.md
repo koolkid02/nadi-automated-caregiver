@@ -10,7 +10,9 @@ Built for the Wispr Flow hackathon, by voice with Wispr Flow.
 
 ## Core Value
 
-**Photo → voice confirmation → schedule.** A caregiver photographs an Indian prescription, Nadi reads each medicine back aloud in Hindi or English, the caregiver confirms or corrects by voice, and a correct schedule comes out. If everything else is cut, this must work end to end.
+**Never miss a dose: a simple chat setup, then Nadi calls at the right times.** The patient or caregiver sends the prescription (photo or typed text) in a chat; Nadi replies with one plan ("These are the times I will call you"), asks only about items it is not sure of, and one tap confirms. Nadi then calls the patient at each dose time, records "taken", calls back once on "not yet", and alerts the caregiver when doses are missed. If everything else is cut, chat setup → plan → reminder call → "taken" must work end to end.
+
+*Changed 2026-11-28 after Phase 2 (user + doctor feedback): setup must be easy; reading every medicine aloud during setup was too heavy. Explaining each medicine moves to the welcome call. The Phase 2 engine (extraction, matching, doubt rules, schedule, parser, PII scrub) is reused.*
 
 ## Business Context
 
@@ -126,7 +128,9 @@ Built for the Wispr Flow hackathon, by voice with Wispr Flow.
 | Two consent boxes + welcome-call agreement + opt-out intent | Research P13; patient's own "no" is honoured | — Pending |
 | Warning reply: "Please see a doctor right now. If it is serious, call 108." | User decision | — Pending |
 | Drop spaCy `en_core_web_sm`; Presidio with no NLP model | India PII checks are pattern-based; faster build and startup | — Pending |
-| Cut order if short (Phase 3): real telephony → caregiver query → days left | Protect core value | — Pending |
+| Cut order if short (Phase 3): real telephony → caregiver query → days left | Protect core value | — Superseded 2026-11-28 |
+| Setup is a chat, not a read-aloud page; reminders are the core value (2026-11-28) | User and a practising doctor: setup must be easy; doctors write and draw on paper, so the photo stays the entry point; trust depends on good transcription, so Nadi still asks about doubtful items only | — Pending |
+| Phase 3 slimmed to calls + alerts; Ask Nadi and meal small-talk deferred to v2 (2026-11-28) | Focus on taking medicines on time; keep Phase 3 small for the Mon 2 PM freeze | — Pending |
 
 ## Evolution
 

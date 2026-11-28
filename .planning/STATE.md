@@ -4,12 +4,12 @@ current_phase: 02
 current_phase_name: Setup Flow
 status: verifying
 stopped_at: Completed 02-13-PLAN.md
-last_updated: "2026-11-28T09:28:08.775Z"
+last_updated: "2026-11-28T17:39:39.889Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: cdd578a225aee10a93dade9816f84317b3326e8a
+state_head: b38832e2dad2f2cf97df83fd8ed2fb53841fd877
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 0
   total_plans: 20
   completed_plans: 20
@@ -157,6 +157,10 @@ None yet.
 - [Phase 3] Densest phase (26 requirements in one day); cut order ASK-08, then ASK-07
 - [Phase 4] Hindi phrase and warning-word lists are not native-reviewed; label this in the README unless reviewed
 - Code freeze Mon 30 Nov, 2 PM IST; deadline 11:59 PM IST
+
+### Roadmap Evolution
+
+- Phase 2.1 inserted after Phase 2: User pivot after Phase 2: setup moves from read-aloud page to a simple chat that sends back the call plan; reminders become the core value (URGENT)
 
 ## Deferred Items
 

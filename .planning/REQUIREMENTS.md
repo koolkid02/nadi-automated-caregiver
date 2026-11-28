@@ -49,17 +49,21 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [x] **SCHED-05**: Unsupported patterns (weekly, tapering, insulin, drops, syrups) are flagged "I can't schedule this — please ask your doctor or pharmacist", never defaulted to daily
 - [x] **SCHED-06**: The schedule engine passes unit tests from a hand-written expectation table, including a UTC container clock
 
+### Chat Setup (added 2026-11-28)
+
+- [ ] **SETUP-01**: The patient or caregiver sets up Nadi in a text chat on the simulated phone by sending a prescription photo or typing the medicines as a message
+- [ ] **SETUP-02**: Nadi replies with one plan message listing each call time and the medicines due at it ("These are the times I will call you"), in the profile language
+- [ ] **SETUP-03**: Only doubtful items (low confidence, unmatched, sound-alike, missing duration, unsupported) are asked, one at a time, as one-tap quick replies a bare "yes" cannot pass; confident items are not read out
+- [ ] **SETUP-04**: One tap ("Looks good") confirms the plan and creates the schedule; the photo is deleted
+- [ ] **SETUP-05**: Time travel is shown only inside a clearly labelled "Demo controls" panel, never as a product control
+
 ### Calls
 
 - [ ] **CALL-01**: Patient receives calls on a simulated phone in the browser: it rings, patient taps Answer, Nadi speaks, patient replies by voice or tap
 - [ ] **CALL-02**: Welcome call: Nadi says it is an automated assistant set up by the family and asks the patient to agree before naming any medicine; "no" stops all calls and notifies the caregiver
 - [ ] **CALL-03**: After the patient agrees, the welcome call lists each medicine with plain timing and a safe purpose ("as advised by your doctor" for sensitive or multi-use medicines), and explains dose calls and that the patient can ask Nadi any time
-- [ ] **CALL-04**: Meal check-in is conversational: "Did you have your lunch?", then "What did you have?", then a warm scripted reply (prewritten templates, never LLM-generated)
-- [ ] **CALL-05**: If the patient has not eaten, Nadi reads out any before-food medicines to take now, says "Have your lunch, I'll call you again in 30 minutes", and calls back once 30 minutes later
-- [ ] **CALL-06**: If the patient has eaten, Nadi says to take the after-food medicines in 30 minutes and calls 30 minutes later to remind them and collect "taken"
 - [ ] **CALL-07**: A dose call names each medicine due, how many to take, and the food relation; "taken" gets "Thank you" and is recorded
 - [ ] **CALL-08**: "Not yet" during a dose call gets one re-call after 15 minutes
-- [ ] **CALL-09**: "Which one?" gets a description (brand and generic); "repeat" repeats the last message
 - [ ] **CALL-10**: Silence or an unclear reply is never recorded as taken; after 2 unclear replies Nadi offers tap buttons
 - [ ] **CALL-11**: Patient can say "stop calling me" / "band karo" to stop all calls, and the caregiver is notified
 
@@ -67,19 +71,6 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 - [ ] **ESC-01**: A dose slot counts as missed when the dose call and its re-call both end without "taken"; a "not eaten yet" call-back does not count as a miss
 - [ ] **ESC-02**: Two consecutive missed slots raise one caregiver alert per incident (dashboard alert plus a simulated caregiver notification)
-
-### Ask Nadi
-
-- [ ] **ASK-01**: Patient or caregiver can open Ask Nadi any time and ask by voice, or by typing as a fallback
-- [ ] **ASK-02**: "Which tablet now?" gets the medicines due now or next, with the food relation
-- [ ] **ASK-03**: "Read me the strip": the user says or types the brand on the strip, Nadi repeats what it heard, then answers "Yes, this is your morning tablet before breakfast", "Not due now" or "This is not on your prescription — please show your chemist"; only an exact name match counts as yes
-- [ ] **ASK-04**: "Before or after food?" is answered from the schedule
-- [ ] **ASK-05**: "What is it for?" is answered with safe wording from `drugs.csv` ("as advised by your doctor" for sensitive medicines)
-- [ ] **ASK-06**: "I took it" records the current dose as taken
-- [ ] **ASK-07**: "How many days left?" is answered per medicine *(cut if behind)*
-- [ ] **ASK-08**: Caregiver can ask "Did Amma take her medicines today?" and hears today's confirmed and pending doses *(cut if behind)*
-- [ ] **ASK-09**: Out-of-scope questions (missed dose, side effects, stopping, other medicines) get "Please ask your doctor or pharmacist."
-- [ ] **ASK-10**: Intents are matched with per-language phrase lists first, and with an LLM limited to a fixed intent list only as a live-mode fallback; every spoken answer is a template filled from the prescription and schedule
 
 ### Safety & Privacy
 
@@ -125,6 +116,23 @@ Deferred. Tracked but not in the current roadmap.
 
 - **CALL-12**: Automated-assistant disclosure on every call, not only the welcome call
 - **CALL-13**: Configurable number of "not eaten yet" call-backs
+
+### Calls and Ask Nadi (deferred from v1)
+
+- **CALL-04**: Meal check-in is conversational: "Did you have your lunch?", then "What did you have?", then a warm scripted reply (prewritten templates, never LLM-generated) *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **CALL-05**: If the patient has not eaten, Nadi reads out any before-food medicines to take now, says "Have your lunch, I'll call you again in 30 minutes", and calls back once 30 minutes later *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **CALL-06**: If the patient has eaten, Nadi says to take the after-food medicines in 30 minutes and calls 30 minutes later to remind them and collect "taken" *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **CALL-09**: "Which one?" gets a description (brand and generic); "repeat" repeats the last message *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-01**: Patient or caregiver can open Ask Nadi any time and ask by voice, or by typing as a fallback *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-02**: "Which tablet now?" gets the medicines due now or next, with the food relation *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-03**: "Read me the strip": the user says or types the brand on the strip, Nadi repeats what it heard, then answers "Yes, this is your morning tablet before breakfast", "Not due now" or "This is not on your prescription — please show your chemist"; only an exact name match counts as yes *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-04**: "Before or after food?" is answered from the schedule *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-05**: "What is it for?" is answered with safe wording from `drugs.csv` ("as advised by your doctor" for sensitive medicines) *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-06**: "I took it" records the current dose as taken *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-07**: "How many days left?" is answered per medicine *(cut if behind)* *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-08**: Caregiver can ask "Did Amma take her medicines today?" and hears today's confirmed and pending doses *(cut if behind)* *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-09**: Out-of-scope questions (missed dose, side effects, stopping, other medicines) get "Please ask your doctor or pharmacist." *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
+- **ASK-10**: Intents are matched with per-language phrase lists first, and with an LLM limited to a fixed intent list only as a live-mode fallback; every spoken answer is a template filled from the prescription and schedule *(deferred 2026-11-28: Phase 3 slimmed to calls + alerts)*
 
 ### Dashboard
 
@@ -184,29 +192,34 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SCHED-04 | Phase 2 | Complete |
 | SCHED-05 | Phase 2 | Complete |
 | SCHED-06 | Phase 2 | Complete |
+| SETUP-01 | Phase 2.1 | Pending |
+| SETUP-02 | Phase 2.1 | Pending |
+| SETUP-03 | Phase 2.1 | Pending |
+| SETUP-04 | Phase 2.1 | Pending |
+| SETUP-05 | Phase 2.1 | Pending |
 | CALL-01 | Phase 1 | Pending |
 | CALL-02 | Phase 3 | Pending |
 | CALL-03 | Phase 3 | Pending |
-| CALL-04 | Phase 3 | Pending |
-| CALL-05 | Phase 3 | Pending |
-| CALL-06 | Phase 3 | Pending |
+| CALL-04 | v2 (deferred) | Deferred |
+| CALL-05 | v2 (deferred) | Deferred |
+| CALL-06 | v2 (deferred) | Deferred |
 | CALL-07 | Phase 3 | Pending |
 | CALL-08 | Phase 3 | Pending |
-| CALL-09 | Phase 3 | Pending |
+| CALL-09 | v2 (deferred) | Deferred |
 | CALL-10 | Phase 3 | Pending |
 | CALL-11 | Phase 3 | Pending |
 | ESC-01 | Phase 3 | Pending |
 | ESC-02 | Phase 3 | Pending |
-| ASK-01 | Phase 3 | Pending |
-| ASK-02 | Phase 3 | Pending |
-| ASK-03 | Phase 3 | Pending |
-| ASK-04 | Phase 3 | Pending |
-| ASK-05 | Phase 3 | Pending |
-| ASK-06 | Phase 3 | Pending |
-| ASK-07 | Phase 3 | Pending |
-| ASK-08 | Phase 3 | Pending |
-| ASK-09 | Phase 3 | Pending |
-| ASK-10 | Phase 3 | Pending |
+| ASK-01 | v2 (deferred) | Deferred |
+| ASK-02 | v2 (deferred) | Deferred |
+| ASK-03 | v2 (deferred) | Deferred |
+| ASK-04 | v2 (deferred) | Deferred |
+| ASK-05 | v2 (deferred) | Deferred |
+| ASK-06 | v2 (deferred) | Deferred |
+| ASK-07 | v2 (deferred) | Deferred |
+| ASK-08 | v2 (deferred) | Deferred |
+| ASK-09 | v2 (deferred) | Deferred |
+| ASK-10 | v2 (deferred) | Deferred |
 | SAFE-01 | Phase 3 | Pending |
 | SAFE-02 | Phase 2 | Complete |
 | VOICE-01 | Phase 2 | Complete |

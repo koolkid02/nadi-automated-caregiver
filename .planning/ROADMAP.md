@@ -14,7 +14,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [ ] **Phase 1: Skeleton + Demo Mode** - A no-keys `docker compose up` opens "Nadi — demo mode" with profile, sample prescriptions, time travel and a simulated phone that rings (Fri 27 Nov)
 - [ ] **Phase 2: Setup Flow** - Photo to matched medicines to voice read-back and correction to a confirmed, unit-tested schedule (Sat 28 Nov)
-- [ ] **Phase 3: Calls, Ask Nadi & Dashboard** - Welcome, meal check-in and dose calls in English and Hindi, escalation, Ask Nadi, warning words and the caregiver dashboard (Sun 29 Nov)
+- [ ] **Phase 2.1: Chat Setup** (INSERTED) - Prescription photo or typed text in a chat, one plan message with the call times, doubtful items only, one tap to confirm (Sat 28 – Sun 29 Nov)
+- [ ] **Phase 3: Reminder Calls & Alerts** - Welcome call that explains each medicine, dose calls with taken / not yet and one re-call, missed-dose alert, warning words, today's doses on the dashboard (Sun 29 Nov)
 - [ ] **Phase 4: Ship** - Eval script, README, claims table and a fresh-clone test before the 2 PM IST code freeze (Mon 30 Nov)
 
 ## Phase Details
@@ -89,19 +90,35 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] 02-13-PLAN.md — Demo audio and composition spot-check (developer checkpoint), Phase 2 smoke and fresh-clone proof (wave 9)
 **UI hint**: yes
 
-### Phase 3: Calls, Ask Nadi & Dashboard
-**Goal**: The patient gets safe, warm calls in English or Hindi at the right times and can ask Nadi about this prescription any time; the caregiver sees what was confirmed and is alerted when doses are missed or a warning symptom is mentioned
+### Phase 2.1: Chat Setup (INSERTED)
+**Goal**: Setup is easy: the patient or caregiver sends the prescription (photo or typed text) in a chat on the simulated phone, Nadi replies with one plan message saying when it will call and for which medicines, asks only about items it is not sure of, and one tap starts the reminders
+**Why inserted**: User and doctor feedback after Phase 2 (2026-11-28): the read-aloud confirmation page made setup heavy and could make a patient wary; doctors write and draw on paper, so the photo stays the entry point, and trust depends on good transcription, so doubtful items are still asked. Reuses the Phase 2 engine (extraction, matcher, doubt policy, schedule engine, utterance parser, PII scrub, photo lifecycle).
 **Mode:** mvp
 **Depends on**: Phase 2
-**Target day**: Sun 29 Nov
-**Requirements**: CALL-02, CALL-03, CALL-04, CALL-05, CALL-06, CALL-07, CALL-08, CALL-09, CALL-10, CALL-11, ESC-01, ESC-02, ASK-01, ASK-02, ASK-03, ASK-04, ASK-05, ASK-06, ASK-07, ASK-08, ASK-09, ASK-10, SAFE-01, DASH-01, DASH-03, INFRA-04
+**Target day**: Sat 28 – Sun 29 Nov
+**Requirements**: SETUP-01, SETUP-02, SETUP-03, SETUP-04, SETUP-05
 **Success Criteria** (what must be TRUE):
-  1. After the schedule is confirmed, the patient's phone rings with the welcome call: Nadi says it is an automated assistant set up by the family and asks the patient to agree before naming any medicine; "yes" leads to each medicine with plain timing and a safe purpose plus how dose calls and Ask Nadi work, while "no" (or later "stop calling me" / "band karo") stops all calls and notifies the caregiver
-  2. Time-travelling to a meal slot rings a conversational check-in ("Did you have your lunch?", then "What did you have?", then a warm scripted reply); "not eaten" reads out any before-food medicines and calls back once 30 minutes later, "eaten" leads to a dose call 30 minutes later that names each medicine due, how many to take and the food relation, and "taken" gets "Thank you" and is recorded
-  3. On a dose call, "not yet" gets one re-call after 15 minutes, "which one?" gets the brand and generic, "repeat" repeats, silence or an unclear reply is never recorded as taken (after 2 unclear replies tap buttons appear), and any warning word (breathing trouble, chest pain, swelling, bleeding, fainting) in any call or in Ask Nadi gets "Please see a doctor right now. If it is serious, call 108." plus a caregiver alert and a dashboard flag
-  4. The caregiver dashboard shows today's doses as "confirmed by patient on call", pending, missed or no response, and alerts that can be acknowledged; two missed slots in a row (dose call and re-call both ending without "taken") raise exactly one alert, and after a container restart nothing is lost and no call rings twice
-  5. In Ask Nadi, by voice or typing, the patient gets template answers from this prescription to "which tablet now?", "read me the strip" (Nadi repeats the brand it heard; only an exact match is "yes"), "before or after food?", "what is it for?", "I took it" and "how many days left?"; the caregiver can ask "Did Amma take her medicines today?"; anything else (missed dose, side effects, stopping, other medicines) gets "Please ask your doctor or pharmacist." (phrase lists first; the LLM only picks from the fixed intent list, live mode only)
-**Cut order if short**: ASK-08 (caregiver query) first, then ASK-07 (days left)
+  1. On the phone, a chat lets the patient or caregiver send a prescription photo or type the medicines; demo mode can send one of the 3 samples with one tap
+  2. Nadi answers with one plan message: each call time (IST) and the medicines due at it, in English or Hindi, e.g. "I will call you at 7:30 for Pan 40 (before breakfast) and at 8:30 for Dolo 650 (after breakfast)"
+  3. Only doubtful items are asked, one at a time, as one-tap quick replies; a bare "yes" never passes a doubt; confident items are not read out one by one
+  4. "Looks good" saves the schedule, deletes the photo and shows the dashboard's upcoming doses; nothing is ever guessed or defaulted to daily
+  5. Time travel lives only in a labelled "Demo controls" panel; the no-key fresh clone runs chat setup → plan → schedule end to end
+**Plans**: TBD (run /gsd-plan-phase 2.1)
+**UI hint**: yes
+
+### Phase 3: Reminder Calls & Alerts
+**Goal**: After setup the patient never misses a dose: Nadi calls once to explain each medicine, then calls at each dose time, records "taken", calls back once on "not yet", and alerts the caregiver when doses are missed or a warning symptom is mentioned
+**Mode:** mvp
+**Depends on**: Phase 2.1
+**Target day**: Sun 29 Nov
+**Requirements**: CALL-02, CALL-03, CALL-07, CALL-08, CALL-10, CALL-11, ESC-01, ESC-02, SAFE-01, DASH-01, DASH-03, INFRA-04
+**Success Criteria** (what must be TRUE):
+  1. After setup, the welcome call says Nadi is an automated assistant set up by the family and asks the patient to agree before naming any medicine; "yes" explains each medicine in plain words (when, how many, before/after food, a safe purpose); "no", or later "stop calling me" / "band karo", stops all calls and notifies the caregiver
+  2. At each dose time (before-food at meal −30 min, after-food and food-independent at meal +30 min) the phone rings; Nadi names each medicine due, how many and the food relation; "taken" gets "Thank you" and is recorded
+  3. "Not yet" gets one re-call after 15 minutes; silence or an unclear reply is never recorded as taken (after 2 unclear replies tap buttons appear); a dose call and its re-call both ending without "taken" is a missed slot, and two missed slots in a row raise exactly one caregiver alert
+  4. Any warning word (breathing trouble, chest pain, swelling, bleeding, fainting) on any call gets "Please see a doctor right now. If it is serious, call 108." plus a caregiver alert and a dashboard flag
+  5. The dashboard shows today's doses as "confirmed by patient on call", pending, missed or no response, with alerts that can be acknowledged; after a container restart nothing is lost and no call rings twice
+**Deferred to v2 (2026-11-28)**: meal small-talk check-in (CALL-04..06), "which one? / repeat" (CALL-09), all of Ask Nadi (ASK-01..10)
 **Workflow**: `/gsd-plan-phase 3` (research on, plan check on); interactive mode
 **Plans**: TBD
 **UI hint**: yes
@@ -123,13 +140,14 @@ Decimal phases appear between their surrounding integers in numeric order.
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4
+Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Skeleton + Demo Mode | 7/7 | In Progress | - |
 | 2. Setup Flow | 13/13 | In Progress | - |
-| 3. Calls, Ask Nadi & Dashboard | 0/TBD | Not started | - |
+| 2.1. Chat Setup (INSERTED) | 0/TBD | Not started | - |
+| 3. Reminder Calls & Alerts | 0/TBD | Not started | - |
 | 4. Ship | 0/TBD | Not started | - |
 
 **Coverage:** 63/63 v1 requirements mapped (see REQUIREMENTS.md Traceability)
