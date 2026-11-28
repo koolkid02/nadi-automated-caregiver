@@ -1,45 +1,15 @@
-// Sample prescription viewer: pick a tile, see the photo next to one card per medicine.
-// Every fixture string is untrusted OCR text: DOM is built with createElement/textContent only.
-
-const FIELD_LABELS = {
-  brand: "Brand",
-  strength: "Strength",
-  form: "Form",
-  dose_count: "Dose count",
-  pattern: "Pattern",
-  food: "Food",
-  duration_days: "Duration (days)",
-};
-
-const LEVEL_WORDS = { high: "high", medium: "medium", low: "low", none: "confidence not given" };
+// Sample prescriptions: pick a tile and Nadi reads that prescription back, one medicine at a time.
+// The confirmation screen itself lives in confirm.js; this module keeps the tiles, the photo zoom
+// and the resume of a confirmation that was still open. Every string from the server is untrusted:
+// DOM is built with createElement/textContent only.
+import { mountConfirm } from "./confirm.js";
+import { unlockAudio } from "./voice_io.js";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
-}
-
-function confidence(level) {
-  const known = Object.prototype.hasOwnProperty.call(LEVEL_WORDS, level) ? level : "none";
-  return el("span", "conf conf--" + known, LEVEL_WORDS[known]);
-}
-
-function medicineCard(medicine) {
-  const card = el("section", "card");
-  const header = el("div", "row");
-  header.append(el("h3", "", medicine.title), confidence(medicine.fields.brand && medicine.fields.brand.level));
-  card.append(header, el("p", "hint", medicine.summary));
-  const list = el("dl", "kv");
-  for (const [name, label] of Object.entries(FIELD_LABELS)) {
-    const field = medicine.fields[name];
-    if (!field) continue;
-    const row = el("dd");
-    row.append(el("span", "", field.display + " "), confidence(field.level));
-    list.append(el("dt", "", label), row);
-  }
-  card.append(list);
-  return card;
 }
 
 // Full-screen zoom: tap anywhere or press Escape to close; focus goes back to the thumbnail.
@@ -71,32 +41,6 @@ function openZoom(tile, opener) {
   overlay.focus();
 }
 
-function photoColumn(tile) {
-  const column = el("div", "sample-photo");
-  if (!tile.has_image) {
-    column.append(el("p", "muted", "Photo not added yet"));
-    return column;
-  }
-  const opener = el("button", "thumb-btn");
-  opener.type = "button";
-  opener.setAttribute("aria-label", "Zoom the " + tile.label + " sample prescription");
-  const img = el("img", "thumb");
-  img.src = tile.image_url;
-  img.alt = tile.label + " sample prescription";
-  opener.append(img);
-  opener.addEventListener("click", () => openZoom(tile, opener));
-  column.append(opener, el("p", "hint", "Tap the photo to zoom"));
-  return column;
-}
-
-function cardsColumn(view) {
-  const column = el("div", "sample-cards stack");
-  if (view.provenance) column.append(el("p", "hint", view.provenance.line));
-  if (view.medicines.length === 0) column.append(el("p", "muted", "No medicines in this recorded output."));
-  for (const medicine of view.medicines) column.append(medicineCard(medicine));
-  return column;
-}
-
 export function mountSamples(el_) {
   el_.textContent = "";
   const card = el("section", "card");
@@ -109,15 +53,25 @@ export function mountSamples(el_) {
   el_.append(card);
 
   const tilesById = new Map();
-  let selectedId = null;
 
   function showMessage(text) {
     detail.textContent = "";
     detail.append(el("p", "notice", text));
   }
 
+  let latest = 0; // a newer pick or resume takes over from a slower one
+
+  // The photo on the confirmation screen opens the same full-screen zoom as the tiles.
+  const zoom = (url, opener) => openZoom({ label: "Selected", image_url: url }, opener);
+
+  function show(turn, speakIt) {
+    detail.textContent = "";
+    mountConfirm(detail, turn, { speak: speakIt, zoom });
+  }
+
   async function select(tile, button) {
-    selectedId = tile.id;
+    unlockAudio(); // inside the tap: the read-back that follows may play audio
+    const mine = ++latest;
     for (const other of tilesById.values()) {
       other.classList.remove("tile--selected");
       other.setAttribute("aria-pressed", "false");
@@ -127,24 +81,31 @@ export function mountSamples(el_) {
     detail.textContent = "";
     detail.append(el("p", "muted", "Loading…"));
     try {
-      const res = await fetch("/api/samples/" + encodeURIComponent(tile.id));
-      if (selectedId !== tile.id) return; // a newer pick took over
+      const res = await fetch("/api/rx/sample/" + encodeURIComponent(tile.id), { method: "POST" });
+      if (mine !== latest) return;
+      const body = await res.json().catch(() => null);
       if (!res.ok) {
-        showMessage("Could not load this sample (error " + res.status + ").");
+        const text = body && typeof body.detail === "string" ? body.detail : "Could not start this sample (error " + res.status + ").";
+        showMessage(text);
         return;
       }
-      const view = await res.json();
-      if (selectedId !== tile.id) return;
-      if (view.status !== "ok") {
-        showMessage(view.message || "Nothing to show for this sample.");
-        return;
-      }
-      detail.textContent = "";
-      const layout = el("div", "sample-layout");
-      layout.append(photoColumn(tile), cardsColumn(view));
-      detail.append(layout);
+      show(body, true);
     } catch (err) {
-      if (selectedId === tile.id) showMessage("Could not reach the server.");
+      if (mine === latest) showMessage("Could not reach the server.");
+      console.error(err);
+    }
+  }
+
+  // A confirmation still in progress (page reload, container restart) picks up where it stopped.
+  async function resume() {
+    const mine = latest;
+    try {
+      const res = await fetch("/api/rx/active");
+      if (res.status !== 200 || mine !== latest) return;
+      const body = await res.json();
+      if (mine !== latest || !body.awaiting) return;
+      show(body, false);
+    } catch (err) {
       console.error(err);
     }
   }
@@ -172,6 +133,7 @@ export function mountSamples(el_) {
     .then((data) => {
       note.textContent = data.note;
       for (const tile of data.samples) tilesRow.append(tileButton(tile));
+      return resume();
     })
     .catch((err) => {
       note.textContent = "Could not load the sample prescriptions.";
