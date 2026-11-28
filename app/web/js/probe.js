@@ -161,10 +161,18 @@ function mount(root) {
   // Hold to talk. `pressed` guards against releasing before the microphone has opened.
   let pressed = false;
   let recording = null;
+  let starting = false; // true while startRecording is awaiting the microphone permission
+  let sending = false; // true while a finished recording is being uploaded
 
   async function begin() {
-    if (pressed || !probeOn || mic.disabled) return;
+    if (!probeOn || mic.disabled || recording || sending) return;
+    if (starting) {
+      // A start is already pending: let it serve this press instead of opening a second recorder.
+      pressed = true;
+      return;
+    }
     pressed = true;
+    starting = true;
     message.textContent = "";
     try {
       const controller = await startRecording({
@@ -189,6 +197,8 @@ function mount(root) {
       message.textContent = err && err.name === "NotAllowedError"
         ? "Microphone permission was denied. Allow it for this site and try again."
         : "Could not start recording: " + (err && err.message ? err.message : "unknown error");
+    } finally {
+      starting = false;
     }
   }
 
@@ -200,10 +210,13 @@ function mount(root) {
     mic.classList.remove("mic-btn--recording");
     mic.textContent = "Hold to talk";
     countdown.textContent = "";
+    sending = true;
     try {
       await upload(await controller.stop());
     } catch (err) {
       message.textContent = err && err.message ? err.message : "Recording failed.";
+    } finally {
+      sending = false;
     }
   }
 

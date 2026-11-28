@@ -61,3 +61,27 @@ def test_pill_never_live_while_any_capability_is_demo(client):
     assert 'ORDER.every(isLive) ? "Live"' in js
     assert '"Partly live" : "Demo mode"' in js
     assert 'mode === "live"' in js
+
+
+# ---- recorder startup failure and overlapping presses (review WR-07) --------------
+# The JS has no browser test harness here, so these pin the guards in the served source.
+
+
+def test_recorder_releases_the_microphone_when_recorder_setup_fails(client):
+    js = client.get("/static/js/recorder.js").text
+    ctor = js.index("recorder = new MediaRecorder(")
+    start = js.index("recorder.start();")
+    # stopTracks(stream) runs in a catch after each of the two setup steps, then rethrows.
+    assert "stopTracks(stream);\n    throw err;" in js[ctor:start]
+    assert js.count("stopTracks(stream);\n    throw err;") == 2
+    assert js.index("try {\n    recorder.start();") < start
+
+
+@pytest.mark.parametrize("name", ["phone", "probe"])
+def test_hold_to_talk_cannot_open_a_second_recorder(client, name):
+    js = client.get(f"/static/js/{name}.js").text
+    assert "let starting = false;" in js and "let sending = false;" in js
+    assert "recording || sending) return;" in js
+    assert "if (starting) {" in js  # a press during a pending start reuses it
+    assert "} finally {\n      starting = false;" in js
+    assert "} finally {\n      sending = false;" in js

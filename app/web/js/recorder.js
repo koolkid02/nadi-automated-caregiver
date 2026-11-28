@@ -41,7 +41,15 @@ export async function startRecording({ maxMs = 15000, onTick } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
   });
-  const recorder = new MediaRecorder(stream, { mimeType: picked.mimeType });
+  // From here on the microphone is open: any failure before the recorder is running must
+  // release it, or the browser's recording indicator stays on (review WR-07).
+  let recorder;
+  try {
+    recorder = new MediaRecorder(stream, { mimeType: picked.mimeType });
+  } catch (err) {
+    stopTracks(stream);
+    throw err;
+  }
   const chunks = [];
   const startedAt = performance.now();
   let cancelled = false;
@@ -85,7 +93,12 @@ export async function startRecording({ maxMs = 15000, onTick } = {}) {
     if (recorder.state !== "inactive") recorder.stop();
   };
 
-  recorder.start();
+  try {
+    recorder.start();
+  } catch (err) {
+    stopTracks(stream);
+    throw err;
+  }
   if (onTick) {
     onTick(maxMs);
     ticker = setInterval(() => {

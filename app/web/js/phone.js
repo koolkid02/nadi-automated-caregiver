@@ -317,10 +317,18 @@ async function sendVoice(call, recorded) {
 function wireMic(call, mic, countdown, card, lines, replies) {
   let pressed = false;
   let recording = null;
+  let starting = false; // true while startRecording is awaiting the microphone permission
+  let sending = false; // true while a finished recording is being uploaded
 
   async function begin() {
-    if (pressed || mic.disabled) return;
+    if (mic.disabled || recording || sending) return;
+    if (starting) {
+      // A start is already pending: let it serve this press instead of opening a second recorder.
+      pressed = true;
+      return;
+    }
     pressed = true;
+    starting = true;
     try {
       const controller = await startRecording({
         maxMs: MAX_RECORD_MS,
@@ -350,6 +358,8 @@ function wireMic(call, mic, countdown, card, lines, replies) {
             : "Could not start recording. Tap a reply instead.",
         ),
       );
+    } finally {
+      starting = false;
     }
   }
 
@@ -362,6 +372,7 @@ function wireMic(call, mic, countdown, card, lines, replies) {
     mic.textContent = "Hold to talk";
     countdown.textContent = "";
     setReplyControls(replies, true);
+    sending = true;
     try {
       const turn = await sendVoice(call, await controller.stop());
       await finishCall(call, turn, lines, replies);
@@ -369,6 +380,8 @@ function wireMic(call, mic, countdown, card, lines, replies) {
       console.error(err);
       setReplyControls(replies, false);
       card.append(node("p", "notice", "Could not send the voice reply. Try again or tap a reply."));
+    } finally {
+      sending = false;
     }
   }
 
