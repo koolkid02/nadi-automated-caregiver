@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Setup Flow
 status: executing
-stopped_at: Completed 02-09-PLAN.md
-last_updated: "2026-11-28T08:39:56.795Z"
+stopped_at: Completed 02-10-PLAN.md
+last_updated: "2026-11-28T08:48:28.465Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: 0789d8a4042fb47142d0bb579f83ab03c8d0e2d9
+state_head: d45498aa653e43944c7b527f0fd458e730f84e8a
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 20
-  completed_plans: 16
+  completed_plans: 17
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Setup Flow) — EXECUTING
-Plan: 10 of 13
+Plan: 11 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -81,6 +81,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P07 | 25min | 2 tasks | 9 files |
 | Phase 02 P08 | 75min | 3 tasks | 12 files |
 | Phase 02 P09 | 50min | 2 tasks | 8 files |
+| Phase 02 P10 | 55min | 2 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -131,6 +132,8 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-08: eval set (n=181) is author-labelled by the parser's author and Hindi is not native-reviewed, so 100% is a regression guard and not an accuracy claim
 - [Phase 02]: 02-09: a spoken answer enters understand_and_apply with source 'voice'; no key, an STT error, an empty or over-long transcript say voice_demo/voice_failed and change nothing
 - [Phase 02]: 02-09: language switch rebuilds awaiting option labels per kind (relocalise) because stored labels are already translated and relabelling by id is ambiguous
+- [Phase 02]: 02-10: the only live LLM is ScrubbedLLM(SarvamLLM) built in build_providers; the model only classifies into a closed strict schema and its answer is only ever applied as a pending edit read back for a yes; WIRED llm true
+- [Phase 02]: 02-10: scrubber fails closed on any 8+ digit run, converts every Unicode decimal digit to ASCII first; CONF-02 left pending (real sarvam-105b and live voice unverified)
 
 ### Pending Todos
 
@@ -155,6 +158,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T08:39:56.770Z
-Stopped at: Completed 02-09-PLAN.md
+Last session: 2026-11-28T08:48:28.440Z
+Stopped at: Completed 02-10-PLAN.md
 Resume file: None

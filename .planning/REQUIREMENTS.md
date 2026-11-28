@@ -84,7 +84,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 ### Safety & Privacy
 
 - [ ] **SAFE-01**: Warning words (breathing trouble, chest pain, swelling, bleeding, fainting) are checked first on every reply in every call and in Ask Nadi; they trigger "Please see a doctor right now. If it is serious, call 108.", a caregiver alert and a dashboard flag
-- [ ] **SAFE-02**: Aadhaar, PAN, ABHA, mobile numbers and the patient's name are removed from any text before it is sent to an external LLM
+- [x] **SAFE-02**: Aadhaar, PAN, ABHA, mobile numbers and the patient's name are removed from any text before it is sent to an external LLM
 
 ### Voice
 
@@ -208,7 +208,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ASK-09 | Phase 3 | Pending |
 | ASK-10 | Phase 3 | Pending |
 | SAFE-01 | Phase 3 | Pending |
-| SAFE-02 | Phase 2 | Pending |
+| SAFE-02 | Phase 2 | Complete |
 | VOICE-01 | Phase 2 | Pending |
 | VOICE-02 | Phase 2 | Pending |
 | VOICE-03 | Phase 2 | Pending |
