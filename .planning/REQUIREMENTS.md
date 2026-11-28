@@ -88,7 +88,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 ### Voice
 
-- [ ] **VOICE-01**: Nadi speaks English and Hindi (Sarvam Bulbul when a key is present; pre-generated audio or browser speech in demo mode)
+- [x] **VOICE-01**: Nadi speaks English and Hindi (Sarvam Bulbul when a key is present; pre-generated audio or browser speech in demo mode)
 - [ ] **VOICE-02**: Nadi understands spoken English, Hindi and Hinglish replies (Saaras v4 in codemix mode, biased toward this patient's brand names)
 - [ ] **VOICE-03**: User records with hold-to-talk, capped at 15 seconds
 
@@ -209,7 +209,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ASK-10 | Phase 3 | Pending |
 | SAFE-01 | Phase 3 | Pending |
 | SAFE-02 | Phase 2 | Complete |
-| VOICE-01 | Phase 2 | Pending |
+| VOICE-01 | Phase 2 | Complete |
 | VOICE-02 | Phase 2 | Pending |
 | VOICE-03 | Phase 2 | Pending |
 | DASH-01 | Phase 3 | Pending |
