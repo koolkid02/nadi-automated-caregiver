@@ -73,12 +73,14 @@ class Parsed:
     intent: yes, no, repeat, remove, keep, change, choose, set, add_slot, remove_slot, set_slots, duration,
     ambiguous or unclear. `field` and `value` say what is set (strength "500", dose_count 0.5, food "PC",
     duration_days 5 or "ongoing", slots as a tuple of meals); `option_id` is the option a "choose" picks.
+    `source` is "rules" for this parser and "llm" for a proposal from the fallback (plan 02-10).
     """
 
     intent: str
     field: str | None = None
     value: Any = None
     option_id: str | None = None
+    source: str = "rules"
 
 
 @dataclass(frozen=True)

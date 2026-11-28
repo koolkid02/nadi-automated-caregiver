@@ -5,6 +5,7 @@ recorded demo adapters and any future vendor are variants of it. Only
 app/providers/registry.py chooses a variant.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -45,8 +46,14 @@ class TTSProvider(Protocol):
 
 class LLMProvider(Protocol):
     name: str
+    # True when this provider can reach a real model (the demo NullLLM is not live).
+    live: bool
 
-    async def classify_json(self, *, system: str, text: str, schema: dict[str, Any]) -> dict[str, Any]: ...
+    async def classify_json(
+        self, *, system: str, text: str, schema: dict[str, Any], redact: Sequence[str] = ()
+    ) -> dict[str, Any]:
+        """Classify `text` into `schema`. `redact` lists strings (names, phone numbers) that must never leave the app."""
+        ...
 
 
 class TelephonyProvider(Protocol):

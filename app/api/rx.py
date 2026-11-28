@@ -25,6 +25,7 @@ from app.db.connection import connect
 from app.db.repo import get_patient
 from app.refdata.loader import ReferenceData, get_reference_data, phrase
 from app.rx import store
+from app.rx.llm_fallback import propose
 from app.rx.machine import (
     Ctx,
     FinaliseError,
@@ -34,6 +35,7 @@ from app.rx.machine import (
     new_session,
     next_turn,
     parse_ctx,
+    proposal_is_valid,
     reopen,
     start,
 )
@@ -329,10 +331,12 @@ async def understand_and_apply(
 ) -> RxTurn:
     """Understand what the caregiver typed or said, apply it, save, and answer (CONF-02, CONF-06).
 
-    The session is loaded and the connection closed first, so nothing is awaited inside a transaction (plan 02-10 puts
-    the LLM step between the load and the save). The deterministic parser runs first (D-13); a result that is not
-    allowed here changes nothing and Nadi says she did not catch it. The save checks the version, so an answer for a
-    screen that is out of date is a 409.
+    The session is loaded and the connection closed first, so nothing is awaited inside a transaction. The
+    deterministic parser runs first (D-13). Only when it says unclear, and only with a live LLM (a key), the scrubbed
+    LLM fallback may propose one edit; it is validated against this prescription and applied like a typed edit: a
+    pending change that is read back and needs an explicit yes (D-15). A result that is not allowed here changes
+    nothing and Nadi says she did not catch it. The save checks the version, so an answer for a screen that is out of
+    date (or one that moved while the model was asked) is a 409.
     """
     rx_id = _check(rx_id)
     if not isinstance(text, str) or not text.strip():
@@ -347,10 +351,27 @@ async def understand_and_apply(
         session = store.load_session(conn, rx_id)
         if session is None or session.version != expected_version:
             raise HTTPException(status_code=409, detail=STALE_MESSAGE)
-        ctx = build_ctx(request, _patient(conn))
+        patient = _patient(conn)
+        ctx = build_ctx(request, patient)
     finally:
         conn.close()
-    parsed = parse(text, parse_ctx(session, ctx))
+    pctx = parse_ctx(session, ctx)
+    parsed = parse(text, pctx)
+    llm = request.app.state.providers.llm
+    if parsed.intent == "unclear" and llm.live:
+        # Only the canonical drugs.csv name of a matched medicine; never the brand as the OCR read it (untrusted text).
+        current = next((m for m in session.medicines if m.id == session.awaiting.medicine_id), None)
+        medicine = ctx.matcher.label(current.matched_family) if current and current.matched_family else None
+        proposal = await propose(
+            llm,
+            utterance=text,
+            awaiting=pctx,
+            medicine=medicine,
+            redact=[patient.get(key) or "" for key in ("name", "caregiver_name", "phone", "caregiver_phone")],
+            validate=lambda candidate: proposal_is_valid(session, candidate, ctx),
+        )
+        if proposal is not None:
+            parsed = proposal
     try:
         new, turn = apply_input(session, Input(type="intent", value=parsed, source=source), ctx)
     except InvalidInput as exc:

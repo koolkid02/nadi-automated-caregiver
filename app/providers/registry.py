@@ -1,18 +1,20 @@
 """The one place that decides live versus demo for every capability (decision D-04).
 
 No other module may look at the key to pick an adapter (threat T-01-28).
-The LLM stays null in Phase 1 even with a key: it is first used in Phase 2, behind
-PII scrubbing (SAFE-02).
+The live LLM is built only here and always wrapped in ScrubbedLLM, so no text reaches
+Sarvam-105B without passing the PII scrubber first (SAFE-02, threat T-02-25).
 """
 
 import logging
 
 from app.calls.bus import EventBus
 from app.config import Settings, has_sarvam_key
+from app.privacy import Scrubber, ScrubbedLLM
 from app.providers.base import Providers
 from app.providers.demo import BrowserPhone, CommittedAudioTTS, NoSTT, NullLLM
 from app.providers.demo_vision import RecordedVisionProvider
 from app.providers.sarvam.adapters import SarvamSTTProvider, SarvamTTSProvider, SarvamVisionProvider
+from app.providers.sarvam.llm import SarvamLLM
 from app.voice import VoiceConfig, load_voice_config
 
 log = logging.getLogger("nadi")
@@ -33,7 +35,7 @@ def build_providers(settings: Settings, bus: EventBus) -> Providers:
             vision=SarvamVisionProvider(settings),
             stt=SarvamSTTProvider(settings),
             tts=SarvamTTSProvider(settings, voice),
-            llm=NullLLM(),
+            llm=ScrubbedLLM(SarvamLLM(settings), Scrubber()),
             telephony=BrowserPhone(bus),
         )
     return Providers(

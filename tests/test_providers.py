@@ -44,10 +44,10 @@ def test_a_placeholder_key_is_still_demo(tmp_path):
 
 def test_a_key_builds_the_sarvam_adapters(tmp_path):
     providers = build_providers(_settings(tmp_path, "sk-test"), EventBus())
-    assert _names(providers) == ("sarvam-docai", "sarvam-saaras", "sarvam-bulbul", "null", "browser")
+    assert _names(providers) == ("sarvam-docai", "sarvam-saaras", "sarvam-bulbul", "scrubbed:sarvam-105b", "browser")
 
 
-LIVE_NAMES = {"stt": "sarvam-saaras", "tts": "sarvam-bulbul"}
+LIVE_NAMES = {"stt": "sarvam-saaras", "tts": "sarvam-bulbul", "llm": "scrubbed:sarvam-105b"}
 
 
 @pytest.mark.parametrize("key", ["", "sk-test"])
@@ -61,15 +61,29 @@ def test_the_registry_agrees_with_the_capabilities_endpoint(tmp_path, key):
         assert (caps[capability].mode == "live") == is_live, capability
 
 
-def test_vision_and_the_llm_report_demo_even_with_a_key(tmp_path):
-    # WR-03: the Sarvam vision adapter is built but no route calls it yet, and the LLM stays
-    # null until Phase 2 adds PII scrubbing. Neither may claim to be live.
+def test_vision_reports_demo_even_with_a_key(tmp_path):
+    # WR-03: the Sarvam vision adapter is built but no route calls it yet, so it may not claim to be live.
     settings = _settings(tmp_path, "sk-test")
     caps = resolve_capabilities(settings)
-    assert caps["vision"].mode == "demo" and caps["llm"].mode == "demo"
-    providers = build_providers(settings, EventBus())
-    assert providers.vision.name == "sarvam-docai"
-    assert providers.llm.name == "null"
+    assert caps["vision"].mode == "demo"
+    assert build_providers(settings, EventBus()).vision.name == "sarvam-docai"
+
+
+def test_the_live_llm_is_always_the_scrubbed_sarvam_adapter(tmp_path):
+    # SAFE-02, T-02-25: build_providers is the only place that builds the live LLM and it always wraps it.
+    from app.privacy import ScrubbedLLM
+    from app.providers.sarvam.llm import SarvamLLM
+
+    providers = build_providers(_settings(tmp_path, "sk-test"), EventBus())
+    assert isinstance(providers.llm, ScrubbedLLM)
+    assert isinstance(providers.llm.inner, SarvamLLM)
+    assert providers.llm.live is True
+    assert resolve_capabilities(_settings(tmp_path, "sk-test"))["llm"].mode == "live"
+
+
+def test_without_a_key_the_llm_is_the_null_stub(tmp_path):
+    providers = build_providers(_settings(tmp_path, ""), EventBus())
+    assert providers.llm.name == "null" and providers.llm.live is False
     with pytest.raises(ProviderUnavailable):
         asyncio.run(providers.llm.classify_json(system="s", text="t", schema={}))
 

@@ -1,5 +1,6 @@
 """Demo-mode adapters: what runs when there is no Sarvam key."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from app.calls.bus import EventBus
@@ -44,11 +45,14 @@ class CommittedAudioTTS:
 
 
 class NullLLM:
-    """The LLM is first used in Phase 2 behind PII scrubbing (SAFE-02)."""
+    """No LLM without a key: every call is refused, and the phrase lists are all that understands an answer."""
 
     name = "null"
+    live = False
 
-    async def classify_json(self, *, system: str, text: str, schema: dict[str, Any]) -> dict[str, Any]:
+    async def classify_json(
+        self, *, system: str, text: str, schema: dict[str, Any], redact: Sequence[str] = ()
+    ) -> dict[str, Any]:
         raise ProviderUnavailable("LLM is off in this build")
 
 

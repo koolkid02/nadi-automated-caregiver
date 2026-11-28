@@ -74,6 +74,7 @@ __all__ = [
     "new_session",
     "next_turn",
     "parse_ctx",
+    "proposal_is_valid",
     "remove_medicine",
     "reopen",
     "start",
@@ -657,6 +658,30 @@ def _typed_fields(med: Medicine, parsed: Parsed, ctx: Ctx) -> dict[str, Any] | N
         code = _slot_pattern(med, parsed, ctx)
         return {"pattern": code} if code else None
     return None
+
+
+def proposal_is_valid(session: Session, parsed: Parsed, ctx: Ctx) -> bool:
+    """Whether a proposal from the LLM fallback may be applied here: the same checks as a typed edit (D-13).
+
+    A repeat is always fine; a choice must be one of the awaiting options; at a read-back a set, duration or slot
+    change must name a change validate_edit accepts for this medicine. Nothing is applied here.
+    """
+    aw = session.awaiting
+    if parsed.intent == "repeat":
+        return True
+    if parsed.intent == "choose":
+        return parsed.option_id in {o.id for o in aw.options}
+    if not (aw.kind == "confirm" and aw.reason != "unsupported"):
+        return False
+    try:
+        med = _med(session, aw.medicine_id)
+    except InvalidInput:
+        return False
+    fields = _typed_fields(med, parsed, ctx)
+    if fields is None:
+        return False
+    _values, errors = validate_edit(fields, med, ctx)
+    return not errors
 
 
 def _apply_values(med: Medicine, values: dict[str, Any], source: str, ctx: Ctx) -> None:

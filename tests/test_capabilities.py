@@ -23,10 +23,11 @@ def test_missing_or_placeholder_key_is_all_demo(tmp_path, key):
 
 
 def test_key_makes_only_the_wired_capabilities_live(tmp_path):
-    # WR-03: the LLM is a null stub and no route calls vision, so a key must not claim them.
+    # WR-03: no route calls vision yet, so a key must not claim it; the LLM is wired (plan 02-10, correction fallback).
     caps = resolve_capabilities(_settings(tmp_path, "sk-test-123"))
-    assert {n: c.mode for n, c in caps.items()} == {"vision": "demo", "stt": "live", "tts": "live", "llm": "demo"}
-    assert "not used yet" in caps["llm"].detail and "not used yet" in caps["vision"].detail
+    assert {n: c.mode for n, c in caps.items()} == {"vision": "demo", "stt": "live", "tts": "live", "llm": "live"}
+    assert "not used yet" in caps["vision"].detail
+    assert caps["llm"].detail == "Sarvam-105B (correction fallback; personal details removed first)"
     assert overall_status(caps) == "mixed"
     assert app_title(caps) == "Nadi — partly live"
     assert pill_label(caps) == "Partly live"

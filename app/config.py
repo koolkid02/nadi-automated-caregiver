@@ -55,14 +55,15 @@ _LABELS = {
 }
 
 # Which capabilities have a live path in this build. Flip each one in the phase that wires it:
-# vision when photo upload calls SarvamVisionProvider, llm when the first real LLM adapter lands.
-WIRED = {"vision": False, "stt": True, "tts": True, "llm": False}
+# vision when photo upload calls SarvamVisionProvider. The LLM is wired (plan 02-10): the correction fallback
+# in understand_and_apply, behind the PII scrubber.
+WIRED = {"vision": False, "stt": True, "tts": True, "llm": True}
 
 _LIVE_DETAIL = {
     "vision": "Sarvam Document AI",
     "stt": "Sarvam Saaras v4",
     "tts": "Sarvam Bulbul (cached)",
-    "llm": "Sarvam-105B",
+    "llm": "Sarvam-105B (correction fallback; personal details removed first)",
 }
 
 # Key present but nothing in this build calls it yet: reported as demo, with the reason.
