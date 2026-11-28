@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Setup Flow
 status: executing
-stopped_at: Completed 02-08-PLAN.md
-last_updated: "2026-11-28T08:32:04.604Z"
+stopped_at: Completed 02-09-PLAN.md
+last_updated: "2026-11-28T08:39:56.795Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: 57287e328fdbac6ab348a2adc257d31d0b0fbd7b
+state_head: 0789d8a4042fb47142d0bb579f83ab03c8d0e2d9
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 20
-  completed_plans: 15
+  completed_plans: 16
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Setup Flow) — EXECUTING
-Plan: 9 of 13
+Plan: 10 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -80,6 +80,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P06 | 40min | 3 tasks | 7 files |
 | Phase 02 P07 | 25min | 2 tasks | 9 files |
 | Phase 02 P08 | 75min | 3 tasks | 12 files |
+| Phase 02 P09 | 50min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -128,6 +129,8 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-07: dashboard upcoming doses reuse engine.upcoming and readback.when_label; caregiver-added medicines labelled 'Added by caregiver' rather than as hand-written fixtures; DASH-02/SCHED-02/SCHED-03 left pending until the browser check and Phase 3 calls
 - [Phase 02]: 02-08: ParseCtx carries current values instead of a medicine object so the parser is pure; a negation is read before anything else and an English no or not directly before a number rejects it
 - [Phase 02]: 02-08: eval set (n=181) is author-labelled by the parser's author and Hindi is not native-reviewed, so 100% is a regression guard and not an accuracy claim
+- [Phase 02]: 02-09: a spoken answer enters understand_and_apply with source 'voice'; no key, an STT error, an empty or over-long transcript say voice_demo/voice_failed and change nothing
+- [Phase 02]: 02-09: language switch rebuilds awaiting option labels per kind (relocalise) because stored labels are already translated and relabelling by id is ambiguous
 
 ### Pending Todos
 
@@ -152,6 +155,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T08:32:04.580Z
-Stopped at: Completed 02-08-PLAN.md
+Last session: 2026-11-28T08:39:56.770Z
+Stopped at: Completed 02-09-PLAN.md
 Resume file: None

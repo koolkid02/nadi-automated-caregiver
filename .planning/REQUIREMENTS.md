@@ -31,7 +31,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 ### Voice Confirmation
 
-- [ ] **CONF-01**: Nadi reads back each medicine aloud, one at a time, in the caregiver's language, with the photo shown alongside
+- [x] **CONF-01**: Nadi reads back each medicine aloud, one at a time, in the caregiver's language, with the photo shown alongside
 - [ ] **CONF-02**: Caregiver confirms ("correct / haan / theek hai") or corrects by voice ("500, not 650", "afternoon also", "5 days"), and the correction updates that medicine
 - [x] **CONF-03**: Nadi reads the medicine back again after every correction
 - [x] **CONF-04**: Low-confidence, unmatched or sound-alike fields are asked as a closed choice ("500 or 650?") and cannot be accepted by a bare "yes"
@@ -170,7 +170,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RX-03 | Phase 1 | Pending |
 | RX-04 | Phase 2 | Pending |
 | RX-05 | Phase 2 | Pending |
-| CONF-01 | Phase 2 | Pending |
+| CONF-01 | Phase 2 | Complete |
 | CONF-02 | Phase 2 | Pending |
 | CONF-03 | Phase 2 | Complete |
 | CONF-04 | Phase 2 | Complete |
