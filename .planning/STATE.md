@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Setup Flow
 status: executing
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-11-28T02:39:48.098Z"
+stopped_at: Completed 02-02-PLAN.md
+last_updated: "2026-11-28T02:47:56.901Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: 0da19820ccee65beee983ae6d93b40214c37e7e8
+state_head: 0c7adfde63921e16109287eff118c44d2aacb71c
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 20
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Setup Flow) — EXECUTING
-Plan: 2 of 13
+Plan: 3 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -73,6 +73,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P06 | 5 min | 2 tasks | 8 files |
 | Phase 01 P07 | n/a (two sessions) | 3 tasks | 27 files |
 | Phase 02 P01 | 30min | 3 tasks | 7 files |
+| Phase 02 P02 | 25min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -105,6 +106,9 @@ Recent decisions affecting current work:
 - [Phase 02]: Clinical keywords are checked before positional and letter parsing so a taper is never read as a daily pattern
 - [Phase 02]: first_dose_day takes the earliest ring after now across yesterday, today and tomorrow in IST so a dinner ring spilling past midnight can be day 1
 - [Phase 02]: resolve_slots raises for a letter pattern with no dose count and for missing or unsupported patterns; the caller asks, never defaults
+- [Phase 02]: 02-02: near/unmatched matches carry family None; only exact sets family, rows and drug, so callers cannot mistake a near for a resolved brand
+- [Phase 02]: 02-02: pattern doubts with fewer than two neighbours (0-1-0, SOS) fall back to all PATTERN_CHOICES so no non-brand doubt is a single option
+- [Phase 02]: 02-02: canonical ingredient names are salt-free (metoprolol, levothyroxine) and the allow-list is hand-typed and pinned equal to drugs.csv output
 
 ### Pending Todos
 
@@ -129,6 +133,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T02:39:48.075Z
-Stopped at: Completed 02-01-PLAN.md
+Last session: 2026-11-28T02:47:56.877Z
+Stopped at: Completed 02-02-PLAN.md
 Resume file: None
