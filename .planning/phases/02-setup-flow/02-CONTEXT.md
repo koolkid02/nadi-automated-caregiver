@@ -63,6 +63,14 @@ Not in this phase: dose calls, the welcome call, missed-dose escalation, Ask Nad
   That is about 150 phrases in `data/phrases_hi.json` / `intents_hi.json`, with English equivalents. A tested eval set of utterances is required, because those numbers feed the Phase 4 deck.
 - **D-15:** **Every correction is read back and needs an explicit yes (CONF-03).** No extra warning step is added for strength or dose changes beyond that read-back.
 
+### Decisions after research (2026-11-28)
+- **D-16:** **Demo uses hand-written fixtures, labelled.** Three fixtures are written from `data/samples/SAMPLE_SCRIPTS.md`, with a few deliberately doubtful fields so the closed-choice flow is exercised. Everywhere they surface, the app labels them "Hand-written fixture (not recorded output)". They are never claimed as Sarvam output. When the user runs the Document AI probe, the recorded fixtures replace them and the label goes away (per 01-CONTEXT D-14). — **Reversibility:** reversible — fixture files swap without code changes.
+- **D-17:** **Before-food medicines keep their own call.** An AC dose rings at meal−30. After-food and food-independent doses ring at meal+30. A meal with both kinds therefore gets two calls. SCHED-02 is reworded to "grouped per meal slot" to match. Research recommendations adopted at Claude's discretion:
+  - A timeout is terminal. Only fast failures get the one retry (D-09/D-10).
+  - The bedtime slot ignores AC/PC.
+  - Start dates are tracked per medicine.
+  - Hindi caution and SOS lines are authored by Claude and labelled "not native-reviewed".
+
 ### Claude's Discretion
 - How the confirmation state machine is modelled (per-medicine states, doubtful-field queue), and the API shape.
 - Which fields count as "doubtful". This means the confidence threshold, the rapidfuzz cutoff plus the margin over the runner-up, and always for `sound_alike.csv` pairs. The researcher and planner pick and test these.

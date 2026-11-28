@@ -43,7 +43,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 ### Schedule Engine
 
 - [ ] **SCHED-01**: Patterns 1-0-0, 0-1-0, 0-0-1, 1-0-1, 1-1-1, OD, BD, TDS, QID and HS map to dose times from the patient's meal times, in IST
-- [ ] **SCHED-02**: Medicines are grouped per meal slot, so before-food, after-food and food-independent medicines around one meal share one check-in
+- [ ] **SCHED-02**: Medicines are grouped per meal slot: before-food doses share one call 30 min before the meal, and after-food plus food-independent doses share one check-in 30 min after it
 - [ ] **SCHED-03**: SOS medicines get no reminder, and Nadi explains this once
 - [ ] **SCHED-04**: Each medicine stops on its end date ("ongoing" has no end date)
 - [ ] **SCHED-05**: Unsupported patterns (weekly, tapering, insulin, drops, syrups) are flagged "I can't schedule this — please ask your doctor or pharmacist", never defaulted to daily
