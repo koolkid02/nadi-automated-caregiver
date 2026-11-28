@@ -53,6 +53,18 @@ def _error_from_response(response: httpx.Response) -> SarvamError:
     return SarvamError(response.status_code, code, message)
 
 
+def json_body(response: httpx.Response) -> Any:
+    """The response's JSON, or SarvamError(bad_response) when a 2xx body is not JSON.
+
+    A gateway or proxy can return an HTML or empty 200; that must reach callers as the
+    same SarvamError every other failure uses, never as a bare ValueError.
+    """
+    try:
+        return response.json()
+    except ValueError:
+        raise SarvamError(response.status_code, "bad_response", "response was not valid JSON") from None
+
+
 def _retry_delay(response: httpx.Response) -> float:
     raw = response.headers.get("retry-after")
     try:

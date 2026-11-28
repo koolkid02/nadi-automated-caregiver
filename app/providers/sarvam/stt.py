@@ -11,7 +11,7 @@ import json
 import time
 from dataclasses import dataclass
 
-from app.providers.sarvam.client import SarvamClient
+from app.providers.sarvam.client import SarvamClient, json_body
 
 STT_PATH = "/speech-to-text"
 MAX_KEYTERMS = 50
@@ -60,7 +60,7 @@ class SarvamSTT:
             "POST", STT_PATH, data=data, files={"file": (file_name, audio, base_type)}
         )
         latency_ms = round((time.perf_counter() - started) * 1000)
-        body = response.json()
+        body = json_body(response)
         body = body if isinstance(body, dict) else {}
         return Transcript(
             text=str(body.get("transcript") or ""),

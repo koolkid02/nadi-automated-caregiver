@@ -19,7 +19,7 @@ import zipfile
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
 
-from app.providers.sarvam.client import SarvamClient, SarvamError
+from app.providers.sarvam.client import SarvamClient, SarvamError, json_body
 
 DOCAI_EXTRACT_PATH = "/doc-ai/v1/job/extract"
 DOCAI_STATUS_PATH = "/doc-ai/v1/job/{job_id}/status"
@@ -138,7 +138,7 @@ async def submit_extract(
             "mode": mode,
         },
     )
-    body = response.json()
+    body = json_body(response)
     job_id = body.get("job_id") if isinstance(body, dict) else None
     if not job_id:
         raise SarvamError(response.status_code, "no_job_id", "submit response had no job_id")
@@ -166,7 +166,7 @@ async def wait_for_job(
     waited = 0.0
     while True:
         response = await client.request("GET", DOCAI_STATUS_PATH.format(job_id=job_id))
-        body = response.json()
+        body = json_body(response)
         if _job_status(body) in TERMINAL_STATUSES:
             return body if isinstance(body, dict) else {"status": _job_status(body)}
         if waited >= timeout_seconds:
@@ -177,7 +177,7 @@ async def wait_for_job(
 
 async def fetch_results(client: SarvamClient, job_id: str) -> Any:
     response = await client.request("GET", DOCAI_RESULTS_PATH.format(job_id=job_id))
-    return response.json()
+    return json_body(response)
 
 
 def _schema_for(variant: str) -> dict[str, Any]:
