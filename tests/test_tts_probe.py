@@ -29,6 +29,13 @@ def with_key(monkeypatch):
 def data_dir(tmp_path):
     target = tmp_path / "data"
     shutil.copytree("data", target, ignore=shutil.ignore_patterns("samples", "audio", "runtime"))
+    # These tests pin the pre-generation mechanics on the two Phase 1 call lines, so the growing setup-flow
+    # phrase set (plan 02-04) does not change their counts. The real set is covered in test_demo_assets.
+    for lang in ("en", "hi"):
+        path = target / f"phrases_{lang}.json"
+        phrases = json.loads(path.read_text(encoding="utf-8"))
+        keep = {k: v for k, v in phrases.items() if k.startswith("_") or k in ("test_call", "test_call_end")}
+        path.write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
     # The committed voice.json is pinned; these tests start from the never-pinned state.
     cfg = load_voice_config(target)
     save_voice_config(target, cfg.model_copy(update={"pinned": False, "pinned_at": None}))

@@ -35,7 +35,7 @@ def test_real_data_loads():
     assert len(ref.sound_alike) >= 2
     assert set(ref.phrases) == {"en", "hi"}
     for lang in ("en", "hi"):
-        assert set(ref.phrases[lang]) == {"test_call", "test_call_end"}
+        assert set(ref.phrases[lang]) >= {"test_call", "test_call_end"}
     assert ref.drugs_by_brand["dolo 650"].generic_ingredients == "paracetamol 650 mg"
     assert "patterns" in ref.shorthand
     assert set(ref.intents) == {"en", "hi"}

@@ -1,0 +1,189 @@
+"""SQLite persistence for prescriptions and medicines (RX-05, T-02-10).
+
+One prescription is one versioned `Session` document. `save_session` writes it only when the
+caller's `expected_version` still matches, under BEGIN IMMEDIATE, so a double submit or a lost
+race returns False and never overwrites newer state. `finalise` turns a confirmed session's
+rows into `medicines` rows in one transaction; the caller deletes the photo copy only after it
+returns (commit first, unlink second).
+
+Every id is checked against RX_ID_RE before any SQL or file path uses it. Nothing here reads a
+clock: `now_iso` is always passed in.
+"""
+
+import re
+import sqlite3
+from typing import Any
+
+from app.rx.model import Session
+
+RX_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+_OPEN_STATUSES = ("extracting", "confirming", "failed")
+
+
+class RxStoreError(Exception):
+    """A prescription is missing or in the wrong state for the operation."""
+
+
+def check_id(rx_id: str) -> str:
+    """The id unchanged if it is 32 lowercase hex characters, else ValueError. Called before any SQL or path."""
+    if not isinstance(rx_id, str) or RX_ID_RE.fullmatch(rx_id) is None:
+        raise ValueError("invalid prescription id")
+    return rx_id
+
+
+def _begin(conn: sqlite3.Connection) -> None:
+    if conn.in_transaction:
+        conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+
+
+def create_prescription(
+    conn: sqlite3.Connection,
+    *,
+    rx_id: str,
+    patient_id: int,
+    source: str,
+    sample_id: str | None,
+    provenance_kind: str,
+    session: Session | None,
+    photo_name: str | None,
+    now_iso: str,
+) -> None:
+    """Insert a prescription: 'confirming' with its session, or 'extracting' while a photo is read."""
+    check_id(rx_id)
+    status = "confirming" if session is not None else "extracting"
+    payload = session.model_copy(update={"version": 0}).model_dump_json() if session is not None else None
+    conn.execute(
+        "INSERT INTO prescriptions (id, patient_id, source, sample_id, provenance_kind, status, session_json, "
+        "version, photo_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)",
+        (rx_id, patient_id, source, sample_id, provenance_kind, status, payload, photo_name, now_iso, now_iso),
+    )
+    conn.commit()
+
+
+def load_session(conn: sqlite3.Connection, rx_id: str) -> Session | None:
+    """The saved session (version taken from the column), or None when there is no such session yet."""
+    check_id(rx_id)
+    row = conn.execute("SELECT session_json, version FROM prescriptions WHERE id = ?", (rx_id,)).fetchone()
+    if row is None or row["session_json"] is None:
+        return None
+    return Session.model_validate_json(row["session_json"]).model_copy(update={"version": row["version"]})
+
+
+def save_session(
+    conn: sqlite3.Connection,
+    rx_id: str,
+    session: Session,
+    expected_version: int,
+    now_iso: str,
+    *,
+    status: str | None = None,
+) -> bool:
+    """Save the session if the stored version is still `expected_version`; False on a lost race.
+
+    Only an open prescription (extracting, confirming, failed) can be saved. `status`, when given,
+    moves it (for example extracting to confirming) in the same write.
+    """
+    check_id(rx_id)
+    new_version = expected_version + 1
+    payload = session.model_copy(update={"version": new_version}).model_dump_json()
+    _begin(conn)
+    try:
+        cursor = conn.execute(
+            "UPDATE prescriptions SET session_json = ?, version = ?, updated_at = ?, status = COALESCE(?, status) "
+            "WHERE id = ? AND version = ? AND status IN ('extracting', 'confirming', 'failed')",
+            (payload, new_version, now_iso, status, rx_id, expected_version),
+        )
+        saved = cursor.rowcount == 1
+        conn.commit()
+        return saved
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def finalise(conn: sqlite3.Connection, rx_id: str, rows: list[dict[str, Any]], now_iso: str) -> None:
+    """Make this prescription the active schedule in one transaction.
+
+    Earlier confirmed prescriptions become superseded and their medicines inactive; the rows
+    are inserted with this prescription's provenance_kind; the prescription becomes confirmed.
+    Raises RxStoreError when it is missing or no longer 'confirming' (a double submit). The
+    caller deletes the photo copy only after this returns.
+    """
+    check_id(rx_id)
+    _begin(conn)
+    try:
+        rx = conn.execute("SELECT patient_id, provenance_kind, status FROM prescriptions WHERE id = ?", (rx_id,)).fetchone()
+        if rx is None:
+            raise RxStoreError("no such prescription")
+        if rx["status"] != "confirming":
+            raise RxStoreError(f"prescription is {rx['status']}, not confirming")
+        conn.execute(
+            "UPDATE medicines SET active = 0 WHERE prescription_id IN "
+            "(SELECT id FROM prescriptions WHERE patient_id = ? AND status = 'confirmed' AND id != ?)",
+            (rx["patient_id"], rx_id),
+        )
+        conn.execute(
+            "UPDATE prescriptions SET status = 'superseded', updated_at = ? "
+            "WHERE patient_id = ? AND status = 'confirmed' AND id != ?",
+            (now_iso, rx["patient_id"], rx_id),
+        )
+        for row in rows:
+            conn.execute(
+                "INSERT INTO medicines (prescription_id, patient_id, position, brand, matched_brand, generic_ingredients, "
+                "strength, form, dose_count, pattern_code, slots_json, food, is_sos, unsupported_reason, duration_days, "
+                "ongoing, start_date, end_date, origin, provenance_kind, original_json, active, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
+                (
+                    rx_id,
+                    rx["patient_id"],
+                    row["position"],
+                    row["brand"],
+                    row["matched_brand"],
+                    row["generic_ingredients"],
+                    row["strength"],
+                    row["form"],
+                    row["dose_count"],
+                    row["pattern_code"],
+                    row["slots_json"],
+                    row["food"],
+                    row["is_sos"],
+                    row["unsupported_reason"],
+                    row["duration_days"],
+                    row["ongoing"],
+                    row["start_date"],
+                    row["end_date"],
+                    row["origin"],
+                    rx["provenance_kind"],
+                    row["original_json"],
+                    now_iso,
+                ),
+            )
+        conn.execute(
+            "UPDATE prescriptions SET status = 'confirmed', confirmed_at = ?, updated_at = ?, version = version + 1 "
+            "WHERE id = ?",
+            (now_iso, now_iso, rx_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
+# -- photo copy lifecycle (filled in by task 3) -----------------------------------
+
+
+def photo_path(settings: Any, rx_id: str) -> Any:
+    raise NotImplementedError
+
+
+def delete_photo(conn: sqlite3.Connection, settings: Any, rx_id: str, now_iso: str) -> bool:
+    raise NotImplementedError
+
+
+def janitor(conn: sqlite3.Connection, settings: Any, now: Any) -> dict[str, int]:
+    raise NotImplementedError
+
+
+def active_prescription(conn: sqlite3.Connection, patient_id: int) -> dict[str, Any] | None:
+    raise NotImplementedError

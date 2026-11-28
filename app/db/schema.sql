@@ -60,3 +60,56 @@ CREATE TABLE IF NOT EXISTS call_turns (
 );
 -- A call has at most one turn per position; backstop for the reply endpoints (review WR-02).
 CREATE UNIQUE INDEX IF NOT EXISTS ux_turn_seq ON call_turns (call_id, seq);
+
+-- Prescriptions and medicines (plan 02-04). One prescription is one versioned confirmation
+-- session (session_json). provenance_kind says where the content came from ("recorded" Document
+-- AI output, a "hand_written" fixture, or a "live" photo or typed list) so every later surface
+-- can label hand-written demo data honestly (D-16). The photo copy lives under data/runtime/uploads
+-- only until the schedule is confirmed; photo_deleted_at records that it is gone (RX-05).
+CREATE TABLE IF NOT EXISTS prescriptions (
+    id TEXT PRIMARY KEY,
+    patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    source TEXT NOT NULL CHECK (source IN ('sample', 'upload', 'typed')),
+    sample_id TEXT,
+    provenance_kind TEXT NOT NULL CHECK (provenance_kind IN ('recorded', 'hand_written', 'live')),
+    status TEXT NOT NULL CHECK (status IN ('extracting', 'confirming', 'failed', 'confirmed', 'abandoned', 'superseded')),
+    session_json TEXT,
+    version INTEGER NOT NULL DEFAULT 0,
+    photo_name TEXT,
+    photo_deleted_at TEXT,
+    extraction_error TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    confirmed_at TEXT
+);
+
+-- One row per confirmed medicine. slots_json is [[meal, count], ...] (empty for SOS and unsupported:
+-- Nadi never rings for those). original_json keeps the extracted field values (no PII) for Phase 4
+-- EVAL-01; the raw provider response is never stored.
+CREATE TABLE IF NOT EXISTS medicines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    prescription_id TEXT NOT NULL REFERENCES prescriptions(id) ON DELETE CASCADE,
+    patient_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    brand TEXT NOT NULL,
+    matched_brand TEXT,
+    generic_ingredients TEXT,
+    strength TEXT,
+    form TEXT,
+    dose_count REAL,
+    pattern_code TEXT,
+    slots_json TEXT NOT NULL,
+    food TEXT CHECK (food IN ('AC', 'PC') OR food IS NULL),
+    is_sos INTEGER NOT NULL DEFAULT 0,
+    unsupported_reason TEXT,
+    duration_days INTEGER,
+    ongoing INTEGER NOT NULL DEFAULT 0,
+    start_date TEXT,
+    end_date TEXT,
+    origin TEXT NOT NULL CHECK (origin IN ('extracted', 'caregiver')),
+    provenance_kind TEXT NOT NULL CHECK (provenance_kind IN ('recorded', 'hand_written', 'live')),
+    original_json TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_medicines_active ON medicines (patient_id, active);
