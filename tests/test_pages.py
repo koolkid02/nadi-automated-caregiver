@@ -109,6 +109,12 @@ def test_confirm_screen_holds_the_mic_for_at_most_15_seconds_and_says_when_it_ca
     assert "mic.disabled = busy || speaking" in js  # half-duplex: not while Nadi is speaking
 
 
+def test_confirm_screen_has_an_english_hindi_switch_wired_to_the_language_route(client):
+    js = client.get("/static/js/confirm.js").text
+    assert '["en", "English"]' in js and '["hi", "हिन्दी"]' in js
+    assert "/language" in js and "expected_version: turn.version" in js
+
+
 def test_voice_module_never_hardcodes_a_voice_name_and_always_shows_captions(client):
     js = client.get("/static/js/voice_io.js").text
     assert "innerHTML" not in js

@@ -1,15 +1,20 @@
-"""Answer by voice (plan 02-09, VOICE-02, VOICE-03, CONF-02).
+"""Answer by voice, and switch the read-back language (plan 02-09, VOICE-02, VOICE-03, CONF-01, CONF-02).
 
 `POST /api/rx/{id}/answer-voice` takes the recording the caregiver held the mic for. Saaras turns it into text
 (biased by this prescription's brand names) and the text goes through understand_and_apply, the same path as a typed
 answer, so voice adds no understanding logic of its own. The audio lives in memory only and is dropped in a `finally`;
 the transcript is returned once as `heard` and is never written anywhere (threat T-02-20). With no key Nadi says plainly
 that voice is not available and nothing changes (T-02-21): a transcript is never invented.
+
+`POST /api/rx/{id}/language` switches Nadi's spoken lines between English and Hindi for this prescription only. The
+patient's profile language is untouched and the screen stays English (01-CONTEXT D-03).
 """
 
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict
 from starlette.datastructures import UploadFile
 
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
@@ -28,8 +33,8 @@ from app.providers.base import ProviderUnavailable
 from app.providers.sarvam.client import SarvamError
 from app.providers.sarvam.stt import MAX_KEYTERM_CHARS, MAX_KEYTERMS
 from app.rx import store
-from app.rx.machine import Ctx, next_turn
-from app.rx.model import Session
+from app.rx.machine import Ctx, InvalidInput, next_turn, relocalise
+from app.rx.model import RxTurn, Session
 from app.rx.readback import line
 from app.voice import LANG_CODES
 
@@ -157,3 +162,35 @@ async def answer_voice(rx_id: str, request: Request) -> dict:
         return await _unchanged_turn(request, rx_id, "voice_demo" if unavailable else "voice_failed")
     turn = await understand_and_apply(request, rx_id, heard, "voice", expected_version)
     return {**turn.model_dump(), "heard": heard, "voice": "ok"}
+
+
+class LanguageIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lang: Literal["en", "hi"]
+    expected_version: int
+
+
+@router.post("/api/rx/{rx_id}/language")
+async def set_language(rx_id: str, body: LanguageIn, request: Request) -> RxTurn:
+    """Switch Nadi's spoken lines for this prescription and say the current question again in that language."""
+    rx_id = _check(rx_id)
+    conn = _open(request)
+    try:
+        row = _row(conn, rx_id)
+        if row["status"] != "confirming":
+            raise HTTPException(status_code=409, detail=NOT_CONFIRMING)
+        session = store.load_session(conn, rx_id)
+        if session is None or session.version != body.expected_version:
+            raise HTTPException(status_code=409, detail=STALE_MESSAGE)
+        ctx = build_ctx(request, _patient(conn))
+        try:
+            new, turn = relocalise(session, body.lang, ctx)
+        except InvalidInput as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        if not store.save_session(conn, rx_id, new, body.expected_version, ctx.now.isoformat()):
+            raise HTTPException(status_code=409, detail=STALE_MESSAGE)
+        turn = turn.model_copy(update={"version": body.expected_version + 1})
+    finally:
+        conn.close()
+    return await respond(request, rx_id, new, turn, ctx)

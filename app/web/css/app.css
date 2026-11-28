@@ -424,6 +424,7 @@ form { display: flex; flex-direction: column; gap: 12px; }
 .rx-line .caption { margin: 0 0 8px; }
 .rx-options, .rx-summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
 .rx-options:empty, .rx-summary:empty { display: none; }
+.rx-lang { gap: 8px; margin-bottom: 8px; }
 .rx-voice { margin: 12px 0; }
 .rx-heard { margin: 8px 0 0; font-weight: 600; }
 .rx-voice-note .caption { margin: 8px 0 0; }

@@ -337,6 +337,15 @@ def _unsupported_lines(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
     return [line("unsupported_line", session.lang, ctx, brand=brand), line("ask_unsupported_next", session.lang, ctx)]
 
 
+def _unsupported_options(med: Medicine, lang: str) -> list[OptionOut]:
+    options = [OptionOut(id="keep", label=option_label("keep_unsupported", "keep", lang)), *_options(["remove"], lang)]
+    if med.unsupported_reason in CORRECTABLE_REASONS:
+        options += localise([Option(f"pattern:{code}", code) for code in PATTERN_CHOICES], lang)
+    if med.pending_edit is not None:
+        options += _options(["undo"], lang)
+    return options
+
+
 def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[Say]:
     """Decide what this medicine needs next, set `awaiting` and return the lines to say.
 
@@ -354,12 +363,9 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[S
         # Nadi never schedules this (SCHED-05): keep it without reminders or remove it. "keep" is the id the
         # screen sends; the label says what it means. Only an unreadable pattern can be fixed, by picking
         # one of the known patterns; a clinical reason (weekly, syrup, insulin, ...) has no edit that makes it daily.
-        options = [OptionOut(id="keep", label=option_label("keep_unsupported", "keep", lang)), *_options(["remove"], lang)]
-        if med.unsupported_reason in CORRECTABLE_REASONS:
-            options += localise([Option(f"pattern:{code}", code) for code in PATTERN_CHOICES], lang)
-        if med.pending_edit is not None:
-            options += _options(["undo"], lang)
-        session.awaiting = Awaiting(kind="confirm", medicine_id=med.id, reason="unsupported", options=options)
+        session.awaiting = Awaiting(
+            kind="confirm", medicine_id=med.id, reason="unsupported", options=_unsupported_options(med, lang)
+        )
         return _unsupported_lines(session, med, ctx)
     doubts = medicine_doubts(med, ctx)
     if doubts:
@@ -819,6 +825,51 @@ def _current_lines(s: Session, ctx: Ctx) -> list[Say]:
         return _unsupported_lines(s, med, ctx)
     said = sentence(med, s.lang, ctx, ask=True)
     return [said] if said is not None else []
+
+
+def _awaiting_options(s: Session, med: Medicine, ctx: Ctx) -> list[OptionOut]:
+    """The closed choice Nadi is waiting on, built again in `s.lang` from the same rules that first built it.
+
+    Option labels are stored already translated (plan 02-04), so a language switch cannot relabel them by id: "keep"
+    is a different label at the unsupported question, and a label whose id is in only one language's table cannot be
+    turned back. Rebuilding is exact because the medicine has not changed since the question was asked.
+    """
+    aw = s.awaiting
+    lang = s.lang
+    if aw.kind == "field":
+        assert aw.field is not None
+        if aw.reason == "caregiver_change":
+            return localise(_change_options(med, aw.field, ctx), lang)
+        for doubt in medicine_doubts(med, ctx):
+            if doubt.field == aw.field:
+                return localise(doubt.options, lang)
+        return list(aw.options)  # the doubt is gone: leave the labels as they are rather than guess
+    if aw.kind == "duration":
+        return localise(DURATION_CHOICES, lang)
+    if aw.kind == "change_field":
+        fields = [f for f in _CHANGE_FIELDS if f != "strength" or med.matched_family is not None]
+        return _options(fields, lang)
+    if aw.kind == "brand_free":
+        return _options(["keep", "remove"], lang)
+    if aw.kind == "confirm":
+        return _unsupported_options(med, lang) if aw.reason == "unsupported" else _confirm_options(med, lang)
+    return list(aw.options)
+
+
+def relocalise(session: Session, lang: str, ctx: Ctx) -> tuple[Session, RxTurn]:
+    """Switch Nadi's lines for this prescription to `lang` and ask the current question again (CONF-01).
+
+    Nothing is answered and no medicine changes; the stored option labels are rebuilt in the new language so the
+    buttons and the utterance parser (which reads them) agree with what is said. The patient's profile is not touched.
+    """
+    if lang not in ctx.ref.phrases:
+        raise InvalidInput(f"no phrases for language {lang!r}")
+    s = session.model_copy(deep=True)
+    s.lang = lang
+    aw = s.awaiting
+    if aw.kind not in ("summary", "done", "edit") and aw.medicine_id is not None:
+        aw.options = _awaiting_options(s, _med(s, aw.medicine_id), ctx)
+    return s, _turn(s, ctx, _current_lines(s, ctx))
 
 
 def next_turn(session: Session, ctx: Ctx) -> RxTurn:

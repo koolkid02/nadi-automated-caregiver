@@ -20,6 +20,8 @@ const LEVEL_WORDS = { high: "high", medium: "medium", low: "low", none: "confide
 const STATUS_WORDS = { confirmed: "Confirmed", removed: "Removed", pending: "Not confirmed yet" };
 const STALE = "This screen was out of date, so it was refreshed. Please answer again.";
 const MAX_VOICE_MS = 15000;
+// The two languages of the read-back; the labels are in their own language so each can be found by its reader.
+const LANGUAGES = [["en", "English"], ["hi", "हिन्दी"]];
 const VOICE_HINT_INSECURE = "Voice needs localhost or HTTPS \u2014 tap a reply instead";
 const VOICE_HINT_UNSUPPORTED = "This browser cannot record voice \u2014 tap a reply instead";
 
@@ -298,6 +300,18 @@ export function mountConfirm(host, firstTurn, options = {}) {
 
   const provenance = el("p", "rx-provenance");
   const talk = el("section", "card rx-talk");
+  // CONF-01: the read-back can follow the caregiver's language for this prescription (the screen itself stays English).
+  const langRow = el("div", "row rx-lang");
+  langRow.setAttribute("role", "group");
+  langRow.setAttribute("aria-label", "Language Nadi speaks");
+  const langButtons = {};
+  for (const [code, label] of LANGUAGES) {
+    const b = el("button", "btn btn--ghost", label);
+    b.type = "button";
+    b.lang = code;
+    langButtons[code] = b;
+    langRow.append(b);
+  }
   const caption = el("div", "rx-line");
   caption.setAttribute("aria-live", "polite");
   const choices = el("div", "rx-options");
@@ -349,7 +363,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
   const startOver = el("button", "btn btn--ghost", "Start over");
   startOver.type = "button";
   actions.append(again, startOver);
-  talk.append(caption, notice, choices, typed, voice, summaryBody, summary, actions);
+  talk.append(langRow, caption, notice, choices, typed, voice, summaryBody, summary, actions);
 
   const layout = el("div", "sample-layout");
   const photoColumn = el("div", "sample-photo");
@@ -512,6 +526,15 @@ export function mountConfirm(host, firstTurn, options = {}) {
     talkSpeak(says, voiceNote);
   }
 
+  // Switch Nadi's lines for this prescription; the server re-asks the current question in the new language.
+  function setLanguage(code) {
+    if (busy || !turn || !turn.awaiting || turn.status === "done") return Promise.resolve();
+    return post("/api/rx/" + encodeURIComponent(turn.prescription_id) + "/language", {
+      lang: code,
+      expected_version: turn.version,
+    });
+  }
+
   function confirmSchedule() {
     return post("/api/rx/" + encodeURIComponent(turn.prescription_id) + "/confirm", {
       expected_version: turn.version,
@@ -622,6 +645,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
       cardsColumn.textContent = "";
       again.hidden = true;
       startOver.hidden = true;
+      langRow.hidden = true;
       showNotice("This prescription is no longer being confirmed. Pick a sample to start again.");
       return;
     }
@@ -656,6 +680,12 @@ export function mountConfirm(host, firstTurn, options = {}) {
         choices.append(el("p", "hint", "Or choose the timing:"));
         for (const option of patterns) choices.append(button(option.label, "btn--ghost", () => answer(option.id)));
       }
+    }
+    langRow.hidden = done; // a saved schedule is not read back again
+    for (const [code, b] of Object.entries(langButtons)) {
+      b.setAttribute("aria-pressed", String(code === next.lang));
+      b.classList.toggle("btn--primary", code === next.lang);
+      b.classList.toggle("btn--ghost", code !== next.lang);
     }
     again.hidden = false;
     startOver.hidden = done; // a saved schedule is not started over from here
@@ -692,6 +722,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
     if (!typed.hidden) typedInput.focus();
   });
 
+  for (const [code, b] of Object.entries(langButtons)) b.addEventListener("click", () => setLanguage(code));
   startOver.addEventListener("click", abandon);
   again.addEventListener("click", () => {
     if (turn && turn.say) talkSpeak(turn.say, caption);

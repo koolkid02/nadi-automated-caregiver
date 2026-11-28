@@ -334,3 +334,111 @@ def test_neither_the_audio_nor_the_transcript_is_stored(rx_client, rx_env):
         for table in rows(rx_env, "SELECT name FROM sqlite_master WHERE type = 'table'")
     )
     assert "chahiye" not in dump and "650 nahi" not in dump
+
+
+# -- the read-back language switch (Task 2, CONF-01) ---------------------------------------------------------------
+
+
+def set_lang(client, turn, lang, version=None):
+    return client.post(
+        f"/api/rx/{turn['prescription_id']}/language",
+        json={"lang": lang, "expected_version": turn["version"] if version is None else version},
+    )
+
+
+def has_devanagari(text):
+    return any("ऀ" <= ch <= "ॿ" for ch in text)
+
+
+def labels(turn):
+    return {o["id"]: o["label"] for o in turn["awaiting"]["options"]}
+
+
+def test_switching_to_hindi_re_speaks_the_question_and_later_turns_stay_hindi(rx_client):
+    turn = at_dolo_650_read_back(rx_client)
+    assert not has_devanagari(" ".join(say_texts(turn)))
+
+    res = set_lang(rx_client, turn, "hi")
+    assert res.status_code == 200, res.text
+    hindi = res.json()
+    assert hindi["lang"] == "hi" and hindi["version"] == turn["version"] + 1
+    assert hindi["say"] and all(s["lang"] == "hi" and has_devanagari(s["text"]) for s in hindi["say"])
+    assert hindi["awaiting"]["kind"] == "confirm" and hindi["awaiting"]["medicine_id"] == turn["awaiting"]["medicine_id"]
+    assert labels(hindi)["correct"] == "सही है" and labels(hindi)["change"] == "बदलें"  # the buttons follow too
+    assert hindi["view"]["medicines"][0]["fields"]["strength"]["value"] == "650"  # nothing was answered
+
+    # The patient's profile language is unchanged: the switch is for this prescription only.
+    assert rx_client.get("/api/patient").json()["patient"]["language"] == "en"
+
+    # A reload and the next question stay Hindi.
+    assert rx_client.get(f"/api/rx/{turn['prescription_id']}").json()["lang"] == "hi"
+    nxt = post_choice(rx_client, hindi, "correct")
+    assert nxt["lang"] == "hi" and all(s["lang"] == "hi" for s in nxt["say"])
+
+
+def test_switching_back_to_english_relabels_every_kind_of_choice(rx_client):
+    turn = at_dolo_650_read_back(rx_client)
+    change = post_choice(rx_client, turn, "change")
+    assert change["awaiting"]["kind"] == "change_field" and labels(change)["brand"] == "Medicine"
+    hindi = set_lang(rx_client, change, "hi").json()
+    assert hindi["awaiting"]["kind"] == "change_field"
+    assert labels(hindi)["brand"] == "दवा" and labels(hindi)["food"] == "खाना"
+    english = set_lang(rx_client, hindi, "en").json()
+    assert english["lang"] == "en" and not has_devanagari(" ".join(say_texts(english)))
+    assert labels(english) == labels(change)
+
+    # A field question chosen through "change": the option labels re-render in each language.
+    food = post_choice(rx_client, english, "food")
+    assert food["awaiting"]["field"] == "food" and labels(food)["food:AC"] == "before food"
+    food_hi = set_lang(rx_client, food, "hi").json()
+    assert labels(food_hi)["food:AC"] == "खाने से पहले" and labels(food_hi)["food:PC"] == "खाने के बाद"
+    assert has_devanagari(food_hi["say"][0]["text"])
+    food_en = set_lang(rx_client, food_hi, "en").json()
+    assert labels(food_en) == labels(food)
+
+
+def test_switching_at_a_doubtful_field_and_at_the_summary(rx_client, rx_walk):
+    first = start_printed(rx_client)
+    assert first["awaiting"]["kind"] == "field" and first["awaiting"]["field"] == "strength"
+    hindi = set_lang(rx_client, first, "hi").json()
+    assert hindi["awaiting"]["kind"] == "field" and hindi["awaiting"]["field"] == "strength"
+    assert [o["id"] for o in hindi["awaiting"]["options"]] == [o["id"] for o in first["awaiting"]["options"]]
+    assert all(has_devanagari(s["text"]) for s in hindi["say"])
+
+    summary = rx_walk(rx_client, hindi)
+    in_english = set_lang(rx_client, summary, "en").json()
+    assert in_english["awaiting"]["kind"] == "summary" and in_english["lang"] == "en"
+    assert all(s["lang"] == "en" for s in in_english["say"])
+    assert in_english["view"]["summary"] is not None
+
+
+def test_after_switching_the_stt_is_asked_for_hindi(rx_client):
+    turn = at_dolo_650_read_back(rx_client)
+    hindi = set_lang(rx_client, turn, "hi").json()
+    stt = use_stt(rx_client, FakeSTT("हाँ"))
+    out = voice(rx_client, hindi)
+    assert out.status_code == 200, out.text
+    assert stt.calls[0]["language_code"] == "hi-IN"
+    assert out.json()["view"]["medicines"][0]["status"] == "confirmed"  # the Hindi "haan" is a yes
+
+
+def test_the_switch_is_checked_like_every_other_write(rx_client, rx_walk):
+    turn = at_dolo_650_read_back(rx_client)
+    bad = set_lang(rx_client, turn, "ta")
+    assert bad.status_code == 422
+    assert set_lang(rx_client, turn, "").status_code == 422
+    assert set_lang(rx_client, turn, "hi", version=turn["version"] - 1).status_code == 409
+    nothing = rx_client.get(f"/api/rx/{turn['prescription_id']}").json()
+    assert nothing["lang"] == "en" and nothing["version"] == turn["version"]  # refused writes changed nothing
+    extra = rx_client.post(
+        f"/api/rx/{turn['prescription_id']}/language",
+        json={"lang": "hi", "expected_version": turn["version"], "profile": "hi"},
+    )
+    assert extra.status_code == 422
+    assert rx_client.post("/api/rx/" + "f" * 32 + "/language", json={"lang": "hi", "expected_version": 0}).status_code == 404
+    assert rx_client.post("/api/rx/nope/language", json={"lang": "hi", "expected_version": 0}).status_code == 404
+
+    summary = rx_walk(rx_client, turn)
+    done = rx_client.post(f"/api/rx/{summary['prescription_id']}/confirm", json={"expected_version": summary["version"]})
+    assert done.status_code == 200
+    assert set_lang(rx_client, summary, "hi").status_code == 409

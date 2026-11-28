@@ -23,6 +23,7 @@ from app.rx.machine import (
     finalise_rows,
     new_session,
     next_turn,
+    relocalise,
     reopen,
     start,
 )
@@ -462,6 +463,23 @@ def test_an_unsupported_medicine_is_never_scheduled(ctx):
     syrup_row = rows["Ascoril LS"]
     assert syrup_row["unsupported_reason"] == "syrup"
     assert syrup_row["slots_json"] == "[]" and syrup_row["start_date"] is None and syrup_row["end_date"] is None
+
+
+def test_relocalise_rebuilds_the_unsupported_choice_in_each_language_and_answers_nothing(ctx):
+    syrup = {"brand": "Ascoril LS", "strength": None, "form": "syrup", "pattern": "1-0-1", "duration_days": 5}
+    session, turn = small(ctx, syrup, ATORVA)
+    english = {o.id: o.label for o in turn.awaiting.options}
+    assert english["keep"] == "Keep without reminders"  # not the "Keep as written" of the unmatched-name question
+    hindi, said = relocalise(session, "hi", ctx)
+    assert hindi.lang == "hi" and hindi.awaiting.reason == "unsupported"
+    assert {o.id: o.label for o in hindi.awaiting.options}["keep"] == "बिना रिमाइंडर के रखें"
+    assert all(s.lang == "hi" for s in said.say)
+    assert hindi.medicines == session.medicines and hindi.version == session.version  # nothing was answered
+    back, _again = relocalise(hindi, "en", ctx)
+    assert {o.id: o.label for o in back.awaiting.options} == english
+    assert session.lang == "en"  # the input is never changed
+    with pytest.raises(InvalidInput):
+        relocalise(session, "xx", ctx)
 
 
 def test_finalise_refuses_a_scheduled_medicine_with_no_duration(ctx):
