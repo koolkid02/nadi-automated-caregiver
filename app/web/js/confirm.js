@@ -60,13 +60,27 @@ function photoNode(view, done, zoom) {
   return wrap;
 }
 
-function medicineCard(medicine) {
+function medicineCard(medicine, onReopen) {
   const classes = ["card", "rx-card"];
   if (medicine.highlight) classes.push("card--current");
   if (medicine.status === "confirmed") classes.push("card--confirmed");
   if (medicine.status === "removed") classes.push("card--removed");
   const card = el("section", classes.join(" "));
   card.dataset.medicineId = medicine.id;
+  if (onReopen && !medicine.highlight && medicine.status !== "removed") {
+    // Tap any other card to go back to it (D-03); the keyboard works too.
+    card.classList.add("rx-card--tappable");
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", "Read " + medicine.title + " again");
+    card.addEventListener("click", () => onReopen(medicine.id));
+    card.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        onReopen(medicine.id);
+      }
+    });
+  }
 
   const header = el("div", "row");
   header.append(el("h3", "", medicine.title));
@@ -75,6 +89,9 @@ function medicineCard(medicine) {
   card.append(header);
 
   card.append(el("p", "hint", medicine.origin_label));
+  if (onReopen && !medicine.highlight && medicine.status === "confirmed") {
+    card.append(el("p", "hint", "Tap to change this one"));
+  }
   if (medicine.ingredients_line) {
     const text = medicine.ingredients && medicine.ingredients.length
       ? "Contains: " + medicine.ingredients_line
@@ -116,7 +133,9 @@ export function mountConfirm(host, firstTurn, options = {}) {
   const actions = el("div", "row");
   const again = el("button", "btn btn--ghost", "Hear again");
   again.type = "button";
-  actions.append(again);
+  const startOver = el("button", "btn btn--ghost", "Start over");
+  startOver.type = "button";
+  actions.append(again, startOver);
   talk.append(caption, notice, choices, summary, actions);
 
   const layout = el("div", "sample-layout");
@@ -130,8 +149,11 @@ export function mountConfirm(host, firstTurn, options = {}) {
     notice.hidden = !text;
   }
 
-  function setBusy(busy) {
-    for (const button of talk.querySelectorAll("button")) button.disabled = busy;
+  let busy = false; // one request at a time: a double tap on a button or a card is ignored
+
+  function setBusy(value) {
+    busy = value;
+    for (const button of talk.querySelectorAll("button")) button.disabled = value;
   }
 
   function button(label, className, onClick) {
@@ -196,6 +218,35 @@ export function mountConfirm(host, firstTurn, options = {}) {
     });
   }
 
+  function reopenCard(medicineId) {
+    if (busy || !turn || turn.status === "done") return Promise.resolve();
+    return post(
+      "/api/rx/" + encodeURIComponent(turn.prescription_id) + "/medicines/" + encodeURIComponent(medicineId) + "/reopen",
+      { expected_version: turn.version },
+    );
+  }
+
+  // Start over: the server abandons this prescription and deletes its photo copy.
+  async function abandon() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/rx/" + encodeURIComponent(turn.prescription_id) + "/abandon", { method: "POST" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        showNotice(problem(data, "Could not start over (error " + res.status + ")."));
+        return;
+      }
+      stopSpeaking();
+      host.textContent = "";
+      host.append(el("p", "notice", "Started over. The photo copy was deleted. Pick a sample to read again."));
+    } catch (err) {
+      showNotice("Could not reach the server.");
+      console.error(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function renderPhoto(view, done) {
     const url = view.photo_url || null;
     if (url === photoUrl && done === photoDone && photoColumn.firstChild) return;
@@ -214,6 +265,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
       summary.textContent = "";
       cardsColumn.textContent = "";
       again.hidden = true;
+      startOver.hidden = true;
       showNotice("This prescription is no longer being confirmed. Pick a sample to start again.");
       return;
     }
@@ -234,11 +286,12 @@ export function mountConfirm(host, firstTurn, options = {}) {
       }
     }
     again.hidden = false;
+    startOver.hidden = done; // a saved schedule is not started over from here
 
     cardsColumn.textContent = "";
     let currentCard = null;
     for (const medicine of view.medicines) {
-      const card = medicineCard(medicine);
+      const card = medicineCard(medicine, done ? null : reopenCard);
       if (medicine.highlight) currentCard = card;
       cardsColumn.append(card);
     }
@@ -262,6 +315,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
     }
   }
 
+  startOver.addEventListener("click", abandon);
   again.addEventListener("click", () => {
     if (turn && turn.say) speak(turn.say, caption);
   });

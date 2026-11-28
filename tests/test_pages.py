@@ -27,7 +27,7 @@ def test_every_page_has_header_and_safe_title(client, path):
     assert "/static/js/app.js" in html
 
 
-@pytest.mark.parametrize("name", ["app", "header", "phone", "dashboard", "setup"])
+@pytest.mark.parametrize("name", ["app", "header", "phone", "dashboard", "setup", "confirm", "voice_io"])
 def test_js_modules_are_served(client, name):
     res = client.get(f"/static/js/{name}.js")
     assert res.status_code == 200
@@ -85,3 +85,31 @@ def test_hold_to_talk_cannot_open_a_second_recorder(client, name):
     assert "if (starting) {" in js  # a press during a pending start reuses it
     assert "} finally {\n      starting = false;" in js
     assert "} finally {\n      sending = false;" in js
+
+
+# ---- the confirmation screen (plan 02-05): pins on the served source, there is no browser harness -------------
+
+
+def test_confirm_screen_is_text_only_and_wired_to_the_routes(client):
+    js = client.get("/static/js/confirm.js").text
+    assert "innerHTML" not in js and "outerHTML" not in js and "insertAdjacentHTML" not in js
+    for route in ("/answer", "/confirm", "/reopen", "/abandon"):
+        assert route in js
+    assert "expected_version" in js
+    assert "provenance_line" in js  # the hand-written fixture label (D-16) is rendered
+    assert '"check"' in js or " check" in js  # a doubtful field says so in words
+
+
+def test_voice_module_never_hardcodes_a_voice_name_and_always_shows_captions(client):
+    js = client.get("/static/js/voice_io.js").text
+    assert "innerHTML" not in js
+    assert "getVoices" in js and "v.lang.toLowerCase().startsWith(lang)" in js
+    assert "voice.name" not in js and 'name ===' not in js
+    assert 'node("p", "caption", say.text)' in js
+
+
+def test_samples_module_starts_a_session_and_resumes_one(client):
+    js = client.get("/static/js/samples.js").text
+    assert "/api/rx/sample/" in js and "/api/rx/active" in js
+    assert "unlockAudio()" in js
+    assert "Escape" in js and "overlay" in js

@@ -380,3 +380,37 @@ form { display: flex; flex-direction: column; gap: 12px; }
 /* Recent calls (01-04) */
 .call-log { margin: 0; padding-left: 20px; }
 .call-log li { margin-bottom: 8px; }
+
+/* ---------- Confirmation screen (02-05) ---------- */
+
+/* The honesty label (D-16): always visible above the conversation and the list. */
+.rx-provenance {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 4px 12px;
+  border: 2px solid var(--warn);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--warn);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.rx-talk { margin-bottom: 16px; }
+.rx-line { min-height: 1.5em; }
+.rx-line .caption { margin: 0 0 8px; }
+.rx-options, .rx-summary { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+.rx-options:empty, .rx-summary:empty { display: none; }
+.rx-photo { display: block; width: 100%; height: auto; border-radius: 12px; }
+
+/* The card being read, the ones already confirmed and the ones taken out. */
+.card--current { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft), 0 0 0 6px var(--accent); }
+.card--confirmed { border-color: var(--ok); }
+.card--removed { opacity: 0.6; }
+.card--removed h3 { text-decoration: line-through; }
+.rx-card--tappable { cursor: pointer; }
+.rx-card--tappable:hover { background: var(--accent-soft); }
+
+/* A doubtful field says "check" in words and gets a tinted background: never colour alone. */
+.field--doubt { background: #FFF1D6; border-left: 6px solid var(--warn); padding-left: 8px; border-radius: 4px; }
+.tag { display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; }
+.tag--check { background: var(--warn); color: #FFFFFF; }
