@@ -858,3 +858,48 @@ def test_a_low_confidence_letter_pattern_dose_and_pattern_are_still_asked(ctx):
     assert turn.awaiting.field == "pattern"
     _session, turn = one(ctx, {"pattern": "BD"}, dose_count=0.3)
     assert turn.awaiting.field == "dose_count"
+
+
+# -- WR-06: a missing confidence is doubtful, not confident -------------------------------------------------
+
+
+def cards_no_confidence(med=None):
+    base = {"brand": "Losar 50", "strength": "50", "form": "tablet", "dose_count": 1, "pattern": "1-0-0", "food": "PC", "duration_days": 15}
+    base.update(med or {})
+    return cards_from_response({"result": {"medicines": [base]}})  # no annotations at all: no confidence for any field
+
+
+def test_values_read_with_no_confidence_are_every_one_doubtful(ctx):
+    from app.rx.extraction import policy_confidence
+
+    session, turn = start(make_session(ctx, "hand", cards=cards_no_confidence()), ctx)
+    med = session.medicines[0]
+    assert all(med.fields[name].confidence is None for name in ("brand", "strength", "pattern", "food", "duration_days"))
+    assert policy_confidence(med.fields["brand"]) == 0.0
+    assert turn.awaiting.kind == "field" and turn.awaiting.field == "brand"
+    assert {d.field for d in medicine_doubts(med, ctx)} == {"brand", "strength", "pattern", "food"}
+    assert next(c for c in turn.view["medicines"])["fields"]["duration_days"]["doubtful"] is True
+
+
+def test_with_no_confidence_nothing_is_spoken_or_accepted_until_every_doubt_is_answered(ctx):
+    session, turn = start(make_session(ctx, "hand", cards=cards_no_confidence()), ctx)
+    answers = 0
+    while turn.awaiting.kind in ("field", "duration"):
+        again, _said = apply(session, ctx, "yes", "m1", type="intent")  # a bare yes never passes any of them
+        assert again.awaiting == session.awaiting
+        session, turn = apply(session, ctx, turn.awaiting.options[0].id, "m1")
+        answers += 1
+        assert answers < 10
+    assert turn.awaiting.kind == "confirm" and answers == 5  # brand, strength, pattern, food, duration
+    assert texts(turn)[-1] == "Losar 50, one tablet, in the morning, before food, for 15 days. Is that correct?"  # AC: the first food option
+
+
+def test_fields_filled_from_the_list_or_settled_by_the_caregiver_are_not_doubted_for_having_no_score(ctx):
+    from app.rx.extraction import policy_confidence
+    from app.rx.model import FieldState
+
+    assert policy_confidence(FieldState(value="50", confidence=None, source="match")) is None
+    assert policy_confidence(FieldState(value="50", confidence=None, source="caregiver_tap")) is None
+    assert policy_confidence(FieldState(value=None, confidence=None, source="extracted")) is None
+    assert policy_confidence(FieldState(value="50", confidence=0.9, source="extracted")) == 0.9
+    assert policy_confidence(FieldState(value="50", confidence=None, source="extracted")) == 0.0

@@ -248,8 +248,17 @@ def needs_duration(med: Medicine, ctx: Ctx) -> bool:
 
 
 def policy_confidence(state: FieldState) -> float | None:
-    """The confidence the doubt policy judges: the one read from the photo, else None ("nothing to judge")."""
-    return state.confidence
+    """The confidence the doubt policy judges (WR-06).
+
+    The one read from the photo; 0.0 for a value that was read from the photo but came with no confidence at all
+    (the live response shape may differ from what the normaliser knows), so a missing score is doubtful, never
+    confident. None means "nothing to judge": a field filled from drugs.csv, settled by the caregiver, or empty.
+    """
+    if state.confidence is not None:
+        return state.confidence
+    if state.source == SOURCE_EXTRACTED and text_of(state.value):
+        return 0.0
+    return None
 
 
 def low_confidence(state: FieldState) -> bool:
