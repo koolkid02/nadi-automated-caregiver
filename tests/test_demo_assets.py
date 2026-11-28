@@ -12,6 +12,7 @@ import pytest
 from PIL import Image
 
 from app.refdata.loader import get_reference_data
+from app.rx.demo_walk import demo_lines
 from app.samples import HAND_WRITTEN_LABEL, SAMPLES, fixture_path, image_path, normalize_fixture
 from app.voice import load_voice_config, speech_key
 
@@ -83,6 +84,17 @@ def test_every_other_fixed_phrase_has_a_committed_mp3_once_pregenerated():
     assert broken == []  # an mp3 that exists must be a real one and listed
     if missing:
         pytest.skip(f"no mp3 yet for {', '.join(missing)}: {PREGEN_STEP}")
+
+
+def test_every_demo_line_has_a_committed_mp3_once_pregenerated():
+    """Every line of the scripted sample walk (read-backs, questions, summary) in en and hi, once pregenerated."""
+    phrases = [(lang, "demo_line", text) for lang in ("en", "hi") for text in demo_lines(DATA, lang)]
+    if not phrases:
+        pytest.skip("no sample fixtures to walk")
+    missing, broken = _mp3_problems(phrases)
+    assert broken == []
+    if missing:
+        pytest.skip(f"no mp3 yet for {len(missing)} demo line(s): {PREGEN_STEP}")
 
 
 def test_the_manifest_describes_exactly_the_pinned_voice():

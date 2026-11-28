@@ -1,10 +1,11 @@
 """Pre-generate the committed demo audio (decision D-06) and pin the chosen voices (D-16).
 
 Run it with:
-  bash scripts/probes/run.sh scripts/pregen_audio.py --speaker-en NAME --speaker-hi NAME
+  bash scripts/probes/run.sh scripts/pregen_audio.py --speaker-en priya --speaker-hi ritu
   bash scripts/probes/run.sh scripts/pregen_audio.py --dry-run     (no key needed)
 
-For every fixed phrase (no "{slot}" in it) in English and Hindi it writes
+For every fixed phrase (no "{slot}" in it) in English and Hindi, and every line spoken
+on the scripted path through the three samples (app/rx/demo_walk.py demo_lines), it writes
 data/audio/{key}.mp3, where the key is app.voice.speech_key, exactly what the app
 looks up. data/audio/manifest.json is rebuilt from the current phrase set, and any
 mp3 the manifest no longer references is reported as stale. Commit data/audio/ so
@@ -29,6 +30,7 @@ from app.config import Settings, has_sarvam_key
 from app.providers.sarvam.client import SarvamClient, SarvamError, quiet_http_logs
 from app.providers.sarvam.tts import SarvamTTS
 from app.refdata.loader import load_reference_data
+from app.rx.demo_walk import demo_lines
 from app.speech import KEY_RE, committed_audio_path, write_audio_atomic
 from app.voice import LANG_CODES, VoiceConfig, load_voice_config, save_voice_config, speech_key
 from scripts.probes.probe_docai import DEFAULT_PROBES_FILE, write_probe_block
@@ -37,6 +39,7 @@ NO_KEY_MESSAGE = (
     "SARVAM_API_KEY is not set — put it in .env and run via scripts/probes/run.sh"
 )
 MANIFEST_NAME = "manifest.json"
+DEMO_PHRASE_ID = "demo_line"
 
 
 def fixed_phrases(data_dir: Path) -> list[tuple[str, str, str]]:
@@ -48,6 +51,23 @@ def fixed_phrases(data_dir: Path) -> list[tuple[str, str, str]]:
         for phrase_id, text in ref.phrases[lang].items()
         if "{" not in text
     ]
+
+
+def demo_phrases(data_dir: Path, fixed: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    """(lang, "demo_line", text) for every line on the scripted sample path that is not already a fixed phrase."""
+    known = {(lang, text) for lang, _, text in fixed}
+    return [
+        (lang, DEMO_PHRASE_ID, text)
+        for lang in LANG_CODES
+        for text in demo_lines(data_dir, lang)
+        if (lang, text) not in known
+    ]
+
+
+def generation_set(data_dir: Path) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
+    """(fixed phrases, demo lines): together, everything a no-key judge can hear in Bulbul."""
+    fixed = fixed_phrases(data_dir)
+    return fixed, demo_phrases(data_dir, fixed)
 
 
 def _load_manifest(audio_dir: Path) -> dict[str, Any]:
@@ -177,20 +197,23 @@ def main(argv: list[str] | None = None, *, transport: Any = None) -> int:
     # Naming a speaker is the choice, even when it matches the default.
     wants_pin = bool(args.speaker_en or args.speaker_hi)
     voice = voice.model_copy(update={"speakers": speakers})
-    phrases = fixed_phrases(data_dir)
+    fixed, demo = generation_set(data_dir)
+    phrases = fixed + demo
     audio_dir = data_dir / "audio"
 
     if args.dry_run:
-        for lang, phrase_id, text in phrases:
-            key = speech_key(voice, lang, text)
-            state = "exists" if committed_audio_path(data_dir, key).exists() else "missing"
-            print(f"{lang} {phrase_id} {key}: {state}")
+        for title, group in (("Fixed phrases", fixed), ("Demo lines (scripted sample path)", demo)):
+            print(f"== {title}: {len(group)}")
+            for lang, phrase_id, text in group:
+                key = speech_key(voice, lang, text)
+                state = "exists" if committed_audio_path(data_dir, key).exists() else "missing"
+                print(f"{lang} {phrase_id} {key}: {state}")
         if audio_dir.exists():
             keys = {speech_key(voice, lang, text) for lang, _, text in phrases}
             for path in sorted(audio_dir.glob("*.mp3")):
                 if path.stem not in keys:
                     print(f"{path.name}: stale (safe to delete)")
-        print(f"Dry run: {len(phrases)} phrase(s); nothing written.")
+        print(f"Dry run: {len(fixed)} fixed + {len(demo)} demo line(s) = {len(phrases)} total; nothing written.")
         return 0
 
     generated, skipped, failed = asyncio.run(

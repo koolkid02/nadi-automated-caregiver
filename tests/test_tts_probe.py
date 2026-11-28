@@ -42,6 +42,12 @@ def data_dir(tmp_path):
     return target
 
 
+def expected_count(data_dir):
+    """How many mp3s a full run writes: the fixed phrases plus the demo lines (none in this trimmed data dir)."""
+    fixed, demo = pregen_audio.generation_set(data_dir)
+    return len(fixed) + len(demo)
+
+
 @pytest.fixture
 def probes_file(tmp_path):
     return tmp_path / "planning" / "01-PROBES.md"
@@ -168,7 +174,7 @@ def test_pregen_pins_the_speakers_and_writes_one_mp3_per_phrase_per_language(dat
     assert cfg.pinned is True and cfg.pinned_at
 
     audio = sorted((data_dir / "audio").glob("*.mp3"))
-    assert len(audio) == 4
+    assert len(audio) == expected_count(data_dir)
     manifest = json.loads((data_dir / "audio" / "manifest.json").read_text(encoding="utf-8"))
     assert {p.stem for p in audio} == set(manifest)
     for key, entry in manifest.items():
@@ -186,7 +192,7 @@ def test_pregen_pins_the_speakers_and_writes_one_mp3_per_phrase_per_language(dat
 def test_second_run_makes_no_requests_and_force_regenerates(data_dir, probes_file, with_key):
     first = MockBulbul()
     _pregen(data_dir, probes_file, first, "--speaker-en", "priya", "--speaker-hi", "ritu")
-    assert len(first.requests) == 4
+    assert len(first.requests) == expected_count(data_dir)
 
     second = MockBulbul()
     assert _pregen(data_dir, probes_file, second) == 0
@@ -194,7 +200,7 @@ def test_second_run_makes_no_requests_and_force_regenerates(data_dir, probes_fil
 
     third = MockBulbul()
     assert _pregen(data_dir, probes_file, third, "--force") == 0
-    assert len(third.requests) == 4
+    assert len(third.requests) == expected_count(data_dir)
 
 
 def test_template_phrases_with_slots_are_skipped(data_dir, probes_file, with_key):
@@ -205,7 +211,7 @@ def test_template_phrases_with_slots_are_skipped(data_dir, probes_file, with_key
         path.write_text(json.dumps(phrases, ensure_ascii=False), encoding="utf-8")
     mock = MockBulbul()
     assert _pregen(data_dir, probes_file, mock) == 0
-    assert len(mock.requests) == 4
+    assert len(mock.requests) == expected_count(data_dir)
     manifest = json.loads((data_dir / "audio" / "manifest.json").read_text(encoding="utf-8"))
     assert "dose_call" not in {e["phrase_id"] for e in manifest.values()}
 
@@ -220,7 +226,7 @@ def test_dry_run_lists_keys_without_a_key_or_a_request(data_dir, probes_file, ca
         for text in json.loads((data_dir / f"phrases_{lang}.json").read_text(encoding="utf-8")).values():
             if isinstance(text, str):
                 assert speech_key(cfg, lang, text) in out
-    assert out.count("missing") == 4
+    assert out.count("missing") == expected_count(data_dir)
     assert mock.requests == []
     assert not (data_dir / "audio").exists() or not list((data_dir / "audio").glob("*.mp3"))
     assert (data_dir / "voice.json").read_text(encoding="utf-8") == before
@@ -231,7 +237,7 @@ def test_dry_run_marks_existing_files(data_dir, probes_file, with_key, capsys):
     capsys.readouterr()
     assert _pregen(data_dir, probes_file, MockBulbul(), "--dry-run") == 0
     out = capsys.readouterr().out
-    assert out.count("exists") == 4 and "missing" not in out
+    assert out.count("exists") == expected_count(data_dir) and "missing" not in out
 
 
 def test_choosing_the_default_speakers_still_pins_them(data_dir, probes_file, with_key):
@@ -247,6 +253,32 @@ def test_dry_run_does_not_pin_the_speakers(data_dir, probes_file, capsys):
     capsys.readouterr()
     cfg = load_voice_config(data_dir)
     assert cfg.speakers["en"] == "priya" and cfg.pinned is False
+
+
+def test_the_demo_lines_are_generated_listed_and_keyed_like_the_app_looks_them_up(tmp_path, probes_file, with_key, capsys):
+    # The full data dir (all phrases and the three sample fixtures), never the real data/audio.
+    full = tmp_path / "full"
+    shutil.copytree("data", full, ignore=shutil.ignore_patterns("audio", "runtime"))
+    save_voice_config(full, load_voice_config(full).model_copy(update={"pinned": False, "pinned_at": None}))
+    fixed, demo = pregen_audio.generation_set(full)
+    assert demo, "the scripted walk produced no lines"
+    assert {text for _, _, text in demo}.isdisjoint({text for _, _, text in fixed})
+
+    assert _pregen(full, probes_file, MockBulbul(), "--dry-run") == 0
+    out = capsys.readouterr().out
+    assert f"{len(fixed)} fixed + {len(demo)} demo line(s) = {len(fixed) + len(demo)} total" in out
+    cfg = load_voice_config(full)
+    for lang, _, text in demo:
+        assert speech_key(cfg, lang, text) in out
+
+    mock = MockBulbul()
+    assert _pregen(full, probes_file, mock) == 0
+    assert len(mock.requests) == len({speech_key(cfg, lang, text) for lang, _, text in fixed + demo})
+    manifest = json.loads((full / "audio" / "manifest.json").read_text(encoding="utf-8"))
+    assert {e["phrase_id"] for e in manifest.values()} >= {"demo_line", "test_call"}
+    for key, entry in manifest.items():
+        assert speech_key(cfg, entry["lang"], entry["text"]) == key
+    assert len(list((full / "audio").glob("*.mp3"))) == len(manifest)
 
 
 def test_pregen_without_a_key_exits_2(data_dir, probes_file, capsys):

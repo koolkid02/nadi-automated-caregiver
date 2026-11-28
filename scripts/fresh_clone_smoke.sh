@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prove a fresh clone with NO keys and no .env runs the whole Phase 1 path (INFRA-01, ROADMAP SC1-SC4).
+# Prove a fresh clone with NO keys and no .env runs the whole Phase 1 and Phase 2 path (INFRA-01, ROADMAP SC1-SC4).
 #
 # It clones the committed HEAD (so commit your assets first; a dirty tree is refused),
 # starts Compose project nadi-fresh on port 8766 with SARVAM_API_KEY empty, checks the
@@ -114,5 +114,77 @@ curl -fsS -X POST "$BASE/api/calls/$call_id/reply" -H "$JSON" -d '{"type":"choic
 echo "check: the probe endpoint is off by default"
 code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE/api/probe/stt")
 test "$code" = "403" || { echo "FAIL: /api/probe/stt answered $code, expected 403" >&2; exit 1; }
+
+echo "check: Phase 2 sample to schedule"
+# stdlib only (urllib). Walks the printed sample the way the tests do: Correct at a read-back, the option equal
+# to the value as read at a field (else the first), the first option at a duration, Keep at an unmatched name.
+python3 - "$BASE" <<'PY'
+import json, sys, urllib.error, urllib.request
+
+base = sys.argv[1]
+
+
+def call(method, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status, json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as err:
+        return err.code, None
+
+
+def choose(turn):
+    aw = turn["awaiting"]
+    ids = [o["id"] for o in aw["options"]]
+    if aw["kind"] == "confirm":
+        return "correct" if "correct" in ids else "keep"
+    if aw["kind"] == "brand_free":
+        return "keep"
+    if aw["kind"] == "field":
+        card = next(m for m in turn["view"]["medicines"] if m["id"] == aw["medicine_id"])
+        as_read = card["fields"][aw["field"]]["value"]
+        for option_id in ids:
+            if as_read is not None and option_id.partition(":")[2] == str(as_read):
+                return option_id
+    return ids[0]
+
+
+status, _ = call("PUT", "/api/patient", {
+    "name": "Phase Two", "phone": "9876543210", "language": "en", "caregiver_name": "Care Giver",
+    "caregiver_phone": "9123456780", "consent_calls": True, "consent_caregiver_view": True,
+})
+assert status == 200, f"PUT /api/patient answered {status}"
+
+status, turn = call("POST", "/api/rx/sample/printed")
+assert status == 200, f"POST /api/rx/sample/printed answered {status}"
+rx_id = turn["prescription_id"]
+for _ in range(60):
+    if turn["status"] == "summary":
+        break
+    aw = turn["awaiting"]
+    status, turn = call("POST", f"/api/rx/{rx_id}/answer", {
+        "type": "choice", "value": choose(turn), "medicine_id": aw["medicine_id"],
+        "expected_version": turn["version"],
+    })
+    assert status == 200, f"answer answered {status}"
+else:
+    raise AssertionError("never reached the summary")
+assert turn["awaiting"]["kind"] == "summary", turn["awaiting"]
+
+status, done = call("POST", f"/api/rx/{rx_id}/confirm", {"expected_version": turn["version"]})
+assert status == 200 and done["status"] == "done", f"confirm answered {status}"
+
+status, upcoming = call("GET", "/api/schedule/upcoming")
+assert status == 200 and len(upcoming["groups"]) >= 1, f"no upcoming doses: {upcoming}"
+notes = upcoming["provenance_notes"]
+assert any(
+    "Hand-written fixture (not recorded output)" in n or "Recorded Sarvam Document AI output" in n for n in notes
+), f"no provenance label in {notes}"
+
+status, _ = call("GET", f"/api/rx/{rx_id}/photo")
+assert status == 404, f"the photo answered {status} after confirm, expected 404"
+print(f"  saved {len(upcoming['groups'])} dose group(s); labels: {'; '.join(notes)}; photo is gone (404)")
+PY
 
 echo "FRESH CLONE OK"
