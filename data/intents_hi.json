@@ -1,13 +1,17 @@
 {
-  "_meta": {"language": "hi", "review": "not native-reviewed; Phase 3 completes and orders these (negation-first matching is a Phase 3 concern)"},
+  "_meta": {"language": "hi", "review": "author-written, not native-reviewed; Phase 3 completes and orders the call intents (taken, not_yet, ...); the setup words (yes, no, remove, keep, ongoing, change, repeat) are read by app/rx/utterance.py, negation first"},
   "intents": {
     "ack": ["ok", "theek hai", "ठीक है"],
-    "yes": ["haan", "ji", "हाँ"],
-    "no": ["nahi", "नहीं"],
+    "yes": ["haan", "han", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "sahi", "sahi hai", "bilkul", "हाँ", "जी", "जी हाँ", "ठीक है", "सही", "सही है", "बिल्कुल"],
+    "no": ["nahi", "nahin", "galat", "ji nahi", "theek nahi hai", "sahi nahi hai", "नहीं", "गलत", "जी नहीं", "ठीक नहीं है", "सही नहीं है"],
     "taken": ["le li", "kha li"],
     "not_yet": ["abhi nahi", "baad mein"],
-    "repeat": ["phir se bolo", "dobara"],
+    "repeat": ["phir se bolo", "phir se", "dobara", "dobara bolo", "फिर से बोलो", "फिर से", "दोबारा"],
     "which_one": ["kaun si", "ye kya hai"],
-    "stop_calls": ["band karo", "call mat karo"]
+    "stop_calls": ["band karo", "call mat karo"],
+    "remove": ["hatao", "hata do", "हटाओ", "हटा दो"],
+    "keep": ["rakho", "rakh lo", "रखो", "रख लो"],
+    "ongoing": ["chalta rahega", "chalte rahega", "चलता रहेगा"],
+    "change": ["badlo", "badal do", "बदलो", "बदल दो"]
   }
 }

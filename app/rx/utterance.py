@@ -137,6 +137,7 @@ class _Lex:
     phrases: tuple[tuple[tuple[str, ...], str, Any], ...]  # (tokens, category, value), longest first
     before: frozenset[str]  # English negations that reject the number after them
     after: frozenset[str]  # Hindi negations that reject the number before them
+    gap: frozenset[str]  # small words that may sit between a negation and what it rejects ("not at night")
 
 
 _CACHE: dict[tuple[int, int], tuple[Any, Any, _Lex]] = {}
@@ -202,6 +203,7 @@ def _compile(lexicon: dict[str, Any], intents: dict[str, dict[str, list[str]]] |
         phrases=tuple(entries),
         before=frozenset(t for word in lexicon.get("negation_before", _DEFAULT_BEFORE) for t in _tokens(word)),
         after=frozenset(t for word in lexicon.get("negation_after", _DEFAULT_AFTER) for t in _tokens(word)),
+        gap=frozenset(t for word in lexicon.get("gap", ()) for t in _tokens(word)),
     )
     _CACHE[key] = (lexicon, intents, compiled)
     return compiled
@@ -286,15 +288,24 @@ class _Ann:
         self.lx = lx
         claimed = [False] * len(tokens)
         hits: list[_Hit] = []
-        for value, (start, end) in _numbers_in(tokens, lx):
-            hits.append(_Hit("num", value, start, end))
+
+        def claim(category: str, value: Any, start: int, end: int) -> None:
+            hits.append(_Hit(category, value, start, end))
             claimed[start:end] = [True] * (end - start)
-        for phrase, category, value in lx.phrases:
-            size = len(phrase)
-            for start in range(len(tokens) - size + 1):
-                if not any(claimed[start : start + size]) and tuple(tokens[start : start + size]) == phrase:
-                    hits.append(_Hit(category, value, start, start + size))
-                    claimed[start : start + size] = [True] * size
+
+        def scan(phrases: Sequence[tuple[tuple[str, ...], str, Any]]) -> None:
+            for phrase, category, value in phrases:
+                size = len(phrase)
+                for start in range(len(tokens) - size + 1):
+                    if not any(claimed[start : start + size]) and tuple(tokens[start : start + size]) == phrase:
+                        claim(category, value, start, start + size)
+
+        # Phrases of several words first ("hata do" is remove, not the number 2), then the numbers, then single words.
+        scan([entry for entry in lx.phrases if len(entry[0]) > 1])
+        for value, (start, end) in _numbers_in(tokens, lx):
+            if not any(claimed[start:end]):
+                claim("num", value, start, end)
+        scan([entry for entry in lx.phrases if len(entry[0]) == 1])
         hits.sort(key=lambda hit: hit.start)
         self.hits = hits
         self.category_at: dict[int, str] = {}
@@ -316,15 +327,16 @@ class _Ann:
         after it (one unit word such as mg or wala may sit in between)."""
         for neg in self.of("neg"):
             word = self.tokens[neg.start]
-            single = neg.end - neg.start == 1
-            if single and word in self.lx.before and neg.end == start:
+            if neg.end - neg.start != 1:
+                continue
+            if word in self.lx.before and (neg.end == start or (neg.end + 1 == start and self._is_gap(neg.end))):
                 return True
-            if single and word in self.lx.after:
-                if neg.start == end:
-                    return True
-                if neg.start == end + 1 and self.category_at.get(end) in ("unit", "unitw", "form"):
-                    return True
+            if word in self.lx.after and (neg.start == end or (neg.start == end + 1 and self._is_gap(end))):
+                return True
         return False
+
+    def _is_gap(self, index: int) -> bool:
+        return self.category_at.get(index) in ("unit", "unitw", "form") or self.tokens[index] in self.lx.gap
 
 
 @dataclass(frozen=True)
@@ -521,7 +533,7 @@ def _parse_confirm(ann: _Ann, ctx: ParseCtx) -> Parsed:
         return ops[0]
     if rejected:
         return Parsed("no")
-    if stray:
+    if stray and not negated:
         return UNCLEAR  # a small number with no unit could be a dose or a duration: never guessed
     return _words_intent(ann, at_confirm=True)
 
@@ -548,7 +560,8 @@ def _choose(ctx: ParseCtx, prefix: str, value: Any) -> Parsed:
 
 
 def _numeric_label(label_tokens: list[str]) -> bool:
-    return bool(label_tokens) and all(_number_value(token) is not None for token in label_tokens)
+    """A label that is just a number ("650", "½"); "1-0-1" and "5 days" are labels like any other."""
+    return len(label_tokens) == 1 and _number_value(label_tokens[0]) is not None
 
 
 def _find_run(tokens: list[str], needle: list[str]) -> int | None:
@@ -641,7 +654,8 @@ def _semantic_choice(ann: _Ann, ctx: ParseCtx) -> Parsed | None:
         found = {hit.value for hit in forms}
         if len(found) != 1 or any(ann.rejected(hit.start, hit.end) for hit in forms):
             return Parsed("no") if any(ann.rejected(hit.start, hit.end) for hit in forms) else Parsed("ambiguous", name)
-        return _choose(ctx, "form", next(iter(found)))
+        chosen = _choose(ctx, "form", next(iter(found)))
+        return chosen if chosen.intent == "choose" else None
     else:  # pattern: the label was tried first; now the times of day
         status, parsed = _slot_op(ann, ctx)
         if status == "rejected":
@@ -662,7 +676,9 @@ def _semantic_choice(ann: _Ann, ctx: ParseCtx) -> Parsed | None:
         if number is None or not number.is_integer():
             return UNCLEAR
         value = int(number)
-    return _choose(ctx, _FIELD_PREFIX[name], value)
+    chosen = _choose(ctx, _FIELD_PREFIX[name], value)
+    # A number that is not one of the options chooses nothing; "the first one" still can (the "one" is no strength).
+    return chosen if chosen.intent == "choose" else None
 
 
 def _parse_closed(ann: _Ann, ctx: ParseCtx) -> Parsed:

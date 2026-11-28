@@ -2,22 +2,44 @@
   "_meta": {
     "purpose": "Vocabulary of the typed and spoken setup answers (numbers, times of day, food, durations, yes and no) in English, Hindi and Hinglish, romanised and in Devanagari.",
     "review": "author-written; Hindi not native-reviewed",
-    "note": "The parser reads every list whatever the profile language is. Entries are matched after the same normalisation as the typed text (lower case, Devanagari digits to ASCII, chandrabindu to anusvara)."
+    "note": "The parser reads every list whatever the profile language is. Entries are matched after the same normalisation as the typed text (lower case, Devanagari digits to ASCII, chandrabindu to anusvara). One main romanised spelling per number word; hundred is sau."
   },
   "numbers": {
     "en": {
-      "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-      "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
-      "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+      "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+      "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+      "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
       "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90
     },
     "hi_latin": {
-      "ek": 1, "do": 2, "teen": 3, "chaar": 4, "paanch": 5, "chhe": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10,
-      "bees": 20, "tees": 30, "chaalis": 40, "pachaas": 50
+      "ek": 1, "do": 2, "teen": 3, "chaar": 4, "paanch": 5, "chhe": 6, "saat": 7, "aath": 8,
+      "nau": 9, "das": 10, "gyarah": 11, "barah": 12, "terah": 13, "chaudah": 14, "pandrah": 15, "solah": 16,
+      "satrah": 17, "atharah": 18, "unnis": 19, "bees": 20, "ikkis": 21, "baais": 22, "teis": 23, "chaubis": 24,
+      "pachchis": 25, "chhabbis": 26, "sattais": 27, "atthais": 28, "untis": 29, "tees": 30, "iktis": 31, "battis": 32,
+      "taintis": 33, "chauntis": 34, "paintis": 35, "chhattis": 36, "saintis": 37, "adtis": 38, "untalis": 39, "chaalis": 40,
+      "iktalis": 41, "bayalis": 42, "taintalis": 43, "chauvalis": 44, "paintalis": 45, "chhiyalis": 46, "saintalis": 47, "adtalis": 48,
+      "unchaas": 49, "pachaas": 50, "ikyavan": 51, "baavan": 52, "tirpan": 53, "chauvan": 54, "pachpan": 55, "chhappan": 56,
+      "sattavan": 57, "atthavan": 58, "unsath": 59, "saath": 60, "iksath": 61, "baasath": 62, "tirsath": 63, "chausath": 64,
+      "painsath": 65, "chhiyasath": 66, "sadsath": 67, "adsath": 68, "unhattar": 69, "sattar": 70, "ikhattar": 71, "bahattar": 72,
+      "tihattar": 73, "chauhattar": 74, "pachattar": 75, "chhihattar": 76, "satattar": 77, "athattar": 78, "unyasi": 79, "assi": 80,
+      "ikyasi": 81, "bayasi": 82, "tirasi": 83, "chaurasi": 84, "pachaasi": 85, "chhiyasi": 86, "sattasi": 87, "athasi": 88,
+      "navasi": 89, "nabbe": 90, "ikyanave": 91, "baanave": 92, "tiranave": 93, "chauranave": 94, "pachanave": 95, "chhiyanave": 96,
+      "sattanave": 97, "atthanave": 98, "ninyanave": 99
     },
     "hi_deva": {
-      "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पाँच": 5, "पांच": 5, "छह": 6, "छे": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
-      "बीस": 20, "तीस": 30, "चालीस": 40, "पचास": 50
+      "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पाँच": 5, "छह": 6, "सात": 7, "आठ": 8,
+      "नौ": 9, "दस": 10, "ग्यारह": 11, "बारह": 12, "तेरह": 13, "चौदह": 14, "पंद्रह": 15, "सोलह": 16,
+      "सत्रह": 17, "अठारह": 18, "उन्नीस": 19, "बीस": 20, "इक्कीस": 21, "बाईस": 22, "तेईस": 23, "चौबीस": 24,
+      "पच्चीस": 25, "छब्बीस": 26, "सत्ताईस": 27, "अट्ठाईस": 28, "उनतीस": 29, "तीस": 30, "इकतीस": 31, "बत्तीस": 32,
+      "तैंतीस": 33, "चौंतीस": 34, "पैंतीस": 35, "छत्तीस": 36, "सैंतीस": 37, "अड़तीस": 38, "उनतालीस": 39, "चालीस": 40,
+      "इकतालीस": 41, "बयालीस": 42, "तैंतालीस": 43, "चौवालीस": 44, "पैंतालीस": 45, "छियालीस": 46, "सैंतालीस": 47, "अड़तालीस": 48,
+      "उनचास": 49, "पचास": 50, "इक्यावन": 51, "बावन": 52, "तिरपन": 53, "चौवन": 54, "पचपन": 55, "छप्पन": 56,
+      "सत्तावन": 57, "अट्ठावन": 58, "उनसठ": 59, "साठ": 60, "इकसठ": 61, "बासठ": 62, "तिरसठ": 63, "चौंसठ": 64,
+      "पैंसठ": 65, "छियासठ": 66, "सड़सठ": 67, "अड़सठ": 68, "उनहत्तर": 69, "सत्तर": 70, "इकहत्तर": 71, "बहत्तर": 72,
+      "तिहत्तर": 73, "चौहत्तर": 74, "पचहत्तर": 75, "छिहत्तर": 76, "सतहत्तर": 77, "अठहत्तर": 78, "उन्यासी": 79, "अस्सी": 80,
+      "इक्यासी": 81, "बयासी": 82, "तिरासी": 83, "चौरासी": 84, "पचासी": 85, "छियासी": 86, "सत्तासी": 87, "अठासी": 88,
+      "नवासी": 89, "नब्बे": 90, "इक्यानवे": 91, "बानवे": 92, "तिरानवे": 93, "चौरानवे": 94, "पचानवे": 95, "छियानवे": 96,
+      "सत्तानवे": 97, "अट्ठानवे": 98, "निन्यानवे": 99, "पांच": 5, "छे": 6, "छः": 6
     }
   },
   "hundred": ["hundred", "sau", "सौ"],
@@ -47,13 +69,16 @@
   },
   "ongoing": ["ongoing", "continue", "chalta rahega", "चलता रहेगा"],
   "also": ["also", "bhi", "भी"],
-  "only": ["only", "sirf", "सिर्फ", "बस"],
-  "negation": ["no", "not", "nahi", "nahin", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat"],
-  "yes": ["yes", "correct", "right", "ok", "okay", "haan", "ji", "theek", "sahi", "हाँ", "जी", "ठीक", "सही"],
+  "only": ["only", "sirf", "bas", "सिर्फ", "बस"],
+  "negation": ["no", "nope", "not", "nahi", "nahin", "nhi", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat", "मत"],
+  "negation_before": ["no", "not", "nope"],
+  "negation_after": ["nahi", "nahin", "nhi", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat", "मत"],
+  "yes": ["yes", "yep", "yeah", "correct", "right", "ok", "okay", "sure", "haan", "han", "ji", "jee", "theek", "thik", "sahi", "bilkul", "हाँ", "हां", "जी", "ठीक", "सही", "बिलकुल", "बिल्कुल"],
   "forms": {
     "tablet": ["tablet", "tablets", "tab", "goli", "गोली"],
     "capsule": ["capsule", "capsules", "cap", "कैप्सूल"]
   },
   "units": ["mg", "mcg", "ml", "wala", "wali", "vala", "vali"],
-  "connectors": ["and", "aur", "और"]
+  "connectors": ["and", "aur", "और"],
+  "gap": ["at", "in", "the", "a", "an", "is", "it", "this", "that", "for", "of", "to", "hai", "ka", "ke", "ki", "mein", "में", "है", "का", "के", "की"]
 }

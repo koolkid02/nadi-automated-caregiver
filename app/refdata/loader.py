@@ -248,7 +248,7 @@ def _load_lexicon(data_dir: Path) -> dict[str, Any]:
         if not isinstance(block, dict) or not block:
             raise ReferenceDataError(name, f"{key!r} must be a non-empty object of value: [words]")
         cleaned[key] = {str(value): _word_list(name, f"{key}.{value}", words) for value, words in block.items()}
-    for key in ("units", "connectors"):  # optional helper words
+    for key in ("units", "connectors", "gap", "negation_before", "negation_after"):  # optional helper words
         if key in data:
             cleaned[key] = _word_list(name, key, data[key])
     for key, block in data.items():

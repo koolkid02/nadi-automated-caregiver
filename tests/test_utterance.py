@@ -261,3 +261,239 @@ def test_a_typed_answer_is_capped_checked_and_never_applied_to_a_stale_screen(rx
     post_answer(rx_client, turn, "text", "   ", expect=422)
     stale = dict(turn, version=turn["version"] - 1)
     post_answer(rx_client, stale, "text", "haan", expect=409)
+
+
+# -- the D-14 core set in both scripts (Task 2) ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("text", ["haan", "ji", "theek hai", "sahi", "हाँ", "हां", "जी", "ठीक है", "सही"])
+def test_the_hindi_yes_words_in_both_scripts(ref, text):
+    assert parse(text, confirm_ctx(ref)) == Parsed("yes")
+
+
+@pytest.mark.parametrize(
+    "text", ["nahi", "galat", "नहीं", "नही", "गलत", "ji nahi", "theek nahi hai", "sahi nahi hai", "ठीक नहीं है", "जी नहीं"]
+)
+def test_the_hindi_no_words_in_both_scripts_and_a_negated_yes_is_a_no(ref, text):
+    assert parse(text, confirm_ctx(ref)) == Parsed("no")
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("paanch sau", 500), ("chhe sau pachaas", 650), ("पाँच सौ", 500), ("पांच सौ", 500), ("das", 10), ("bees", 20),
+     ("ek sau pachaas", 150), ("छह सौ पचास", 650), ("pachaas", 50), ("ninyanave", 99), ("पचासी", 85),
+     ("twenty", 20), ("one hundred", 100), ("sau", 100)],
+)  # fmt: skip
+def test_numbers_from_words_in_both_scripts(ref, text, value):
+    assert values(ref, text) == [value]
+
+
+def test_digits_win_over_number_words_and_run_together_with_units(ref):
+    assert values(ref, "650mg") == [650]
+    assert values(ref, "५ दिन") == [5]
+    assert values(ref, "5 sau") == [500]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("afternoon also", Parsed("add_slot", "slots", ("lunch",))),
+        ("dopahar bhi", Parsed("add_slot", "slots", ("lunch",))),
+        ("दोपहर भी", Parsed("add_slot", "slots", ("lunch",))),
+        ("sirf raat", Parsed("set_slots", "slots", ("dinner",))),
+        ("only at night", Parsed("set_slots", "slots", ("dinner",))),
+        ("subah aur shaam", Parsed("set_slots", "slots", ("breakfast", "dinner"))),
+        ("सुबह और शाम", Parsed("set_slots", "slots", ("breakfast", "dinner"))),
+        ("remove the morning dose", Parsed("remove_slot", "slots", ("breakfast",))),
+        ("subah nahi, sirf raat", Parsed("set_slots", "slots", ("dinner",))),
+    ],
+)
+def test_times_of_day_add_set_or_remove(ref, text, expected):
+    assert parse(text, confirm_ctx(ref)) == expected
+
+
+def test_a_lone_time_of_day_at_a_read_back_is_not_guessed_and_a_rejected_one_is_a_no(ref):
+    assert parse("morning", confirm_ctx(ref)) == Parsed("unclear")
+    assert parse("not at night", confirm_ctx(ref)) == Parsed("no")
+    assert parse("raat nahi", confirm_ctx(ref)) == Parsed("no")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("khane se pehle", Parsed("set", "food", "AC")),
+        ("खाने से पहले", Parsed("set", "food", "AC")),
+        ("before food", Parsed("set", "food", "AC")),
+        ("khane ke baad", Parsed("set", "food", "PC")),
+        ("खाने के बाद", Parsed("set", "food", "PC")),
+        ("after food", Parsed("set", "food", "PC")),
+    ],
+)
+def test_food_phrases(ref, text, expected):
+    assert parse(text, confirm_ctx(ref)) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("5 days", Parsed("duration", "duration_days", 5)),
+        ("5 din", Parsed("duration", "duration_days", 5)),
+        ("पांच दिन", Parsed("duration", "duration_days", 5)),
+        ("ek hafta", Parsed("duration", "duration_days", 7)),
+        ("1 week", Parsed("duration", "duration_days", 7)),
+        ("do mahine", Parsed("duration", "duration_days", 60)),
+        ("chalta rahega", Parsed("duration", "duration_days", "ongoing")),
+        ("चलता रहेगा", Parsed("duration", "duration_days", "ongoing")),
+        ("ongoing", Parsed("duration", "duration_days", "ongoing")),
+    ],
+)
+def test_durations(ref, text, expected):
+    assert parse(text, confirm_ctx(ref)) == expected
+
+
+def test_a_duration_the_caregiver_rejects_is_never_set(ref):
+    assert parse("5 din nahi, 7 din", confirm_ctx(ref)) == Parsed("duration", "duration_days", 7)
+    assert parse("not 5 days", confirm_ctx(ref)) == Parsed("no")
+
+
+def test_a_dose_is_a_number_before_the_form_word(ref):
+    assert parse("two tablets", confirm_ctx(ref)) == Parsed("set", "dose_count", 2.0)
+    assert parse("half tablet", confirm_ctx(ref)) == Parsed("set", "dose_count", 0.5)
+
+
+def test_more_than_one_change_in_one_answer_is_not_applied(ref):
+    assert parse("500 mg after food", confirm_ctx(ref)) == Parsed("unclear")
+    assert parse("5 days and only at night", confirm_ctx(ref)) == Parsed("unclear")
+
+
+@pytest.mark.parametrize("text", ["remove", "delete", "hatao", "हटाओ", "hata do", "हटा दो"])
+def test_remove_is_honoured_at_a_read_back(ref, text):
+    assert parse(text, confirm_ctx(ref)) == Parsed("remove")
+
+
+def test_remove_with_a_negation_is_a_no_and_remove_is_not_a_choice_at_a_field(ref):
+    assert parse("do not remove it", confirm_ctx(ref)) == Parsed("no")
+    assert parse("hatao", strength_ctx(ref)) == Parsed("unclear")
+
+
+def test_remove_and_keep_choose_their_option_at_the_unsupported_and_unmatched_questions(ref):
+    unsupported = ParseCtx(
+        awaiting="confirm", lexicon=ref.lexicon, intents=ref.intents, reason="unsupported",
+        options=(("keep", "Keep without reminders"), ("remove", "Remove"), ("undo", "Undo change")),
+    )  # fmt: skip
+    assert parse("remove", unsupported) == Parsed("choose", None, "remove", "remove")
+    assert parse("हटाओ", unsupported) == Parsed("choose", None, "remove", "remove")
+    assert parse("keep", unsupported) == Parsed("choose", None, "keep", "keep")
+    assert parse("rakho", unsupported) == Parsed("choose", None, "keep", "keep")
+    assert parse("undo", unsupported) == Parsed("choose", None, "undo", "undo")
+    assert parse("not remove", unsupported) == Parsed("no")
+    assert parse("yes", unsupported) == Parsed("yes")
+
+
+@pytest.mark.parametrize("text", ["repeat", "say again", "phir se", "phir se bolo", "dobara", "फिर से", "दोबारा"])
+def test_repeat_in_both_languages(ref, text):
+    assert parse(text, confirm_ctx(ref)) == Parsed("repeat")
+    assert parse(text, strength_ctx(ref)) == Parsed("repeat")
+
+
+def test_change_at_a_read_back(ref):
+    assert parse("change", confirm_ctx(ref)) == Parsed("change")
+    assert parse("badlo", confirm_ctx(ref)) == Parsed("change")
+
+
+def options_ctx(ref, field, options, kind="field"):
+    return closed_ctx(ref, field, options, kind=kind)
+
+
+def test_closed_choices_by_position_label_and_meaning(ref):
+    brands = (("brand:pan", "Pan"), ("brand:pan_d", "Pan-D"), ("brand:__none__", "None of these"))
+    ctx = options_ctx(ref, "brand", brands)
+    assert parse("first", ctx) == Parsed("choose", "brand", "pan", "brand:pan")
+    assert parse("the second one", ctx) == Parsed("choose", "brand", "pan_d", "brand:pan_d")
+    assert parse("Pan-D", ctx) == Parsed("choose", "brand", "pan_d", "brand:pan_d")
+    assert parse("pan d", ctx) == Parsed("choose", "brand", "pan_d", "brand:pan_d")
+    assert parse("none of these", ctx) == Parsed("choose", "brand", "__none__", "brand:__none__")
+    assert parse("not Pan-D", ctx) == Parsed("no")
+    assert parse("haan", ctx) == Parsed("yes")
+    assert parse("fourth", ctx) == Parsed("unclear")
+
+
+def test_food_and_duration_closed_choices_by_meaning(ref):
+    food = options_ctx(
+        ref, "food", (("food:AC", "before food"), ("food:PC", "after food"), ("food:none", "no food instruction"))
+    )
+    assert parse("khane ke baad", food) == Parsed("choose", "food", "PC", "food:PC")
+    assert parse("before food", food) == Parsed("choose", "food", "AC", "food:AC")
+    assert parse("no food instruction", food) == Parsed("choose", "food", "none", "food:none")
+    assert parse("no", food) == Parsed("no")
+    duration = options_ctx(
+        ref,
+        "duration_days",
+        (("duration:5", "5 days"), ("duration:7", "7 days"), ("duration:14", "14 days"), ("duration:ongoing", "Ongoing")),
+        kind="duration",
+    )
+    assert parse("5 din", duration) == Parsed("choose", "duration_days", "5", "duration:5")
+    assert parse("ek hafta", duration) == Parsed("choose", "duration_days", "7", "duration:7")
+    assert parse("2 weeks", duration) == Parsed("choose", "duration_days", "14", "duration:14")
+    assert parse("chalta rahega", duration) == Parsed("choose", "duration_days", "ongoing", "duration:ongoing")
+    assert parse("6 days", duration) == Parsed("unclear")
+    assert parse("yes", duration) == Parsed("yes")
+
+
+def test_a_timing_question_is_answered_with_times_of_day(ref):
+    pattern = options_ctx(ref, "pattern", (("pattern:1-0-1", "1-0-1"), ("pattern:0-0-1", "0-0-1"), ("pattern:OD", "OD")))
+    assert parse("subah aur shaam", pattern) == Parsed("choose", "pattern", "1-0-1", "pattern:1-0-1")
+    assert parse("only at night", pattern) == Parsed("choose", "pattern", "0-0-1", "pattern:0-0-1")
+    assert parse("OD", pattern) == Parsed("choose", "pattern", "OD", "pattern:OD")
+    assert parse("1-0-1", pattern) == Parsed("choose", "pattern", "1-0-1", "pattern:1-0-1")
+
+
+# -- the slot and duration corrections through the API ----------------------------------------------------------
+
+
+def pattern_of(turn):
+    return turn["view"]["medicines"][0]["fields"]["pattern"]["value"]
+
+
+def test_a_typed_time_of_day_edits_the_pattern_and_is_read_back(rx_client):
+    turn = at_dolo_650_read_back(rx_client)
+    first = pattern_of(turn)
+    assert first == "1-0-1"
+    for text, pattern in (("dopahar bhi", "1-1-1"), ("sirf raat", "0-0-1"), ("subah aur shaam", "1-0-1")):
+        after = post_answer(rx_client, turn, "text", text)
+        assert pattern_of(after) == pattern, text
+        assert after["view"]["medicines"][0]["pending_edit"] is True
+        assert after["awaiting"]["kind"] == "confirm"
+        undone = post_answer(rx_client, after, "text", "nahi")
+        assert pattern_of(undone) == first
+        turn = undone
+
+
+def test_a_typed_duration_and_food_edit_the_medicine_and_wait_for_a_yes(rx_client):
+    turn = at_dolo_650_read_back(rx_client)
+    after = post_answer(rx_client, turn, "text", "7 din")
+    fields = after["view"]["medicines"][0]["fields"]
+    assert fields["duration_days"]["value"] == "7" or fields["duration_days"]["value"] == 7
+    assert [s["text"] for s in after["say"]][-1].endswith("for 7 days. Is that correct?")
+    after = post_answer(rx_client, after, "text", "khane se pehle")
+    assert after["view"]["medicines"][0]["fields"]["food"]["value"] == "AC"
+    assert after["view"]["medicines"][0]["status"] == "pending"
+    done = post_answer(rx_client, after, "text", "ji")
+    assert done["view"]["medicines"][0]["status"] == "confirmed"
+
+
+def test_a_typed_strength_outside_the_family_is_not_caught_and_changes_nothing(rx_client):
+    turn = at_dolo_650_read_back(rx_client)
+    after = post_answer(rx_client, turn, "text", "800 mg")
+    assert [s["text"] for s in after["say"]] == ["Sorry, I didn't catch that. Please tap or type your answer."]
+    assert after["view"]["medicines"][0]["fields"]["strength"]["value"] == "650"
+    assert after["view"]["medicines"][0]["pending_edit"] is False
+
+
+def test_a_typed_remove_removes_the_medicine_and_two_numbers_ask_the_closed_choice(rx_client):
+    turn = at_dolo_650_read_back(rx_client)
+    asked = post_answer(rx_client, turn, "text", "500 650")
+    assert asked["awaiting"]["kind"] == "field" and asked["awaiting"]["field"] == "strength"
+    assert [o["id"] for o in asked["awaiting"]["options"]] == ["strength:500", "strength:650"]
+    removed = post_answer(rx_client, post_answer(rx_client, asked, "choice", "strength:650"), "text", "remove")
+    assert removed["view"]["medicines"][0]["status"] == "removed"
