@@ -583,6 +583,15 @@ def _ask_new_value(session: Session, med: Medicine, field: str, ctx: Ctx) -> lis
     return [ask(field, options, session.lang, ctx)]
 
 
+def _ask_remove(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
+    """Read back "Remove X?" and wait: a typed or spoken remove changes nothing until an explicit yes (WR-02, D-15)."""
+    session.cursor = med.id
+    session.awaiting = Awaiting(
+        kind="remove_confirm", medicine_id=med.id, options=_options(["remove", "keep_medicine"], session.lang)
+    )
+    return [line("rx_remove_ask", session.lang, ctx, name=_title(med, ctx))]
+
+
 def _closed_choice_reply(session: Session, ctx: Ctx, value: str) -> list[Say]:
     """What a bare yes, no or unclear says at a closed choice: nothing is decided."""
     if value == "unclear":
@@ -601,6 +610,11 @@ def _on_intent(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
         return [line("summary_hint", s.lang, ctx)]
     if aw.kind == "edit":
         return [line("ask_fill_in", s.lang, ctx)]
+    if aw.kind == "remove_confirm":
+        med = _med(s, aw.medicine_id)
+        if value == "unclear":
+            return [line("not_caught", s.lang, ctx)]
+        return _remove(s, med, ctx) if value == "yes" else _prompt(s, med, ctx, first=True)  # only an explicit yes removes
     if aw.kind == "confirm" and aw.reason != "unsupported":
         med = _med(s, aw.medicine_id)
         if value == "unclear":
@@ -731,7 +745,7 @@ def _on_parsed(s: Session, inp: Input, parsed: Parsed, ctx: Ctx) -> list[Say]:
     if intent == "change":
         return _start_change(s, med, ctx)
     if intent == "remove":
-        return _remove(s, med, ctx)
+        return _ask_remove(s, med, ctx)  # a word is not enough to drop a medicine: it is read back and needs a yes
     if intent == "ambiguous":
         field = parsed.field
         if field in _CHANGE_FIELDS and (field != "strength" or med.matched_family is not None):
@@ -780,6 +794,10 @@ def _on_choice(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
         if choice == "keep":
             return _keep_unmatched(s, med, ctx, source, aw.reason)
         return _remove(s, med, ctx)
+    if aw.kind == "remove_confirm":
+        if choice == "remove":
+            return _remove(s, med, ctx)  # the tap on Remove is the explicit yes
+        return _prompt(s, med, ctx, first=True)  # "keep_medicine": nothing was removed, ask the medicine again
     # confirm
     if aw.reason == "unsupported":
         if choice == "remove":
@@ -846,6 +864,8 @@ def _current_lines(s: Session, ctx: Ctx) -> list[Say]:
         return [line("ask_change_what", s.lang, ctx)]
     if aw.kind == "brand_free":
         return _unmatched_lines(s, ctx)
+    if aw.kind == "remove_confirm":
+        return [line("rx_remove_ask", s.lang, ctx, name=_title(med, ctx))]
     if aw.kind == "edit":
         return [line("ask_fill_in", s.lang, ctx)]
     if aw.reason == "unsupported":
@@ -878,6 +898,8 @@ def _awaiting_options(s: Session, med: Medicine, ctx: Ctx) -> list[OptionOut]:
         return _options(fields, lang)
     if aw.kind == "brand_free":
         return _options(["keep", "remove"], lang)
+    if aw.kind == "remove_confirm":
+        return _options(["remove", "keep_medicine"], lang)
     if aw.kind == "confirm":
         return _unsupported_options(med, lang) if aw.reason == "unsupported" else _confirm_options(med, lang)
     return list(aw.options)

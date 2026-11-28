@@ -661,3 +661,95 @@ def test_only_an_unreadable_pattern_leaves_a_medicine_editable(ctx):
     assert next(c for c in turn.view["medicines"] if c["id"] == "m1")["locked"] is False
     fixed, _turn = edit_medicine(unreadable, "m1", {"pattern": "OD"}, ctx)  # still read back and needs an explicit yes
     assert fixed.medicines[0].unsupported_reason is None and fixed.medicines[0].status == "pending"
+
+
+# -- WR-02: a typed or spoken remove is read back and needs an explicit yes ---------------------------------
+
+
+def at_read_back(ctx, lang="en"):
+    session, _turn = start(make_session(ctx, "printed", lang=lang), ctx)
+    session, turn = apply(session, ctx, "strength:650", "m1")
+    assert turn.awaiting.kind == "confirm"
+    return session
+
+
+def say_words(session, ctx, text, source="text"):
+    from app.rx.machine import parse_ctx
+    from app.rx.utterance import parse
+
+    parsed = parse(text, parse_ctx(session, ctx))
+    return apply_input(session, Input(type="intent", value=parsed, source=source), ctx)
+
+
+def test_a_spoken_remove_is_only_a_pending_removal(ctx):
+    session = at_read_back(ctx)
+    pending, turn = say_words(session, ctx, "remove")
+    assert pending.medicines[0].status == "pending"
+    assert turn.awaiting.kind == "remove_confirm" and turn.awaiting.medicine_id == "m1"
+    assert texts(turn) == ["Remove Dolo 650? Say yes to remove it, or no to keep it."]
+    assert [o.id for o in turn.awaiting.options] == ["remove", "keep_medicine"]
+    assert [m["status"] for m in turn.view["medicines"]][0] == "pending"
+
+
+def test_only_an_explicit_yes_or_the_remove_tap_removes(ctx):
+    pending, _turn = say_words(at_read_back(ctx), ctx, "hata do")
+    for yes in ("yes", "haan", "remove it", "ji"):
+        gone, turn = say_words(pending, ctx, yes)
+        assert gone.medicines[0].status == "removed", yes
+        assert turn.awaiting.medicine_id == "m2"
+    tapped, _turn = apply(pending, ctx, "remove", "m1")
+    assert tapped.medicines[0].status == "removed"
+    tapped_yes, _turn = apply(pending, ctx, "yes", "m1", type="intent")
+    assert tapped_yes.medicines[0].status == "removed"
+
+
+def test_no_undo_or_anything_unclear_keeps_the_medicine(ctx):
+    pending, _turn = say_words(at_read_back(ctx), ctx, "remove")
+    for answer_text in ("no", "nahi", "keep it", "don't remove it", "mat hatao"):
+        kept, turn = say_words(pending, ctx, answer_text)
+        assert kept.medicines[0].status == "pending", answer_text
+        assert turn.awaiting.kind == "confirm" and turn.awaiting.medicine_id == "m1", answer_text
+        assert texts(turn)[-1].endswith("Is that correct?")  # read back again from the start
+    unclear, turn = say_words(pending, ctx, "banana")
+    assert unclear.medicines[0].status == "pending" and unclear.awaiting.kind == "remove_confirm"
+    assert texts(turn) == ["Sorry, I didn't catch that. Please tap or type your answer."]
+    tapped, _turn = apply(pending, ctx, "keep_medicine", "m1")
+    assert tapped.medicines[0].status == "pending" and tapped.awaiting.kind == "confirm"
+
+
+def test_a_pending_removal_survives_a_reload_and_a_language_switch(ctx):
+    pending, _turn = say_words(at_read_back(ctx), ctx, "remove")
+    again = next_turn(pending, ctx)
+    assert again.awaiting.kind == "remove_confirm" and texts(again)[0].startswith("Remove Dolo 650?")
+    hindi, turn = relocalise(pending, "hi", ctx)
+    assert turn.awaiting.kind == "remove_confirm"
+    assert [o.label for o in turn.awaiting.options] == ["हटाएं", "रखें"]
+    assert "Dolo 650" in texts(turn)[0] and "हटाना" in texts(turn)[0]
+
+
+def test_a_pending_removal_is_dropped_when_another_card_is_reopened_and_the_summary_never_sees_it(ctx):
+    session, _turn, _reads = drive_to_summary(make_session(ctx, "printed"), ctx, {("m1", "strength"): "strength:650"})
+    reopened, _turn = reopen(session, "m1", ctx)
+    pending, _turn = say_words(reopened, ctx, "remove")
+    assert pending.medicines[0].status == "pending"
+    with pytest.raises(FinaliseError):
+        finalise_rows(pending, ctx)  # nothing is saved while a removal waits for its yes
+
+
+def test_the_llm_is_never_asked_at_a_pending_removal(ctx):
+    from app.rx.llm_fallback import propose
+    from app.rx.machine import parse_ctx
+
+    pending, _turn = say_words(at_read_back(ctx), ctx, "remove")
+    pctx = parse_ctx(pending, ctx)
+    assert pctx.awaiting == "remove_confirm"
+
+    class Boom:
+        live = True
+
+        async def classify_json(self, **_kwargs):
+            raise AssertionError("the model must not be asked")
+
+    import asyncio
+
+    assert asyncio.run(propose(Boom(), utterance="remove", awaiting=pctx, medicine=None, redact=[], validate=lambda _p: True)) is None

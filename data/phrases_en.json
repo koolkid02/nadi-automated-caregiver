@@ -49,6 +49,7 @@
   "ask_fill_in": "Please fill in the new medicine.",
   "rx_added": "Added.",
   "rx_removed": "Removed.",
+  "rx_remove_ask": "Remove {name}? Say yes to remove it, or no to keep it.",
   "not_caught": "Sorry, I didn't catch that. Please tap or type your answer.",
   "summary_hint": "Tap a card to change it, or confirm the schedule.",
   "voice_demo": "Voice isn't available in demo mode — please type or tap.",

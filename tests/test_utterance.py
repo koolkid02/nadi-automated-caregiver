@@ -490,12 +490,17 @@ def test_a_typed_strength_outside_the_family_is_not_caught_and_changes_nothing(r
     assert after["view"]["medicines"][0]["pending_edit"] is False
 
 
-def test_a_typed_remove_removes_the_medicine_and_two_numbers_ask_the_closed_choice(rx_client):
+def test_a_typed_remove_is_read_back_first_and_two_numbers_ask_the_closed_choice(rx_client):
     turn = at_dolo_650_read_back(rx_client)
     asked = post_answer(rx_client, turn, "text", "500 650")
     assert asked["awaiting"]["kind"] == "field" and asked["awaiting"]["field"] == "strength"
     assert [o["id"] for o in asked["awaiting"]["options"]] == ["strength:500", "strength:650"]
-    removed = post_answer(rx_client, post_answer(rx_client, asked, "choice", "strength:650"), "text", "remove")
+    pending = post_answer(rx_client, post_answer(rx_client, asked, "choice", "strength:650"), "text", "remove")
+    # WR-02: the word alone removes nothing; Nadi reads "Remove Dolo 650?" back and waits for an explicit yes.
+    assert pending["view"]["medicines"][0]["status"] == "pending"
+    assert pending["awaiting"]["kind"] == "remove_confirm"
+    assert [s["text"] for s in pending["say"]] == ["Remove Dolo 650? Say yes to remove it, or no to keep it."]
+    removed = post_answer(rx_client, pending, "text", "yes")
     assert removed["view"]["medicines"][0]["status"] == "removed"
 
 
