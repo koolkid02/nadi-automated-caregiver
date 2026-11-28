@@ -34,11 +34,11 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [ ] **CONF-01**: Nadi reads back each medicine aloud, one at a time, in the caregiver's language, with the photo shown alongside
 - [ ] **CONF-02**: Caregiver confirms ("correct / haan / theek hai") or corrects by voice ("500, not 650", "afternoon also", "5 days"), and the correction updates that medicine
 - [ ] **CONF-03**: Nadi reads the medicine back again after every correction
-- [ ] **CONF-04**: Low-confidence, unmatched or sound-alike fields are asked as a closed choice ("500 or 650?") and cannot be accepted by a bare "yes"
+- [x] **CONF-04**: Low-confidence, unmatched or sound-alike fields are asked as a closed choice ("500 or 650?") and cannot be accepted by a bare "yes"
 - [ ] **CONF-05**: A missing duration is asked ("How many days should this be taken?"); "ongoing" is an allowed answer
 - [ ] **CONF-06**: Caregiver can type or tap any answer instead of speaking
 - [ ] **CONF-07**: When two medicines share an ingredient, Nadi speaks a caution ("Two medicines contain paracetamol — please confirm with your doctor") and gives no other advice
-- [ ] **CONF-08**: Caregiver sees a summary of all medicines and confirms it to create the schedule
+- [x] **CONF-08**: Caregiver sees a summary of all medicines and confirms it to create the schedule
 
 ### Schedule Engine
 
@@ -173,11 +173,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CONF-01 | Phase 2 | Pending |
 | CONF-02 | Phase 2 | Pending |
 | CONF-03 | Phase 2 | Pending |
-| CONF-04 | Phase 2 | Pending |
+| CONF-04 | Phase 2 | Complete |
 | CONF-05 | Phase 2 | Pending |
 | CONF-06 | Phase 2 | Pending |
 | CONF-07 | Phase 2 | Pending |
-| CONF-08 | Phase 2 | Pending |
+| CONF-08 | Phase 2 | Complete |
 | SCHED-01 | Phase 2 | Complete |
 | SCHED-02 | Phase 2 | Pending |
 | SCHED-03 | Phase 2 | Pending |
