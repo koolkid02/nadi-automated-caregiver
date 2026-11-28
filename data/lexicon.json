@@ -1,0 +1,59 @@
+{
+  "_meta": {
+    "purpose": "Vocabulary of the typed and spoken setup answers (numbers, times of day, food, durations, yes and no) in English, Hindi and Hinglish, romanised and in Devanagari.",
+    "review": "author-written; Hindi not native-reviewed",
+    "note": "The parser reads every list whatever the profile language is. Entries are matched after the same normalisation as the typed text (lower case, Devanagari digits to ASCII, chandrabindu to anusvara)."
+  },
+  "numbers": {
+    "en": {
+      "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+      "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+      "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+      "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90
+    },
+    "hi_latin": {
+      "ek": 1, "do": 2, "teen": 3, "chaar": 4, "paanch": 5, "chhe": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10,
+      "bees": 20, "tees": 30, "chaalis": 40, "pachaas": 50
+    },
+    "hi_deva": {
+      "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पाँच": 5, "पांच": 5, "छह": 6, "छे": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
+      "बीस": 20, "तीस": 30, "चालीस": 40, "पचास": 50
+    }
+  },
+  "hundred": ["hundred", "sau", "सौ"],
+  "half": {
+    "0.5": ["half", "aadha", "आधा"],
+    "1.5": ["dedh", "डेढ़"]
+  },
+  "ordinals": {
+    "1": ["first"],
+    "2": ["second"],
+    "3": ["third"]
+  },
+  "slots": {
+    "breakfast": ["morning", "breakfast", "subah", "सुबह"],
+    "lunch": ["afternoon", "lunch", "noon", "dopahar", "दोपहर"],
+    "dinner": ["night", "evening", "dinner", "raat", "shaam", "रात", "शाम"],
+    "bedtime": ["bedtime"]
+  },
+  "food": {
+    "AC": ["before food", "khane se pehle", "खाने से पहले"],
+    "PC": ["after food", "khane ke baad", "खाने के बाद"]
+  },
+  "duration_units": {
+    "1": ["day", "days", "din", "दिन"],
+    "7": ["week", "weeks", "hafta", "hafte", "हफ्ता", "हफ्ते"],
+    "30": ["month", "months", "mahina", "mahine", "महीना", "महीने"]
+  },
+  "ongoing": ["ongoing", "continue", "chalta rahega", "चलता रहेगा"],
+  "also": ["also", "bhi", "भी"],
+  "only": ["only", "sirf", "सिर्फ", "बस"],
+  "negation": ["no", "not", "nahi", "nahin", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat"],
+  "yes": ["yes", "correct", "right", "ok", "okay", "haan", "ji", "theek", "sahi", "हाँ", "जी", "ठीक", "सही"],
+  "forms": {
+    "tablet": ["tablet", "tablets", "tab", "goli", "गोली"],
+    "capsule": ["capsule", "capsules", "cap", "कैप्सूल"]
+  },
+  "units": ["mg", "mcg", "ml", "wala", "wali", "vala", "vali"],
+  "connectors": ["and", "aur", "और"]
+}

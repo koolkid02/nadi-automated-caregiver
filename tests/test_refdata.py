@@ -121,6 +121,48 @@ def test_intent_names_must_match_across_languages(data_copy):
     assert "intents_hi.json" in str(exc.value)
 
 
+def test_the_lexicon_loads_and_carries_the_review_label():
+    lexicon = load_reference_data(REAL_DATA).lexicon
+    for key in ("numbers", "hundred", "half", "ordinals", "slots", "food", "duration_units", "ongoing",
+                "also", "only", "negation", "yes", "forms"):  # fmt: skip
+        assert lexicon[key]
+    assert lexicon["numbers"]["hi_deva"]["छह"] == 6
+    assert "_meta" not in lexicon
+    raw = json.loads((REAL_DATA / "lexicon.json").read_text(encoding="utf-8"))
+    assert "not native-reviewed" in raw["_meta"]["review"]
+
+
+@pytest.mark.parametrize("key", ["numbers", "negation", "yes", "slots", "food", "duration_units", "ongoing", "also",
+                                 "only", "half", "ordinals", "hundred", "forms"])  # fmt: skip
+def test_a_lexicon_missing_a_key_names_the_file(data_copy, key):
+    _edit_json(data_copy / "lexicon.json", lambda d: d.pop(key))
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "lexicon.json" in str(exc.value)
+    assert key in str(exc.value)
+
+
+def test_a_lexicon_word_list_must_be_non_empty_strings(data_copy):
+    _edit_json(data_copy / "lexicon.json", lambda d: d.update({"negation": ["nahi", ""]}))
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "lexicon.json" in str(exc.value)
+
+
+def test_a_number_word_must_be_a_whole_number(data_copy):
+    _edit_json(data_copy / "lexicon.json", lambda d: d["numbers"]["en"].update({"fiver": "five"}))
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "lexicon.json" in str(exc.value)
+
+
+def test_a_missing_lexicon_file_is_a_reference_data_error(data_copy):
+    (data_copy / "lexicon.json").unlink()
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "lexicon.json" in str(exc.value)
+
+
 def test_missing_file_is_a_reference_data_error(data_copy):
     (data_copy / "shorthand.json").unlink()
     with pytest.raises(ReferenceDataError) as exc:

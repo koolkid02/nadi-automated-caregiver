@@ -31,6 +31,7 @@ from app.rx.extraction import (
 )
 from app.rx.ingredients import shared_ingredients
 from app.rx.model import Awaiting, Ctx, FieldState, Input, Medicine, OptionOut, RxTurn, Session
+from app.rx.utterance import Parsed, ParseCtx
 from app.rx.readback import (
     NOT_SCHEDULED_LINE,
     SOS_TIMES_LINE,
@@ -51,6 +52,7 @@ from app.samples import FIELDS, HAND_WRITTEN_LABEL, NOT_READ, RECORDED_LABEL, Me
 from app.schedule.engine import course_dates
 from app.schedule.patterns import (
     CORRECTABLE_REASONS,
+    POSITION_MEALS,
     normalise_form,
     parse_dose_count,
     parse_duration,
@@ -71,6 +73,7 @@ __all__ = [
     "finalise_rows",
     "new_session",
     "next_turn",
+    "parse_ctx",
     "remove_medicine",
     "reopen",
     "start",
@@ -580,6 +583,8 @@ def _closed_choice_reply(session: Session, ctx: Ctx, value: str) -> list[Say]:
 
 def _on_intent(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
     value = inp.value
+    if isinstance(value, Parsed):
+        return _on_parsed(s, inp, value, ctx)
     if value not in _INTENTS:
         raise InvalidInput(f"unknown intent {value!r}")
     aw = s.awaiting
@@ -596,6 +601,121 @@ def _on_intent(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
         return _undo(s, med, ctx) if med.pending_edit else _start_change(s, med, ctx)
     # field, duration, brand_free, change_field and the unsupported question are closed choices.
     return _closed_choice_reply(s, ctx, str(value))
+
+
+def _pattern_code(counts: dict[str, float]) -> str | None:
+    """A positional pattern code for meal -> tablets (three positions, four when bedtime is used)."""
+    if not counts:
+        return None
+    positions = [counts.get(meal, 0) for meal in POSITION_MEALS]
+    if not positions[3]:
+        positions = positions[:3]
+    return "-".join(str(int(n)) if float(n).is_integer() else str(n) for n in positions)
+
+
+def _slot_pattern(med: Medicine, parsed: Parsed, ctx: Ctx) -> str | None:
+    """The pattern a typed "also at noon", "only at night" or "not in the morning" leads to; None when it cannot be built.
+
+    The tablets per dose of the slots the medicine already has are kept; a new slot gets the largest of them. A medicine
+    with no usable pattern or dose count (SOS, unsupported, count missing) is never changed from words.
+    """
+    f = facts(med, ctx)
+    if f.pattern.status != "ok":
+        return None
+    try:
+        current = dict(resolve_slots(f.pattern, f.dose_count))
+    except ValueError:
+        return None
+    if not current:
+        return None
+    meals = [m for m in parsed.value or () if m in POSITION_MEALS]
+    if not meals:
+        return None
+    each = max(current.values())
+    if parsed.intent == "add_slot":
+        counts = {**{m: each for m in meals}, **current}
+    elif parsed.intent == "remove_slot":
+        counts = {m: n for m, n in current.items() if m not in meals}
+    else:  # set_slots
+        counts = {m: current.get(m, each) for m in meals}
+    return _pattern_code(counts)
+
+
+def _typed_fields(med: Medicine, parsed: Parsed, ctx: Ctx) -> dict[str, Any] | None:
+    """The validate_edit fields a parsed correction stands for, or None when it names nothing that can be changed."""
+    if parsed.intent == "set" and parsed.field in ("strength", "food", "dose_count"):
+        return {parsed.field: str(parsed.value)}
+    if parsed.intent == "duration":
+        return {"duration": str(parsed.value)}
+    if parsed.intent in ("add_slot", "remove_slot", "set_slots"):
+        code = _slot_pattern(med, parsed, ctx)
+        return {"pattern": code} if code else None
+    return None
+
+
+def _apply_values(med: Medicine, values: dict[str, Any], source: str, ctx: Ctx) -> None:
+    """Set the validated typed values on a medicine (the brand re-matched), then re-derive everything that follows."""
+    if "brand" in values:
+        _apply_typed_brand(med, values["brand"], values, ctx)
+    for name in ("strength", "form", "dose_count", "pattern", "food", "duration_days"):
+        if name in values:
+            _set_field(med, name, values[name], source)
+    _refresh(med, ctx)
+
+
+def _last_changed(values: dict[str, Any]) -> str:
+    last = "brand"
+    for name in ("strength", "form", "dose_count", "pattern", "food", "duration_days"):
+        if name in values:
+            last = name
+    return last
+
+
+def _on_parsed(s: Session, inp: Input, parsed: Parsed, ctx: Ctx) -> list[Say]:
+    """A typed or spoken answer, already understood by app.rx.utterance (D-13, D-15).
+
+    Nothing is changed unless the words name a valid change, and a change is only ever a pending edit that is read
+    back and needs an explicit yes. Everything else re-asks or says it was not caught; nothing is guessed.
+    """
+    aw = s.awaiting
+    if aw.kind in ("summary", "done"):
+        return [line("summary_hint", s.lang, ctx)]
+    if aw.kind == "edit":
+        return [line("ask_fill_in", s.lang, ctx)]
+    intent = parsed.intent
+    if intent == "repeat":
+        return _current_lines(s, ctx)
+    if intent in ("yes", "no"):
+        return _on_intent(s, inp.model_copy(update={"value": intent}), ctx)
+    if intent == "choose":
+        pick = inp.model_copy(update={"type": "choice", "value": parsed.option_id})
+        return _on_choice(s, pick, ctx)
+    at_read_back = aw.kind == "confirm" and aw.reason != "unsupported"
+    if not at_read_back:
+        # A closed choice: only its own options can be chosen; a wish to change a number is asked as that choice.
+        return _closed_choice_reply(s, ctx, "no" if intent == "ambiguous" else "unclear")
+    med = _med(s, aw.medicine_id)
+    if intent == "change":
+        return _start_change(s, med, ctx)
+    if intent == "remove":
+        return _remove(s, med, ctx)
+    if intent == "ambiguous":
+        field = parsed.field
+        if field in _CHANGE_FIELDS and (field != "strength" or med.matched_family is not None):
+            return _ask_new_value(s, med, field, ctx)
+        return [line("not_caught", s.lang, ctx)]
+    fields = _typed_fields(med, parsed, ctx)
+    if fields is None:
+        return [line("not_caught", s.lang, ctx)]
+    values, errors = validate_edit(fields, med, ctx)
+    if errors:
+        return [line("not_caught", s.lang, ctx)]
+    snapshot = _pending_snapshot(med)
+    _apply_values(med, values, f"caregiver_{inp.source}", ctx)
+    med.status = "pending"
+    med.confirmed_via = None
+    med.pending_edit = {"field": _last_changed(values), "snapshot": snapshot}
+    return _prompt(s, med, ctx, first=True)
 
 
 def _on_choice(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
@@ -678,30 +798,51 @@ def reopen(session: Session, medicine_id: str, ctx: Ctx) -> tuple[Session, RxTur
     return s, _turn(s, ctx, say)
 
 
-def next_turn(session: Session, ctx: Ctx) -> RxTurn:
-    """The current question again, without changing anything (a reload or a 'repeat')."""
-    s = session.model_copy(deep=True)
+def _current_lines(s: Session, ctx: Ctx) -> list[Say]:
+    """What Nadi says to ask the current question again."""
     aw = s.awaiting
     if aw.kind in ("summary", "done"):
-        return _turn(s, ctx, [line("rx_summary", s.lang, ctx)])
+        return [line("rx_summary", s.lang, ctx)]
     med = _med(s, aw.medicine_id)
     if aw.kind == "field":
         assert aw.field is not None
-        say = [ask(aw.field, aw.options, s.lang, ctx)]
-    elif aw.kind == "duration":
-        say = [line("ask_duration", s.lang, ctx)]
-    elif aw.kind == "change_field":
-        say = [line("ask_change_what", s.lang, ctx)]
-    elif aw.kind == "brand_free":
-        say = _unmatched_lines(s, ctx)
-    elif aw.kind == "edit":
-        say = [line("ask_fill_in", s.lang, ctx)]
-    elif aw.reason == "unsupported":
-        say = _unsupported_lines(s, med, ctx)
-    else:
-        said = sentence(med, s.lang, ctx, ask=True)
-        say = [said] if said is not None else []
-    return _turn(s, ctx, say)
+        return [ask(aw.field, aw.options, s.lang, ctx)]
+    if aw.kind == "duration":
+        return [line("ask_duration", s.lang, ctx)]
+    if aw.kind == "change_field":
+        return [line("ask_change_what", s.lang, ctx)]
+    if aw.kind == "brand_free":
+        return _unmatched_lines(s, ctx)
+    if aw.kind == "edit":
+        return [line("ask_fill_in", s.lang, ctx)]
+    if aw.reason == "unsupported":
+        return _unsupported_lines(s, med, ctx)
+    said = sentence(med, s.lang, ctx, ask=True)
+    return [said] if said is not None else []
+
+
+def next_turn(session: Session, ctx: Ctx) -> RxTurn:
+    """The current question again, without changing anything (a reload or a 'repeat')."""
+    s = session.model_copy(deep=True)
+    return _turn(s, ctx, _current_lines(s, ctx))
+
+
+def parse_ctx(session: Session, ctx: Ctx) -> ParseCtx:
+    """What the utterance parser needs to know about the question Nadi is asking now."""
+    aw = session.awaiting
+    current: dict[str, Any] = {}
+    if aw.medicine_id is not None:
+        med = _med(session, aw.medicine_id)
+        current = {name: med.fields[name].value for name in FIELDS}
+    return ParseCtx(
+        awaiting=aw.kind,
+        lexicon=ctx.ref.lexicon,
+        intents=ctx.ref.intents,
+        field=aw.field,
+        reason=aw.reason,
+        options=tuple((o.id, o.label) for o in aw.options),
+        current=current,
+    )
 
 
 # -- typed corrections, add and remove (CONF-03, CONF-06, D-04, D-15) --------------------
@@ -854,17 +995,10 @@ def edit_medicine(session: Session, medicine_id: str, fields: dict[str, Any], ct
     if errors:
         raise EditInvalid(errors)
     snapshot = _pending_snapshot(med)
-    last = "brand"
-    if "brand" in values:
-        _apply_typed_brand(med, values["brand"], values, ctx)
-    for name in ("strength", "form", "dose_count", "pattern", "food", "duration_days"):
-        if name in values:
-            _set_field(med, name, values[name], "caregiver_text")
-            last = name
-    _refresh(med, ctx)
+    _apply_values(med, values, "caregiver_text", ctx)
     med.status = "pending"
     med.confirmed_via = None
-    med.pending_edit = {"field": last, "snapshot": snapshot}
+    med.pending_edit = {"field": _last_changed(values), "snapshot": snapshot}
     say = _prompt(s, med, ctx, first=True)
     return s, _turn(s, ctx, say)
 

@@ -18,7 +18,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.calls.turns import Say
 from app.db.connection import connect
@@ -33,13 +33,15 @@ from app.rx.machine import (
     finalise_rows,
     new_session,
     next_turn,
+    parse_ctx,
     reopen,
     start,
 )
 from app.rx.machine import view as machine_view
 from app.rx.matcher import BrandMatcher
-from app.rx.model import Awaiting, Input, RxTurn, Session
+from app.rx.model import Awaiting, Input, InputSource, RxTurn, Session
 from app.rx.readback import line
+from app.rx.utterance import parse
 from app.samples import UnknownSampleError, image_path, load_fixture, normalize_fixture, sample_label
 
 log = logging.getLogger("nadi")
@@ -52,6 +54,7 @@ UNREADABLE_MESSAGE = "The recorded fixture file could not be read"
 NEEDS_PROFILE = "Save the patient profile first"
 MEDICINE_ID_RE = re.compile(r"^m[0-9]{1,3}$")
 STALE_MESSAGE = "This screen is out of date — reload to continue"
+MAX_ANSWER_CHARS = 200
 
 
 # -- helpers -----------------------------------------------------------------------------
@@ -310,7 +313,7 @@ class AnswerIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: Literal["choice", "intent", "text"]
-    value: str | None = None
+    value: str | None = Field(default=None, max_length=MAX_ANSWER_CHARS)
     medicine_id: str | None = None
     expected_version: int
 
@@ -321,9 +324,52 @@ class ConfirmIn(BaseModel):
     expected_version: int
 
 
+async def understand_and_apply(
+    request: Request, rx_id: str, text: str, source: InputSource, expected_version: int
+) -> RxTurn:
+    """Understand what the caregiver typed or said, apply it, save, and answer (CONF-02, CONF-06).
+
+    The session is loaded and the connection closed first, so nothing is awaited inside a transaction (plan 02-10 puts
+    the LLM step between the load and the save). The deterministic parser runs first (D-13); a result that is not
+    allowed here changes nothing and Nadi says she did not catch it. The save checks the version, so an answer for a
+    screen that is out of date is a 409.
+    """
+    rx_id = _check(rx_id)
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(status_code=422, detail="Type or say your answer")
+    if len(text) > MAX_ANSWER_CHARS:
+        raise HTTPException(status_code=422, detail=f"Answers can be at most {MAX_ANSWER_CHARS} characters")
+    conn = _open(request)
+    try:
+        row = _row(conn, rx_id)
+        if row["status"] != "confirming":
+            raise HTTPException(status_code=409, detail="This prescription is not being confirmed")
+        session = store.load_session(conn, rx_id)
+        if session is None or session.version != expected_version:
+            raise HTTPException(status_code=409, detail=STALE_MESSAGE)
+        ctx = build_ctx(request, _patient(conn))
+    finally:
+        conn.close()
+    parsed = parse(text, parse_ctx(session, ctx))
+    try:
+        new, turn = apply_input(session, Input(type="intent", value=parsed, source=source), ctx)
+    except InvalidInput as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    conn = _open(request)
+    try:
+        if not store.save_session(conn, rx_id, new, expected_version, ctx.now.isoformat()):
+            raise HTTPException(status_code=409, detail=STALE_MESSAGE)
+    finally:
+        conn.close()
+    turn = turn.model_copy(update={"version": expected_version + 1})
+    return await respond(request, rx_id, new, turn, ctx)
+
+
 @router.post("/api/rx/{rx_id}/answer")
 async def answer(rx_id: str, body: AnswerIn, request: Request) -> RxTurn:
     rx_id = _check(rx_id)
+    if body.type == "text":
+        return await understand_and_apply(request, rx_id, body.value or "", "text", body.expected_version)
     conn = _open(request)
     try:
         row = _row(conn, rx_id)
@@ -337,7 +383,7 @@ async def answer(rx_id: str, body: AnswerIn, request: Request) -> RxTurn:
             type=body.type,
             value=body.value,
             medicine_id=body.medicine_id,
-            source="text" if body.type == "text" else "tap",
+            source="tap",
         )
         try:
             new, turn = apply_input(session, inp, ctx)

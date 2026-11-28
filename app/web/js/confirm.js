@@ -299,6 +299,21 @@ export function mountConfirm(host, firstTurn, options = {}) {
   const choices = el("div", "rx-options");
   choices.setAttribute("role", "group");
   choices.setAttribute("aria-label", "Your answer");
+  // CONF-06: the caregiver can type the answer in their own words (English, Hindi or Hinglish); the server
+  // understands it, and anything it cannot is a "Sorry, I didn't catch that" with the buttons still here.
+  const typed = el("form", "row rx-type");
+  typed.noValidate = true;
+  const typedLabel = el("label", "hint", "Type your answer");
+  typedLabel.htmlFor = "rx-type-input";
+  const typedInput = el("input");
+  typedInput.id = "rx-type-input";
+  typedInput.type = "text";
+  typedInput.maxLength = 200;
+  typedInput.autocomplete = "off";
+  typedInput.setAttribute("aria-label", "Type your answer");
+  const typedSend = el("button", "btn", "Send");
+  typedSend.type = "submit";
+  typed.append(typedLabel, typedInput, typedSend);
   const summaryBody = el("div", "rx-summary-body");
   const summary = el("div", "rx-summary");
   const notice = el("p", "notice");
@@ -309,7 +324,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
   const startOver = el("button", "btn btn--ghost", "Start over");
   startOver.type = "button";
   actions.append(again, startOver);
-  talk.append(caption, notice, choices, summaryBody, summary, actions);
+  talk.append(caption, notice, choices, typed, summaryBody, summary, actions);
 
   const layout = el("div", "sample-layout");
   const photoColumn = el("div", "sample-photo");
@@ -385,6 +400,16 @@ export function mountConfirm(host, firstTurn, options = {}) {
     return post("/api/rx/" + encodeURIComponent(turn.prescription_id) + "/answer", {
       type: "choice",
       value: optionId,
+      medicine_id: awaiting.medicine_id,
+      expected_version: turn.version,
+    });
+  }
+
+  function sendText(text) {
+    const awaiting = turn.awaiting;
+    return post("/api/rx/" + encodeURIComponent(turn.prescription_id) + "/answer", {
+      type: "text",
+      value: text,
       medicine_id: awaiting.medicine_id,
       expected_version: turn.version,
     });
@@ -512,6 +537,7 @@ export function mountConfirm(host, firstTurn, options = {}) {
     choices.textContent = "";
     summary.textContent = "";
     summaryBody.textContent = "";
+    typed.hidden = next.awaiting.kind === "summary" || next.awaiting.kind === "done" || next.awaiting.kind === "edit";
     if (next.awaiting.kind === "summary") {
       if (view.summary) summaryBody.append(summaryNode(view.summary));
       summary.append(button("Confirm schedule", "btn--primary", confirmSchedule));
@@ -555,6 +581,15 @@ export function mountConfirm(host, firstTurn, options = {}) {
       caption.append(line);
     }
   }
+
+  typed.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = typedInput.value.trim();
+    if (!text || busy || !turn || !turn.awaiting) return;
+    await sendText(text);
+    typedInput.value = "";
+    if (!typed.hidden) typedInput.focus();
+  });
 
   startOver.addEventListener("click", abandon);
   again.addEventListener("click", () => {
