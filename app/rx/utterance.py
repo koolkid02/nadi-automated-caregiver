@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from dataclasses import field as dc_field
 from typing import Any
 
+from rapidfuzz import fuzz
+
 __all__ = ["Parsed", "ParseCtx", "normalise", "numbers", "parse"]
 
 _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
@@ -40,6 +42,11 @@ _STRENGTH_UNITS = frozenset({"mg", "mcg", "ml", "g"})
 _DEFAULT_BEFORE = ("no", "not")
 _DEFAULT_AFTER = ("nahi", "nahin", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat")
 _MAX_TEXT = 400
+_FUZZY_MIN_RATIO = 88  # research Pattern 4: pachaas~pachas 92, chaalis~chalis 92, pandrah~pandra 92
+_FUZZY_MIN_LENGTH = 5  # shorter words are listed spelling by spelling, never matched loosely
+_FUZZY_MARGIN = 3  # a second word this close, with another meaning, makes the spelling ambiguous: never guessed
+_FUZZY_CATEGORIES = frozenset({"slot", "unit", "half", "ordinal", "form", "ongoing"})  # never yes, no, remove or keep
+_ARTICLES = frozenset({"a", "an"})
 _PATTERN_OF_MEALS = {
     ("breakfast",): "1-0-0",
     ("lunch",): "0-1-0",
@@ -138,6 +145,10 @@ class _Lex:
     before: frozenset[str]  # English negations that reject the number after them
     after: frozenset[str]  # Hindi negations that reject the number before them
     gap: frozenset[str]  # small words that may sit between a negation and what it rejects ("not at night")
+    saadhe: frozenset[str]  # "saadhe chhe sau" is six and a half hundred
+    known: frozenset[str]  # every word the lists know exactly (never matched loosely)
+    fuzzy_numbers: tuple[tuple[str, tuple[int, str]], ...]  # romanised number words a spelling can be matched to
+    fuzzy_words: tuple[tuple[str, tuple[str, Any]], ...]  # romanised time, unit, half, ordinal, form and ongoing words
 
 
 _CACHE: dict[tuple[int, int], tuple[Any, Any, _Lex]] = {}
@@ -195,6 +206,9 @@ def _compile(lexicon: dict[str, Any], intents: dict[str, dict[str, list[str]]] |
         add("change", None, lang.get("change", ()))
         add("repeat", None, lang.get("repeat", ()))
     entries.sort(key=lambda entry: -len(entry[0]))
+    saadhe = frozenset(t for word in lexicon.get("saadhe", ()) for t in _tokens(word))
+    known = {t for phrase, _category, _value in entries for t in phrase} | set(words) | saadhe
+    known |= {t for word in lexicon["hundred"] for t in _tokens(word)}
 
     compiled = _Lex(
         words=words,
@@ -204,12 +218,70 @@ def _compile(lexicon: dict[str, Any], intents: dict[str, dict[str, list[str]]] |
         before=frozenset(t for word in lexicon.get("negation_before", _DEFAULT_BEFORE) for t in _tokens(word)),
         after=frozenset(t for word in lexicon.get("negation_after", _DEFAULT_AFTER) for t in _tokens(word)),
         gap=frozenset(t for word in lexicon.get("gap", ()) for t in _tokens(word)),
+        saadhe=saadhe,
+        known=frozenset(known),
+        fuzzy_numbers=tuple((word, meaning) for word, meaning in words.items() if word.isascii() and len(word) >= 3),
+        fuzzy_words=tuple(
+            (phrase[0], (category, value))
+            for phrase, category, value in entries
+            if len(phrase) == 1 and category in _FUZZY_CATEGORIES and phrase[0].isascii() and len(phrase[0]) >= 4
+        ),
     )
     _CACHE[key] = (lexicon, intents, compiled)
     return compiled
 
 
+# -- a spelling that is not listed ------------------------------------------------------
+
+
+def _fuzzy(token: str, choices: Sequence[tuple[str, Any]], lx: _Lex) -> Any | None:
+    """The meaning of the one listed word that `token` is a spelling of (fuzz.ratio >= 88), else None.
+
+    Only long romanised words are matched; a word the lists know exactly never is; two candidates with different
+    meanings that score about as well make it ambiguous. An unknown spelling is never guessed.
+    """
+    if len(token) < _FUZZY_MIN_LENGTH or not token.isascii() or token in lx.known:
+        return None
+    scored = [(fuzz.ratio(token, word), meaning) for word, meaning in choices]
+    near = [(score, meaning) for score, meaning in scored if score >= _FUZZY_MIN_RATIO]
+    if not near:
+        return None
+    best = max(score for score, _meaning in near)
+    meanings = {repr(meaning) for score, meaning in near if score >= best - _FUZZY_MARGIN}
+    if len(meanings) != 1:
+        return None
+    return next(meaning for score, meaning in near if score == best)
+
+
+def _number_word(token: str, lx: _Lex) -> tuple[int, str] | None:
+    """(value, class) of a number word, exactly as listed or as a close romanised spelling of one."""
+    word = lx.words.get(token)
+    if word is not None:
+        return word
+    return _fuzzy(token, lx.fuzzy_numbers, lx)
+
+
 # -- numbers ---------------------------------------------------------------------
+
+
+def _saadhe(tokens: Sequence[str], start: int, lx: _Lex) -> tuple[int | float, int] | None:
+    """"saadhe chhe sau" is 650 and "saadhe teen" is 3.5: the next number plus a half (times a hundred when sau follows)."""
+    count = len(tokens)
+    if start + 1 >= count:
+        return None
+    digits = _number_value(tokens[start + 1])
+    if digits is not None:
+        base = digits
+    else:
+        word = _number_word(tokens[start + 1], lx)
+        if word is None:
+            return None
+        base = word[0]
+    end = start + 2
+    value = base + 0.5
+    if end < count and tokens[end] in lx.hundred:
+        value, end = value * 100, end + 1
+    return (int(value) if float(value).is_integer() else value), end
 
 
 def _number_at(tokens: Sequence[str], start: int, lx: _Lex) -> tuple[int | float, int] | None:
@@ -222,15 +294,17 @@ def _number_at(tokens: Sequence[str], start: int, lx: _Lex) -> tuple[int | float
         if isinstance(digits, int) and digits < 100 and end < count and tokens[end] in lx.hundred:
             return digits * 100, end + 1
         return digits, end
+    if token in lx.saadhe:
+        return _saadhe(tokens, start, lx)
     if token in lx.hundred:
         current, last, end = 100, "h", start + 1
-    elif token in lx.words:
-        (current, last), end = lx.words[token], start + 1
+    elif (word := _number_word(token, lx)) is not None:
+        (current, last), end = word, start + 1
     else:
         return None
     while end < count:
         probe = end
-        if tokens[probe] in lx.and_words and last == "h" and probe + 1 < count and tokens[probe + 1] in lx.words:
+        if tokens[probe] in lx.and_words and last == "h" and probe + 1 < count and _number_word(tokens[probe + 1], lx):
             probe += 1
         word = tokens[probe]
         if word in lx.hundred:
@@ -238,8 +312,8 @@ def _number_at(tokens: Sequence[str], start: int, lx: _Lex) -> tuple[int | float
                 current, last, end = current * 100, "h", probe + 1
                 continue
             break
-        if word in lx.words:
-            value, klass = lx.words[word]
+        if (found := _number_word(word, lx)) is not None:
+            value, klass = found
             if last == "h" and current % 100 == 0 and 0 < value < 100:
                 current, last, end = current + value, klass, probe + 1
                 continue
@@ -306,6 +380,11 @@ class _Ann:
             if not any(claimed[start:end]):
                 claim("num", value, start, end)
         scan([entry for entry in lx.phrases if len(entry[0]) == 1])
+        for index, token in enumerate(tokens):  # a spelling that is not listed, matched to one listed word
+            if not claimed[index]:
+                meaning = _fuzzy(token, lx.fuzzy_words, lx)
+                if meaning is not None:
+                    claim(meaning[0], meaning[1], index, index + 1)
         hits.sort(key=lambda hit: hit.start)
         self.hits = hits
         self.category_at: dict[int, str] = {}
@@ -372,6 +451,11 @@ def _items(ann: _Ann) -> list[_Item]:
         else:
             continue
         items.append(_Item(field_name, value, hit.start, end, ann.rejected(hit.start, end)))
+    used = {item.end - 1 for item in items if item.field == "duration_days" and item.value != "ongoing"}
+    for hit in ann.hits:  # "a week", "a month": the article is the one
+        if hit.category == "unit" and hit.end - 1 not in used and hit.start > 0 and ann.tokens[hit.start - 1] in _ARTICLES:
+            start = hit.start - 1
+            items.append(_Item("duration_days", hit.value, start, hit.end, ann.rejected(start, hit.end)))
     return items
 
 
@@ -436,32 +520,54 @@ def _to_parsed(field_name: str, value: Any) -> Parsed:
 # -- time of day ------------------------------------------------------------------
 
 
-def _near(ann: _Ann, slot: _Hit, words: list[_Hit]) -> bool:
-    """A slot word within two tokens of one of the given words (either side)."""
-    return any(abs(slot.start - word.end) <= 2 or abs(word.start - slot.end) <= 2 for word in words)
+_REACH = 3  # how many tokens away a word such as "only" or "remove" can still belong to a time of day
+
+
+def _gap(slot: _Hit, word: _Hit) -> int:
+    return slot.start - word.end if word.end <= slot.start else word.start - slot.end
+
+
+def _owned(word: _Hit, slots: list[_Hit]) -> _Hit | None:
+    """The time of day a word such as "only", "also" or "remove" belongs to: the nearest one within reach.
+
+    On a tie it is the one after the word ("only night", "remove morning"), except for a verb that ends the phrase
+    ("morning wali band karo"), which owns the one before it.
+    """
+    best: tuple[int, int, _Hit] | None = None
+    for slot in slots:
+        gap = _gap(slot, word)
+        if gap > _REACH:
+            continue
+        after = slot.start >= word.end
+        rank = (gap, 0 if after != (word.category == "stop") else 1)
+        if best is None or rank < best[:2]:
+            best = (rank[0], rank[1], slot)
+    return best[2] if best is not None else None
 
 
 def _slot_op(ann: _Ann, ctx: ParseCtx) -> tuple[str, Parsed | None]:
-    """("op", Parsed) | ("rejected", None) | ("none", None) | ("unclear", None) for the times of day in a sentence."""
+    """("op", Parsed) | ("rejected", None) | ("none", None) | ("unclear", None) for the times of day in a sentence.
+
+    A word such as "also", "only" or "remove" belongs to the time of day nearest to it, so "morning wali band karo,
+    sirf night" removes the morning and keeps only the night.
+    """
     slots = ann.of("slot")
     if not slots:
         return "none", None
     live = [slot for slot in slots if not ann.rejected(slot.start, slot.end)]
     if not live:
         return "rejected", None
-    removers = ann.of("remove", "stop")
-    onlys = ann.of("only")
-    also = ann.of("also")
-    removed = {slot.value for slot in live if removers and _near(ann, slot, removers)}
-    if onlys:
-        kept = [slot for slot in live if _near(ann, slot, onlys)] or [slot for slot in live if slot.value not in removed]
-        meals = [slot.value for slot in kept if slot.value not in removed]
+    removed = {id(slot) for word in ann.of("remove", "stop") if (slot := _owned(word, live)) is not None}
+    if ann.of("only"):
+        kept = {id(slot) for word in ann.of("only") if (slot := _owned(word, live)) is not None} - removed
+        pool = [slot for slot in live if id(slot) in kept] or [slot for slot in live if id(slot) not in removed]
+        meals = [slot.value for slot in pool]
         return ("op", Parsed("set_slots", "slots", _ordered(meals))) if meals else ("unclear", None)
-    if removers:
-        meals = [slot.value for slot in live if slot.value in removed] or [slot.value for slot in live]
-        return "op", Parsed("remove_slot", "slots", _ordered(meals))
+    if ann.of("remove", "stop"):
+        pool = [slot for slot in live if id(slot) in removed] or live
+        return "op", Parsed("remove_slot", "slots", _ordered([slot.value for slot in pool]))
     meals = [slot.value for slot in live]
-    if also:
+    if ann.of("also"):
         return "op", Parsed("add_slot", "slots", _ordered(meals))
     if ctx.field == "pattern" or len(set(meals)) >= 2:
         return "op", Parsed("set_slots", "slots", _ordered(meals))

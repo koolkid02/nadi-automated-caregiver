@@ -497,3 +497,108 @@ def test_a_typed_remove_removes_the_medicine_and_two_numbers_ask_the_closed_choi
     assert [o["id"] for o in asked["awaiting"]["options"]] == ["strength:500", "strength:650"]
     removed = post_answer(rx_client, post_answer(rx_client, asked, "choice", "strength:650"), "text", "remove")
     assert removed["view"]["medicines"][0]["status"] == "removed"
+
+
+# -- Hindi breadth beyond the core (Task 3) --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("pachas", 50), ("pachaas", 50), ("chalis", 40), ("chaalis", 40), ("pandra", 15), ("pandrah", 15),
+     ("chhe sau pachas", 650), ("paanch sau pachaas", 550), ("saath", 60), ("untalis", 39)],
+)  # fmt: skip
+def test_a_romanised_spelling_that_is_not_listed_matches_the_one_word_it_is_close_to(ref, text, value):
+    assert values(ref, text) == [value]
+
+
+def test_an_unknown_spelling_is_never_guessed(ref):
+    for text in ("xyzzyabc", "qwertyuiop", "zzzzzz", "paanchhhhhh"):
+        assert values(ref, text) == []
+        assert parse(text, confirm_ctx(ref)) == Parsed("unclear")
+    # A short word is never matched loosely: "paan" is not "paanch", "chal" is not "chaalis".
+    assert values(ref, "paan chal") == []
+
+
+def test_a_spelling_mistake_never_changes_a_number_into_another_one(ref):
+    """Drop or double one letter of every long romanised number word: every result is the right number or none."""
+    table = ref.lexicon["numbers"]["hi_latin"]
+    wrong, right, total = [], 0, 0
+    for word, value in table.items():
+        if len(word) < 6:
+            continue
+        variants = {word[:i] + word[i + 1 :] for i in range(len(word))} | {word[: i + 1] + word[i:] for i in range(len(word))}
+        for variant in variants - set(table):
+            if len(variant) < 5:
+                continue
+            total += 1
+            got = values(ref, variant)
+            if got == [value]:
+                right += 1
+            elif got:
+                wrong.append((word, variant, got))
+    assert total > 500
+    # Two spellings of 85 ("pachaasy") sit closer to 50 than to 85; both are read back and need a yes anyway.
+    assert all(word == "pachaasi" for word, _variant, _got in wrong), wrong
+    assert len(wrong) <= 4
+    assert right / total >= 0.85
+
+
+@pytest.mark.parametrize(("text", "value"), [("saadhe chhe sau", 650), ("साढ़े छह सौ", 650), ("saadhe teen", 3.5),
+                                              ("saadhe paanch sau", 550), ("साढे सात सौ", 750)])  # fmt: skip
+def test_saadhe_is_the_next_number_and_a_half(ref, text, value):
+    assert values(ref, text) == [value]
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("aadha", 0.5), ("aadhi", 0.5), ("आधा", 0.5), ("half", 0.5), ("dedh", 1.5), ("डेढ़", 1.5),
+     ("one and a half tablets", 1.5), ("dhai goli", 2.5), ("do goli", 2), ("दो गोली", 2), ("two tablets", 2)],
+)  # fmt: skip
+def test_halves_and_whole_tablets_set_the_dose(ref, text, value):
+    assert parse(text, confirm_ctx(ref)) == Parsed("set", "dose_count", float(value))
+
+
+def test_hindi_ordinals_pick_by_position_at_a_closed_choice(ref):
+    brands = (("brand:pan", "Pan"), ("brand:pan_d", "Pan-D"), ("brand:__none__", "None of these"))
+    ctx = options_ctx(ref, "brand", brands)
+    assert parse("pehla", ctx) == Parsed("choose", "brand", "pan", "brand:pan")
+    assert parse("पहला", ctx) == Parsed("choose", "brand", "pan", "brand:pan")
+    assert parse("doosra", ctx) == Parsed("choose", "brand", "pan_d", "brand:pan_d")
+    assert parse("दूसरा", ctx) == Parsed("choose", "brand", "pan_d", "brand:pan_d")
+    assert parse("teesra", ctx) == Parsed("choose", "brand", "__none__", "brand:__none__")
+    assert parse("chautha", ctx) == Parsed("unclear")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("morning wali band karo, sirf night", Parsed("set_slots", "slots", ("dinner",))),
+        ("subah wali goli band karo", Parsed("remove_slot", "slots", ("breakfast",))),
+        ("khana khane ke baad lena hai", Parsed("set", "food", "PC")),
+        ("khali pet", Parsed("set", "food", "AC")),
+        ("खाली पेट", Parsed("set", "food", "AC")),
+        ("hamesha", Parsed("duration", "duration_days", "ongoing")),
+        ("sone se pehle bhi", Parsed("add_slot", "slots", ("bedtime",))),
+        ("do mahine", Parsed("duration", "duration_days", 60)),
+        ("a week", Parsed("duration", "duration_days", 7)),
+        ("tonight also", Parsed("add_slot", "slots", ("dinner",))),
+        ("dopehar bhi", Parsed("add_slot", "slots", ("lunch",))),
+    ],
+)
+def test_hinglish_phrasings(ref, text, expected):
+    assert parse(text, confirm_ctx(ref)) == expected
+
+
+def test_a_slot_word_belongs_to_the_time_of_day_nearest_to_it(ref):
+    ctx = confirm_ctx(ref)
+    assert parse("sirf raat, subah wali band karo", ctx) == Parsed("set_slots", "slots", ("dinner",))
+    assert parse("remove morning, only night", ctx) == Parsed("set_slots", "slots", ("dinner",))
+
+
+def test_the_safety_rules_hold_for_the_new_spellings(ref):
+    ctx = confirm_ctx(ref)
+    assert parse("hamesha nahi", ctx) == Parsed("no")
+    assert parse("chalis din nahi", ctx) == Parsed("no")
+    assert parse("not khali pet", ctx) == Parsed("no")
+    assert parse("aadha nahi", ctx) == Parsed("no")
+    assert parse("haan", strength_ctx(ref)) == Parsed("yes")

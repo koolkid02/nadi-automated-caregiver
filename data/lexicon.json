@@ -24,7 +24,8 @@
       "tihattar": 73, "chauhattar": 74, "pachattar": 75, "chhihattar": 76, "satattar": 77, "athattar": 78, "unyasi": 79, "assi": 80,
       "ikyasi": 81, "bayasi": 82, "tirasi": 83, "chaurasi": 84, "pachaasi": 85, "chhiyasi": 86, "sattasi": 87, "athasi": 88,
       "navasi": 89, "nabbe": 90, "ikyanave": 91, "baanave": 92, "tiranave": 93, "chauranave": 94, "pachanave": 95, "chhiyanave": 96,
-      "sattanave": 97, "atthanave": 98, "ninyanave": 99
+      "sattanave": 97, "atthanave": 98, "ninyanave": 99, "char": 4, "panch": 5, "chhah": 6, "chheh": 6, "tin": 3,
+      "dus": 10, "unees": 19, "bis": 20, "tis": 30
     },
     "hi_deva": {
       "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पाँच": 5, "छह": 6, "सात": 7, "आठ": 8,
@@ -44,41 +45,44 @@
   },
   "hundred": ["hundred", "sau", "सौ"],
   "half": {
-    "0.5": ["half", "aadha", "आधा"],
-    "1.5": ["dedh", "डेढ़"]
+    "0.5": ["half", "a half", "aadha", "aadhi", "adha", "आधा", "आधी"],
+    "1.5": ["dedh", "one and a half", "one and half", "ek aur aadha", "डेढ़", "डेढ"],
+    "2.5": ["dhai", "adhai", "two and a half", "two and half", "ढाई"]
   },
+  "saadhe": ["saadhe", "sadhe", "साढ़े", "साढे"],
   "ordinals": {
-    "1": ["first"],
-    "2": ["second"],
-    "3": ["third"]
+    "1": ["first", "pehla", "pahla", "pehli", "पहला", "पहली"],
+    "2": ["second", "doosra", "dusra", "doosri", "दूसरा", "दूसरी"],
+    "3": ["third", "teesra", "tisra", "teesri", "तीसरा", "तीसरी"]
   },
   "slots": {
-    "breakfast": ["morning", "breakfast", "subah", "सुबह"],
-    "lunch": ["afternoon", "lunch", "noon", "dopahar", "दोपहर"],
-    "dinner": ["night", "evening", "dinner", "raat", "shaam", "रात", "शाम"],
-    "bedtime": ["bedtime"]
+    "breakfast": ["morning", "breakfast", "subah", "subha", "subeh", "सुबह"],
+    "lunch": ["afternoon", "lunch", "noon", "midday", "dopahar", "dopehar", "dupahar", "दोपहर"],
+    "dinner": ["night", "tonight", "evening", "dinner", "raat", "rat", "shaam", "sham", "रात", "शाम"],
+    "bedtime": ["bedtime", "at bedtime", "before sleeping", "sone se pehle", "sone ke time", "सोने से पहले"]
   },
   "food": {
-    "AC": ["before food", "khane se pehle", "खाने से पहले"],
-    "PC": ["after food", "khane ke baad", "खाने के बाद"]
+    "AC": ["before food", "before meals", "empty stomach", "khane se pehle", "khane se pahle", "khali pet", "खाने से पहले", "खाली पेट"],
+    "PC": ["after food", "after meals", "khane ke baad", "khane ke bad", "khane k baad", "खाने के बाद"]
   },
   "duration_units": {
     "1": ["day", "days", "din", "दिन"],
     "7": ["week", "weeks", "hafta", "hafte", "हफ्ता", "हफ्ते"],
     "30": ["month", "months", "mahina", "mahine", "महीना", "महीने"]
   },
-  "ongoing": ["ongoing", "continue", "chalta rahega", "चलता रहेगा"],
+  "ongoing": ["ongoing", "continue", "lifelong", "chalta rahega", "chalta rahe", "hamesha", "चलता रहेगा", "हमेशा"],
   "also": ["also", "bhi", "भी"],
   "only": ["only", "sirf", "bas", "सिर्फ", "बस"],
   "negation": ["no", "nope", "not", "nahi", "nahin", "nhi", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat", "मत"],
   "negation_before": ["no", "not", "nope"],
   "negation_after": ["nahi", "nahin", "nhi", "नहीं", "नही", "galat", "गलत", "wrong", "incorrect", "mat", "मत"],
-  "yes": ["yes", "yep", "yeah", "correct", "right", "ok", "okay", "sure", "haan", "han", "ji", "jee", "theek", "thik", "sahi", "bilkul", "हाँ", "हां", "जी", "ठीक", "सही", "बिलकुल", "बिल्कुल"],
+  "yes": ["yes", "yep", "yeah", "correct", "right", "ok", "okay", "sure", "haan", "haa", "han", "hanji", "haanji", "ji", "jee", "theek", "thik", "sahi", "bilkul", "हाँ", "हां", "जी", "ठीक", "सही", "बिलकुल", "बिल्कुल"],
   "forms": {
     "tablet": ["tablet", "tablets", "tab", "goli", "गोली"],
     "capsule": ["capsule", "capsules", "cap", "कैप्सूल"]
   },
-  "units": ["mg", "mcg", "ml", "wala", "wali", "vala", "vali"],
+  "units": ["mg", "mcg", "ml", "wala", "wali", "vala", "vali", "waala", "waali", "वाला", "वाली"],
   "connectors": ["and", "aur", "और"],
+  "stop": ["band", "bandh", "stop", "बंद"],
   "gap": ["at", "in", "the", "a", "an", "is", "it", "this", "that", "for", "of", "to", "hai", "ka", "ke", "ki", "mein", "में", "है", "का", "के", "की"]
 }
