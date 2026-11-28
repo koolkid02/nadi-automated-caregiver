@@ -378,3 +378,30 @@ def test_viewer_js_has_zoom_overlay_that_closes_on_tap_or_escape(client):
     assert "overlay" in js
     assert "Escape" in js
     assert "innerHTML" not in js
+
+
+# ---- the vision detail claims only what is on disk (review WR-04) ----------------
+
+
+def _vision_detail(api):
+    return api.get("/api/capabilities").json()["capabilities"]["vision"]["detail"]
+
+
+def test_vision_detail_claims_no_recorded_output_when_none_is_on_disk(api, data_dir):
+    detail = _vision_detail(api)
+    assert detail == "Sample prescriptions: recorded output not yet available"
+    assert "Recorded output for" not in detail
+
+
+def test_vision_detail_counts_the_fixtures_on_disk(api, data_dir):
+    _install(data_dir, "printed")
+    assert _vision_detail(api) == "Recorded output for 1 of 3 sample prescriptions"
+    _install(data_dir, "neat")
+    _install(data_dir, "messy")
+    assert _vision_detail(api) == "Recorded output for 3 of 3 sample prescriptions"
+
+
+def test_a_recorded_error_or_unreadable_fixture_is_not_counted(api, data_dir):
+    _install(data_dir, "printed", mutate=lambda f: f.update(error={"status": 500, "message": "boom"}))
+    (data_dir / "samples" / "fixtures" / "neat.json").write_text("not json", encoding="utf-8")
+    assert _vision_detail(api) == "Sample prescriptions: recorded output not yet available"

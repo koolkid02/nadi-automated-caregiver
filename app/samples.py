@@ -131,6 +131,19 @@ def load_fixture(data_dir: Path | str, sample_id: str) -> dict[str, Any] | None:
     return data
 
 
+def recorded_count(data_dir: Path | str) -> int:
+    """How many samples have usable recorded output on disk (a fixture with a response and no error)."""
+    count = 0
+    for sample_id, _label in SAMPLES:
+        try:
+            fixture = load_fixture(data_dir, sample_id)
+        except ValueError:
+            continue
+        if fixture and not fixture.get("error") and fixture.get("response") is not None:
+            count += 1
+    return count
+
+
 def list_samples(data_dir: Path | str) -> list[SampleTile]:
     return [
         SampleTile(

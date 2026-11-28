@@ -14,6 +14,8 @@ from typing import Literal
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.samples import SAMPLES, recorded_count
+
 
 class Settings(BaseSettings):
     # Environment only: no dotenv file is read by the app itself.
@@ -72,7 +74,7 @@ _KEY_NOT_USED_DETAIL = {
 }
 
 _DEMO_DETAIL = {
-    "vision": "Recorded output for 3 sample prescriptions",
+    "vision": "Sample prescriptions: recorded output not yet available",  # replaced by the on-disk count
     "stt": "Tap replies; voice is not transcribed",
     "tts": "Pre-recorded Bulbul audio, else browser voice",
     "llm": "Off: fixed phrases only",
@@ -94,6 +96,11 @@ def resolve_capabilities(settings: Settings) -> dict[str, CapabilityStatus]:
         else:
             mode = "demo"
             detail = _KEY_NOT_USED_DETAIL[name] if has_key else _DEMO_DETAIL[name]
+            if name == "vision" and not has_key:
+                # Claim only what is on disk (review WR-04).
+                recorded = recorded_count(settings.nadi_data_dir)
+                if recorded:
+                    detail = f"Recorded output for {recorded} of {len(SAMPLES)} sample prescriptions"
         caps[name] = CapabilityStatus(mode=mode, label=_LABELS[name], detail=detail)
     return caps
 
