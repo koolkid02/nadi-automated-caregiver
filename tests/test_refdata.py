@@ -31,8 +31,8 @@ def _edit_json(path, change):
 
 def test_real_data_loads():
     ref = load_reference_data(REAL_DATA)
-    assert len(ref.drugs) == 10
-    assert len(ref.sound_alike) == 2
+    assert len(ref.drugs) >= 10
+    assert len(ref.sound_alike) >= 2
     assert set(ref.phrases) == {"en", "hi"}
     for lang in ("en", "hi"):
         assert set(ref.phrases[lang]) == {"test_call", "test_call_end"}

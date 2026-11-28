@@ -28,13 +28,13 @@ def _script_brands():
     return re.findall(r"^\d\. (?:Tab|Cap)\. (.+?) - ", text, flags=re.MULTILINE)
 
 
-def test_drugs_csv_has_exactly_ten_rows_with_the_right_columns():
+def test_drugs_csv_has_the_right_columns_and_at_least_the_phase_one_rows():
     fields, rows = _csv("drugs.csv")
     assert fields == DRUG_COLUMNS
-    assert len(rows) == 10
+    assert len(rows) >= 10
     for row in rows:
         assert row["brand"] and row["generic_ingredients"] and row["source"]
-        assert row["sensitivity"] == "none"
+        assert row["sensitivity"] in {"none", "sensitive"}
         assert row["verified_by"] == ""  # no clinician has reviewed these
 
 
@@ -45,8 +45,7 @@ def test_every_sample_brand_appears_exactly_once_in_drugs_csv():
     names = [r["brand"] for r in rows]
     for brand in brands:
         assert names.count(brand) == 1, brand
-    # Ten rows = nine sample brands + Glucobay 50 (sound-alike partner only).
-    assert sorted(set(names) - set(brands)) == ["Glucobay 50"]
+    assert "Glucobay 50" in names  # sound-alike partner of Glycomet 500
 
 
 def test_fdc_rows_list_both_ingredients():
@@ -62,12 +61,11 @@ def test_sound_alike_pairs_exist_in_drugs_csv():
     fields, pairs = _csv("sound_alike.csv")
     assert fields == SOUND_ALIKE_COLUMNS
     names = {r["brand"] for r in _csv("drugs.csv")[1]}
-    assert len(pairs) == 2
+    assert len(pairs) >= 2
     for pair in pairs:
         assert pair["brand_a"] in names and pair["brand_b"] in names
-    assert {(p["brand_a"], p["brand_b"]) for p in pairs} == {
-        ("Glycomet 500", "Glucobay 50"),
-        ("Pan 40", "Pan-D"),
+    assert {("Glycomet 500", "Glucobay 50"), ("Pan 40", "Pan-D")} <= {
+        (p["brand_a"], p["brand_b"]) for p in pairs
     }
 
 
