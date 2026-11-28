@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: Setup Flow
 status: executing
-stopped_at: Completed 02-11-PLAN.md
-last_updated: "2026-11-28T08:56:10.716Z"
+stopped_at: Completed 02-12-PLAN.md
+last_updated: "2026-11-28T09:05:26.381Z"
 last_activity: 2026-11-28
 last_activity_desc: Phase 02 execution started
-state_head: 076552cf63e943b39a60d2a5c9700ae4e037bc47
+state_head: b212d6e62807353711bc0521768941ad77126a5e
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 20
-  completed_plans: 18
+  completed_plans: 19
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02 (Setup Flow) — EXECUTING
-Plan: 12 of 13
+Plan: 13 of 13
 Status: Ready to execute
 Last activity: 2026-11-28 — Phase 02 execution started
 
@@ -83,6 +83,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P09 | 50min | 2 tasks | 8 files |
 | Phase 02 P10 | 55min | 2 tasks | 14 files |
 | Phase 02 P11 | 50min | 2 tasks | 12 files |
+| Phase 02 P12 | 45min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -137,6 +138,9 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-10: scrubber fails closed on any 8+ digit run, converts every Unicode decimal digit to ASCII first; CONF-02 left pending (real sarvam-105b and live voice unverified)
 - [Phase 02]: 02-11: the 90 s hard timeout counts from created_at on the app clock and is shared by every attempt; run_extraction writes only while the row is still extracting, so an abandoned prescription is never revived
 - [Phase 02]: 02-11: HEIC and GIF are refused with one plain message (no pillow-heif); stored photos are re-encoded JPEG with no EXIF or GPS; RX-01/RX-02 stay pending until 02-12 flips WIRED[vision] and the live response shape is verified
+- [Phase 02]: 02-12: D-18 retry is one attempt over a shared monotonic deadline; only VisionTimeout/TimeoutError is terminal; second failure ends 'unreadable'
+- [Phase 02]: 02-12: type-instead builds a typed session with one caregiver card via add_medicine; demo upload hashes original bytes and maps only an exact recorded image_sha256 to its sample
+- [Phase 02]: 02-12: WIRED vision true (all four live with a key); RX-01/RX-02 left unchecked because the live Document AI shape (D-12) is unverified and nothing ran on a phone
 
 ### Pending Todos
 
@@ -161,6 +165,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T08:56:10.691Z
-Stopped at: Completed 02-11-PLAN.md
+Last session: 2026-11-28T09:05:26.356Z
+Stopped at: Completed 02-12-PLAN.md
 Resume file: None
