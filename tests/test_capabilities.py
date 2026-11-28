@@ -26,8 +26,8 @@ def test_with_a_key_all_four_capabilities_are_live(tmp_path):
     # Plan 02-12 wired vision (upload, D-18 retry, D-11 demo message), so with a key every capability is live.
     caps = resolve_capabilities(_settings(tmp_path, "sk-test-123"))
     assert {n: c.mode for n, c in caps.items()} == {"vision": "live", "stt": "live", "tts": "live", "llm": "live"}
-    assert caps["vision"].detail == "Sarvam Document AI"
-    assert caps["llm"].detail == "Sarvam-105B (correction fallback; personal details removed first)"
+    assert caps["vision"].detail == "Sarvam Document AI (the photo itself is sent as it is, not scrubbed)"
+    assert caps["llm"].detail == "Sarvam-105B (correction fallback; personal details removed from the text it receives)"
     assert overall_status(caps) == "live"
     assert app_title(caps) == "Nadi"
     assert pill_label(caps) == "Live"

@@ -60,10 +60,10 @@ _LABELS = {
 WIRED = {"vision": True, "stt": True, "tts": True, "llm": True}
 
 _LIVE_DETAIL = {
-    "vision": "Sarvam Document AI",
+    "vision": "Sarvam Document AI (the photo itself is sent as it is, not scrubbed)",
     "stt": "Sarvam Saaras v4",
     "tts": "Sarvam Bulbul (cached)",
-    "llm": "Sarvam-105B (correction fallback; personal details removed first)",
+    "llm": "Sarvam-105B (correction fallback; personal details removed from the text it receives)",
 }
 
 # Key present but nothing in this build calls it yet: reported as demo, with the reason.

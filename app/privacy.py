@@ -11,7 +11,9 @@
    numbers) are replaced directly. A phone number is matched digits-only; a name is replaced whole and token by token
    (3+ characters), as a plain case-insensitive substring so Devanagari names work (a word boundary is unreliable
    around combining marks).
-4. Fail closed: if a run of 8 or more digits is still there, the result is `refused` and the caller must not send it.
+4. Fail closed: separators between digit groups (space, . , / - and the dash and bracket look-alikes) are removed
+   for the check only, and if a run of 8 or more digits is then there, the result is `refused` and the caller must
+   not send it. "98765.43210", "1234 5678 9012" and "0987 6543 2109" are refused (or removed by a pattern), never sent.
 
 Known limit, stated honestly: an identifier spoken as number words ("nine eight seven six ...") is not detected.
 The mitigations are the closed response schema (the model can only return an operation and a value for one
@@ -40,6 +42,9 @@ ENTITIES = ("IN_AADHAAR", "IN_PAN", "IN_ABHA", "IN_MOBILE")
 _PLACEHOLDER = {"IN_AADHAAR": "<AADHAAR>", "IN_PAN": "<PAN>", "IN_ABHA": "<ABHA>", "IN_MOBILE": "<MOBILE>"}
 _LABEL = {"IN_AADHAAR": "aadhaar", "IN_PAN": "pan", "IN_ABHA": "abha", "IN_MOBILE": "mobile"}
 _DIGIT_RUN = re.compile(r"\d{8,}")
+# What may sit between the digit groups of an identifier: spaces, . , / - _ (), the Unicode dashes (WR-03).
+_SEP = r"[\s.,/_()\u2010-\u2015\u2212-]"
+_BETWEEN_DIGITS = re.compile(rf"(?<=\d){_SEP}+(?=\d)")
 _MIN_PHONE_DIGITS = 7
 _MIN_NAME_TOKEN = 3
 
@@ -53,7 +58,7 @@ def build_analyzer() -> AnalyzerEngine:
         PatternRecognizer(  # no checksum: a made-up 12-digit number is still removed
             supported_entity="IN_AADHAAR",
             supported_language="en",
-            patterns=[Pattern("any12", r"(?<!\d)[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\d)", 0.5)],
+            patterns=[Pattern("any12", rf"(?<!\d)[2-9]\d{{3}}{_SEP}?\d{{4}}{_SEP}?\d{{4}}(?!\d)", 0.5)],
         )
     )
     registry.add_recognizer(
@@ -61,7 +66,7 @@ def build_analyzer() -> AnalyzerEngine:
             supported_entity="IN_ABHA",
             supported_language="en",
             patterns=[
-                Pattern("abha14", r"\b\d{2}-?\d{4}-?\d{4}-?\d{4}\b", 0.85),
+                Pattern("abha14", rf"\b\d{{2}}{_SEP}?\d{{4}}{_SEP}?\d{{4}}{_SEP}?\d{{4}}\b", 0.85),
                 Pattern("abha_addr", r"\b[\w.]+@(?:abdm|sbx)\b", 0.8),
             ],
             context=["abha", "health id", "ayushman"],
@@ -71,8 +76,8 @@ def build_analyzer() -> AnalyzerEngine:
         PatternRecognizer(
             supported_entity="IN_MOBILE",
             supported_language="en",
-            # 10 digits starting 6-9, with a +91 or 0 prefix and any single space or hyphen between digits.
-            patterns=[Pattern("in_mobile", r"(?<!\d)(?:\+?91[\s-]?|0)?[6-9](?:[\s-]?\d){9}(?!\d)", 0.6)],
+            # 10 digits starting 6-9, with a +91 or 0 prefix and any single separator between digits.
+            patterns=[Pattern("in_mobile", rf"(?<!\d)(?:\+?91{_SEP}?|0)?[6-9](?:{_SEP}?\d){{9}}(?!\d)", 0.6)],
         )
     )
     engine = NoOpNlpEngine(models=[{"lang_code": "en", "model_name": "none"}])
@@ -83,6 +88,11 @@ def build_analyzer() -> AnalyzerEngine:
 @lru_cache(maxsize=1)
 def _analyzer() -> AnalyzerEngine:
     return build_analyzer()
+
+
+def _digit_run_left(text: str) -> bool:
+    """True when 8 or more digits are in a row once the separators between digit groups are ignored (fail closed)."""
+    return _DIGIT_RUN.search(_BETWEEN_DIGITS.sub("", text)) is not None
 
 
 def _ascii_digits(text: str) -> str:
@@ -148,7 +158,7 @@ class Scrubber:
         for value in redact:
             text = self._redact(text, _ascii_digits(str(value or "")).strip(), found)
 
-        refused = _DIGIT_RUN.search(text) is not None
+        refused = _digit_run_left(text)
         return ScrubResult(text=text, found=tuple(dict.fromkeys(found)), refused=refused)
 
     @staticmethod
@@ -157,7 +167,7 @@ class Scrubber:
             return text
         digits = _phone_digits(value)
         if digits is not None:
-            separated = r"[\s-]?".join(digits)
+            separated = f"{_SEP}?".join(digits)
             pattern = re.compile(rf"(?<!\d)(?:\+?91[\s-]?|0)?{separated}(?!\d)")
             text, count = pattern.subn("<MOBILE>", text)
             if count:

@@ -80,7 +80,9 @@ def test_names_and_stored_phone_numbers_are_removed(scrubber, text, gone, replac
     "text",
     [
         "Dolo 650 not 500 for 5 days",
-        "take 1500 1000 2000 units",
+        "take 1500 or 1000 units",
+        "Dolo 650, 500 mg, 5 days",
+        "0.5 tablet 1.5 tablet 2.5 tablet",
         "make it the bigger tablet",
         "after food, twice a day for 10 days",
         "paanch sau wali goli",
@@ -171,3 +173,70 @@ def test_nothing_writes_the_utterance_to_the_log(caplog):
         asyncio.run(llm.classify_json(system="s", text="zebra-unique-word 12345678", schema={}))
     text = "\n".join(record.getMessage() for record in caplog.records)
     assert "zebra-unique-word" not in text and "Kamla" not in text and "9876543210" not in text
+
+
+# -- WR-03: the fail-closed digit rule ignores the separators between digit groups ----------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "98765.43210",
+        "98765,43210",
+        "98765/43210",
+        "98765_43210",
+        "(98765) 43210",
+        "98765\u201043210",  # a Unicode hyphen
+        "98765\u201343210",  # an en dash
+        "98765 . 43210",
+        "1234 5678 9012",  # 12 digits starting 1: not a pattern Aadhaar, still never sent
+        "1234.5678.9012",
+        "0987 6543 2109",
+        "0987-6543-2109",
+        "1234/5678/9012",
+        "0987,6543,2109",
+        "1 2 3 4 5 6 7 8",
+        "12 34 56 78 90",
+        "12.34.56.78",
+        "my code is 1234 5678 ok",
+    ],
+)
+def test_digit_groups_split_by_any_separator_are_removed_or_refused_never_sent(scrubber, text):
+    result = scrubber.scrub(text)
+    survivors = re.sub(r"[\s.,/_()\u2010-\u2015\u2212-]+", "", result.text)
+    assert result.refused or not re.search(r"\d{8,}", survivors), result.text
+
+
+@pytest.mark.parametrize("text", ["98765.43210", "98765,43210", "98765/43210", "+91 98765.43210"])
+def test_a_mobile_number_with_an_odd_separator_is_replaced(scrubber, text):
+    result = scrubber.scrub(text)
+    assert "<MOBILE>" in result.text and not result.refused, result.text
+    assert not re.search(r"\d{4}", result.text)
+
+
+@pytest.mark.parametrize("text", ["1234 5678 9012", "0987 6543 2109", "1234.5678.9012", "0987/6543/2109"])
+def test_a_12_digit_number_starting_0_or_1_is_refused(scrubber, text):
+    assert scrubber.scrub(text).refused is True
+
+
+def test_a_refused_separated_number_never_reaches_the_inner_llm():
+    inner = Recorder()
+    llm = ScrubbedLLM(inner, Scrubber())
+    for text in ("1234 5678 9012", "98765.43210 is the number", "0987,6543,2109"):
+        try:
+            asyncio.run(llm.classify_json(system="s", text=text, schema={}))
+        except ProviderUnavailable:
+            continue
+        assert "<MOBILE>" in inner.calls[-1]["text"] or "<AADHAAR>" in inner.calls[-1]["text"]
+        assert not re.search(r"\d{4}", inner.calls[-1]["text"])
+    assert all(not re.search(r"\d{8}", call["text"].replace(" ", "")) for call in inner.calls)
+
+
+def test_a_stored_phone_number_with_odd_separators_is_still_removed(scrubber):
+    result = scrubber.scrub("call 91234.56780 please", redact=REDACT)
+    assert "91234" not in result.text and "<MOBILE>" in result.text
+
+
+def test_ordinary_numbers_are_never_collapsed_into_a_refusal(scrubber):
+    for text in ("1-0-1 for 30 days", "Dolo 650 not 500", "0.5, 1, 1.5 or 2 tablets", "5 days 6 days 7 days"):
+        assert scrubber.scrub(text).refused is False, text
