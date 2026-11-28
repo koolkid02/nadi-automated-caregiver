@@ -17,6 +17,330 @@
     "pace": 0.9,
     "generated_at": "2026-11-27T23:52:40.571603+00:00"
   },
+  "dfae4920609bab47": {
+    "phrase_id": "rx_intro",
+    "lang": "en",
+    "text": "I'll read each medicine. Please tell me if it is correct.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:19.034772+00:00"
+  },
+  "a099ba4130b189d7": {
+    "phrase_id": "rb_count_tablet_one",
+    "lang": "en",
+    "text": "one tablet",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:19.409660+00:00"
+  },
+  "ea7ec6cce2bc4f38": {
+    "phrase_id": "rb_count_capsule_one",
+    "lang": "en",
+    "text": "one capsule",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:19.836953+00:00"
+  },
+  "2e56825b893424e5": {
+    "phrase_id": "rb_count_half",
+    "lang": "en",
+    "text": "half a tablet",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:20.251911+00:00"
+  },
+  "0031ef42fc4e642e": {
+    "phrase_id": "rb_when_breakfast",
+    "lang": "en",
+    "text": "in the morning",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:20.662868+00:00"
+  },
+  "8ee8b44451c72a82": {
+    "phrase_id": "rb_when_lunch",
+    "lang": "en",
+    "text": "at noon",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:21.072231+00:00"
+  },
+  "2b2037fa2c70bed4": {
+    "phrase_id": "rb_when_dinner",
+    "lang": "en",
+    "text": "at night",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:21.372329+00:00"
+  },
+  "2317fde8a9ae8ffc": {
+    "phrase_id": "rb_when_bedtime",
+    "lang": "en",
+    "text": "at bedtime",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:21.747229+00:00"
+  },
+  "f9fc2111006f27d6": {
+    "phrase_id": "rb_and",
+    "lang": "en",
+    "text": "and",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:22.272982+00:00"
+  },
+  "9c80847a9d77b1fe": {
+    "phrase_id": "rb_or",
+    "lang": "en",
+    "text": "or",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:22.608227+00:00"
+  },
+  "0048819c530449a3": {
+    "phrase_id": "rb_sos",
+    "lang": "en",
+    "text": "only if needed",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:23.013626+00:00"
+  },
+  "6d4e4072bf1fa8b3": {
+    "phrase_id": "rb_food_AC",
+    "lang": "en",
+    "text": "before food",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:23.476099+00:00"
+  },
+  "731f72d8bdef26f7": {
+    "phrase_id": "rb_food_PC",
+    "lang": "en",
+    "text": "after food",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:23.788963+00:00"
+  },
+  "6e6f1eb61b2e5827": {
+    "phrase_id": "rb_one_day",
+    "lang": "en",
+    "text": "for one day",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:24.198253+00:00"
+  },
+  "f496a3940b31f80f": {
+    "phrase_id": "rb_ongoing",
+    "lang": "en",
+    "text": "with no end date",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:24.741909+00:00"
+  },
+  "0785804ae94b8ad4": {
+    "phrase_id": "rb_unmatched",
+    "lang": "en",
+    "text": "I can't find that name.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:25.181699+00:00"
+  },
+  "f420bb544aafa9df": {
+    "phrase_id": "ack_got_it",
+    "lang": "en",
+    "text": "Got it.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:25.471143+00:00"
+  },
+  "c8775fad91c3cbd0": {
+    "phrase_id": "rx_summary",
+    "lang": "en",
+    "text": "Here is the full list. Please check it and confirm the schedule.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:26.506598+00:00"
+  },
+  "4e96a6a7c223a561": {
+    "phrase_id": "rx_saved",
+    "lang": "en",
+    "text": "The schedule is saved.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:27.131046+00:00"
+  },
+  "82e52af4af66b777": {
+    "phrase_id": "num_2",
+    "lang": "en",
+    "text": "Two",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:27.380122+00:00"
+  },
+  "ab1c6a6e1adabcbb": {
+    "phrase_id": "num_3",
+    "lang": "en",
+    "text": "Three",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:27.636792+00:00"
+  },
+  "9ecaa769d0fbcc6f": {
+    "phrase_id": "num_4",
+    "lang": "en",
+    "text": "Four",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:27.882716+00:00"
+  },
+  "edc2648ba7fe4fd8": {
+    "phrase_id": "ask_duration",
+    "lang": "en",
+    "text": "How many days should this be taken?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:28.713532+00:00"
+  },
+  "0e484d5872f4781e": {
+    "phrase_id": "ask_unmatched_next",
+    "lang": "en",
+    "text": "Please keep it as written or remove it.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:29.481494+00:00"
+  },
+  "ace84d3d0743ed4b": {
+    "phrase_id": "ask_change_what",
+    "lang": "en",
+    "text": "What should I change?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:29.933598+00:00"
+  },
+  "04561b2fa32f6f99": {
+    "phrase_id": "sos_explain",
+    "lang": "en",
+    "text": "Medicines marked 'when needed' get no reminder — Nadi will not call for them.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:31.150872+00:00"
+  },
+  "5b69079e42dc1414": {
+    "phrase_id": "ask_unsupported_next",
+    "lang": "en",
+    "text": "Keep it without reminders, or remove it?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:31.876715+00:00"
+  },
+  "ae5b6ab10c0dd5e1": {
+    "phrase_id": "ask_fill_in",
+    "lang": "en",
+    "text": "Please fill in the new medicine.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:32.454788+00:00"
+  },
+  "0b495783606b97d7": {
+    "phrase_id": "rx_added",
+    "lang": "en",
+    "text": "Added.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:32.950437+00:00"
+  },
+  "8f339ab174550e1b": {
+    "phrase_id": "rx_removed",
+    "lang": "en",
+    "text": "Removed.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:33.361834+00:00"
+  },
+  "ce33a2b1e379059b": {
+    "phrase_id": "not_caught",
+    "lang": "en",
+    "text": "Sorry, I didn't catch that. Please tap or type your answer.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:34.858389+00:00"
+  },
+  "687645c87209bb3a": {
+    "phrase_id": "summary_hint",
+    "lang": "en",
+    "text": "Tap a card to change it, or confirm the schedule.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:35.727176+00:00"
+  },
+  "7d261d560f82f0f4": {
+    "phrase_id": "voice_demo",
+    "lang": "en",
+    "text": "Voice isn't available in demo mode — please type or tap.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:36.724867+00:00"
+  },
+  "83efe0a81141ed2a": {
+    "phrase_id": "voice_failed",
+    "lang": "en",
+    "text": "Sorry, I couldn't hear that. Please type or tap.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:37.640915+00:00"
+  },
+  "a75fc502a0e1e91b": {
+    "phrase_id": "reading_photo",
+    "lang": "en",
+    "text": "I'm reading the prescription, this takes about a minute.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:38.392234+00:00"
+  },
+  "8655fa0aab775dcf": {
+    "phrase_id": "vision_failed",
+    "lang": "en",
+    "text": "I couldn't read the photo.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:38.888264+00:00"
+  },
   "cd270b493e6ce9a0": {
     "phrase_id": "test_call",
     "lang": "hi",
@@ -34,5 +358,761 @@
     "speaker": "ritu",
     "pace": 0.9,
     "generated_at": "2026-11-27T23:52:41.815492+00:00"
+  },
+  "14a61f81898be627": {
+    "phrase_id": "rx_intro",
+    "lang": "hi",
+    "text": "मैं हर दवा पढ़कर सुनाऊँगी। कृपया बताइए कि यह सही है या नहीं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:39.931360+00:00"
+  },
+  "7e2a3fe7765d9e4e": {
+    "phrase_id": "rb_count_tablet_one",
+    "lang": "hi",
+    "text": "एक गोली",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:40.324445+00:00"
+  },
+  "0bc3ae23914f1d68": {
+    "phrase_id": "rb_count_capsule_one",
+    "lang": "hi",
+    "text": "एक कैप्सूल",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:40.621858+00:00"
+  },
+  "0b205cd9d188d223": {
+    "phrase_id": "rb_count_half",
+    "lang": "hi",
+    "text": "आधी गोली",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:41.043546+00:00"
+  },
+  "38b303d5274212a9": {
+    "phrase_id": "rb_when_breakfast",
+    "lang": "hi",
+    "text": "सुबह",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:41.303599+00:00"
+  },
+  "075f4722b624d309": {
+    "phrase_id": "rb_when_lunch",
+    "lang": "hi",
+    "text": "दोपहर में",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:41.634401+00:00"
+  },
+  "009ff69204bd0996": {
+    "phrase_id": "rb_when_dinner",
+    "lang": "hi",
+    "text": "रात में",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:42.115207+00:00"
+  },
+  "f6650729e8a71d54": {
+    "phrase_id": "rb_when_bedtime",
+    "lang": "hi",
+    "text": "सोते समय",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:42.484302+00:00"
+  },
+  "095c5443e695c4a6": {
+    "phrase_id": "rb_and",
+    "lang": "hi",
+    "text": "और",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:42.681766+00:00"
+  },
+  "7fb6d987c6ba8f64": {
+    "phrase_id": "rb_or",
+    "lang": "hi",
+    "text": "या",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:42.930891+00:00"
+  },
+  "1f7a5c2a5bc6a896": {
+    "phrase_id": "rb_sos",
+    "lang": "hi",
+    "text": "ज़रूरत पड़ने पर ही",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:43.330067+00:00"
+  },
+  "7676562748f03def": {
+    "phrase_id": "rb_food_AC",
+    "lang": "hi",
+    "text": "खाने से पहले",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:43.731879+00:00"
+  },
+  "8c9dbf407a65f894": {
+    "phrase_id": "rb_food_PC",
+    "lang": "hi",
+    "text": "खाने के बाद",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:44.468008+00:00"
+  },
+  "f7cf293995bee73a": {
+    "phrase_id": "rb_one_day",
+    "lang": "hi",
+    "text": "एक दिन के लिए",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:45.042999+00:00"
+  },
+  "0a3166b85c06ded0": {
+    "phrase_id": "rb_ongoing",
+    "lang": "hi",
+    "text": "बिना अंतिम तारीख के",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:45.754739+00:00"
+  },
+  "325e915370943555": {
+    "phrase_id": "rb_unmatched",
+    "lang": "hi",
+    "text": "मुझे यह नाम नहीं मिल रहा।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:46.784462+00:00"
+  },
+  "b81ba73cd0ef9ec0": {
+    "phrase_id": "ack_got_it",
+    "lang": "hi",
+    "text": "ठीक है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:47.126268+00:00"
+  },
+  "df7f199aa12d5958": {
+    "phrase_id": "rx_summary",
+    "lang": "hi",
+    "text": "यह पूरी सूची है। कृपया देखकर शेड्यूल की पुष्टि करें।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:47.958024+00:00"
+  },
+  "c932a7ca2912881c": {
+    "phrase_id": "rx_saved",
+    "lang": "hi",
+    "text": "शेड्यूल सेव हो गया है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:48.532052+00:00"
+  },
+  "1b76fbcf46829ede": {
+    "phrase_id": "num_2",
+    "lang": "hi",
+    "text": "दो",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:48.821420+00:00"
+  },
+  "d547a973b99a7923": {
+    "phrase_id": "num_3",
+    "lang": "hi",
+    "text": "तीन",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:49.739530+00:00"
+  },
+  "89ef8573455f26d0": {
+    "phrase_id": "num_4",
+    "lang": "hi",
+    "text": "चार",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:50.035709+00:00"
+  },
+  "e7518dbd54bd042c": {
+    "phrase_id": "ask_duration",
+    "lang": "hi",
+    "text": "यह कितने दिन लेनी है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:50.577727+00:00"
+  },
+  "70fe34fd148dde5e": {
+    "phrase_id": "ask_unmatched_next",
+    "lang": "hi",
+    "text": "कृपया इसे जैसा लिखा है वैसा रखें या हटा दें।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:51.386683+00:00"
+  },
+  "94dd429fbe6765a8": {
+    "phrase_id": "ask_change_what",
+    "lang": "hi",
+    "text": "क्या बदलना है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:51.750317+00:00"
+  },
+  "8caa92af1f1e5a23": {
+    "phrase_id": "sos_explain",
+    "lang": "hi",
+    "text": "जिन दवाओं पर 'ज़रूरत पड़ने पर' लिखा है, उनके लिए कोई रिमाइंडर नहीं होगा — Nadi उनके लिए फ़ोन नहीं करेगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:53.273196+00:00"
+  },
+  "6766de7902ad260f": {
+    "phrase_id": "ask_unsupported_next",
+    "lang": "hi",
+    "text": "इसे बिना रिमाइंडर के रखें, या हटा दें?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:54.049646+00:00"
+  },
+  "bb0e09df9c3710f6": {
+    "phrase_id": "ask_fill_in",
+    "lang": "hi",
+    "text": "कृपया नई दवा की जानकारी भरें।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:54.614612+00:00"
+  },
+  "935889a0f8d5a72b": {
+    "phrase_id": "rx_added",
+    "lang": "hi",
+    "text": "जोड़ दी गई।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:54.920861+00:00"
+  },
+  "0d121c2542169606": {
+    "phrase_id": "rx_removed",
+    "lang": "hi",
+    "text": "हटा दी गई।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:55.384340+00:00"
+  },
+  "691bccd80412766d": {
+    "phrase_id": "not_caught",
+    "lang": "hi",
+    "text": "माफ़ कीजिए, मैं समझ नहीं पाई। कृपया टैप करें या टाइप करें।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:56.242849+00:00"
+  },
+  "7afe16bac15108fe": {
+    "phrase_id": "summary_hint",
+    "lang": "hi",
+    "text": "किसी कार्ड पर टैप करके बदलें, या शेड्यूल की पुष्टि करें।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:57.166082+00:00"
+  },
+  "b9fb75db983c4820": {
+    "phrase_id": "voice_demo",
+    "lang": "hi",
+    "text": "डेमो मोड में आवाज़ उपलब्ध नहीं है — कृपया टाइप करें या टैप करें।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:58.405451+00:00"
+  },
+  "a367a958ffd50b18": {
+    "phrase_id": "voice_failed",
+    "lang": "hi",
+    "text": "माफ़ कीजिए, मैं सुन नहीं पाई। कृपया टाइप करें या टैप करें।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:23:59.296739+00:00"
+  },
+  "a1c420698db5e329": {
+    "phrase_id": "reading_photo",
+    "lang": "hi",
+    "text": "मैं पर्ची पढ़ रही हूँ, इसमें करीब एक मिनट लगेगा।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:00.090883+00:00"
+  },
+  "1d529df317ca0408": {
+    "phrase_id": "vision_failed",
+    "lang": "hi",
+    "text": "मैं फ़ोटो पढ़ नहीं पाई।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:00.559293+00:00"
+  },
+  "17c205cadbac4f8f": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Dolo, one tablet, in the morning and at night, after food, for 5 days.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:01.984368+00:00"
+  },
+  "fa9009740ecf0c7e": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Which strength: 500 or 650?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:02.764935+00:00"
+  },
+  "5169c054eafa4dde": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Dolo 650, one tablet, in the morning and at night, after food, for 5 days. Is that correct?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:04.635652+00:00"
+  },
+  "53a630f6a877bb62": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "One tablet, in the morning, before food, for 14 days.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:05.732001+00:00"
+  },
+  "fd1cfdaf7ae79011": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Which medicine is it: Pan 40 or Pan-D?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:06.565862+00:00"
+  },
+  "8574dda2b50297af": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Pan 40, one tablet, in the morning, before food, for 14 days. Is that correct?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:08.145332+00:00"
+  },
+  "f30d3163e6ba9577": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Combiflam, one tablet, only if needed, after food. Is that correct?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:09.324072+00:00"
+  },
+  "6cd57b18920806ef": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Two medicines contain paracetamol — please confirm with your doctor.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:10.551917+00:00"
+  },
+  "c6f5c54581f42ad4": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "One tablet, in the morning and at night, after food, for 30 days.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:11.670247+00:00"
+  },
+  "009a9e266ca0ad58": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Which medicine is it: Glycomet or Glucobay 50?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:12.777055+00:00"
+  },
+  "a8b9e24e26d74c4f": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Glycomet 500, one tablet, in the morning and at night, after food, for 30 days. Is that correct?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:14.807230+00:00"
+  },
+  "7b33c5dc4177d4d6": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "One tablet, in the morning, for 30 days.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:15.644881+00:00"
+  },
+  "781f89a39a8695d6": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Which medicine is it: Telma or Telma H?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:16.377827+00:00"
+  },
+  "1db7ac3439838b66": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Telma 40, one tablet, in the morning, for 30 days. Is that correct?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:17.708038+00:00"
+  },
+  "002b8c0fd3cc53d8": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Atorva 10, one tablet, at bedtime.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:18.620731+00:00"
+  },
+  "a9b85fe63c716b03": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Atorva 10, one tablet, at bedtime, for 5 days. Is that correct?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:20.026270+00:00"
+  },
+  "4cc52e3d0bec91e2": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Augmentin 625 Duo, after food, for 5 days.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:21.111822+00:00"
+  },
+  "289cb239ec12e996": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "When should it be taken: 1-1-1 or 1-0-1?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:21.901316+00:00"
+  },
+  "3f72cbdee5bd4e8c": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Augmentin 625 Duo, one tablet, in the morning, at noon and at night, after food, for 5 days. Is that correct?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:24.098583+00:00"
+  },
+  "56fecc4a2339a9ea": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "One capsule, in the morning, for 7 days.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:24.980929+00:00"
+  },
+  "a661fe1222dd6733": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Which medicine is it: Pan-D or Pan 40?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:25.674359+00:00"
+  },
+  "218132b4c8377d7b": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Which food instruction: before food, after food or no food instruction?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:26.880012+00:00"
+  },
+  "672451b25b4ab510": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Pan-D, one capsule, in the morning, before food, for 7 days. Is that correct?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:28.596738+00:00"
+  },
+  "cb461783ced7a69e": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Shelcal 500, one tablet, at night, after food, for 30 days. Is that correct?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:30.217096+00:00"
+  },
+  "2dd0f4347203a304": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Dolo, एक गोली, सुबह और रात में, खाने के बाद, 5 दिन के लिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:31.470531+00:00"
+  },
+  "95c8bebb6ad19a02": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "कौन सी स्ट्रेंथ है: 500 या 650?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:32.233136+00:00"
+  },
+  "6c1b1087cc2948f2": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Dolo 650, एक गोली, सुबह और रात में, खाने के बाद, 5 दिन के लिए। क्या यह सही है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:33.945987+00:00"
+  },
+  "8016713afe5dbafc": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "एक गोली, सुबह, खाने से पहले, 14 दिन के लिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:34.970763+00:00"
+  },
+  "467d95a1de672abf": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह कौन सी दवा है: Pan 40 या Pan-D?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:35.813561+00:00"
+  },
+  "f75e44f5f57dcba7": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Pan 40, एक गोली, सुबह, खाने से पहले, 14 दिन के लिए। क्या यह सही है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:37.415462+00:00"
+  },
+  "e963f487c6eb9841": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Combiflam, एक गोली, ज़रूरत पड़ने पर ही, खाने के बाद। क्या यह सही है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:38.747936+00:00"
+  },
+  "2990bd469cced954": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "दो दवाओं में paracetamol है — कृपया अपने डॉक्टर से पूछ लें।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:40.147115+00:00"
+  },
+  "f739516b66e334ad": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "एक गोली, सुबह और रात में, खाने के बाद, 30 दिन के लिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:41.605190+00:00"
+  },
+  "720b9a2ffa7aa218": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह कौन सी दवा है: Glycomet या Glucobay 50?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:42.522685+00:00"
+  },
+  "494308dce4fc948b": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Glycomet 500, एक गोली, सुबह और रात में, खाने के बाद, 30 दिन के लिए। क्या यह सही है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:44.027080+00:00"
+  },
+  "b6b1e4c4cdea829c": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "एक गोली, सुबह, 30 दिन के लिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:44.661980+00:00"
+  },
+  "251e74bf909455ce": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह कौन सी दवा है: Telma या Telma H?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:45.376338+00:00"
+  },
+  "e215a3bbcd44633e": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Telma 40, एक गोली, सुबह, 30 दिन के लिए। क्या यह सही है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:46.664167+00:00"
+  },
+  "d763b9a295a7f314": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Atorva 10, एक गोली, सोते समय।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:47.438185+00:00"
+  },
+  "9f7a5a6fee01f479": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Atorva 10, एक गोली, सोते समय, 5 दिन के लिए। क्या यह सही है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:48.638371+00:00"
+  },
+  "d1001ca4d7c0d1c0": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Augmentin 625 Duo, खाने के बाद, 5 दिन के लिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:49.619996+00:00"
+  },
+  "0c0be983958b6384": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "कब लेनी है: 1-1-1 या 1-0-1?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:50.443895+00:00"
+  },
+  "58a98ff0bb002084": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Augmentin 625 Duo, एक गोली, सुबह, दोपहर में और रात में, खाने के बाद, 5 दिन के लिए। क्या यह सही है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:52.358210+00:00"
+  },
+  "42008fd07146ed8d": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "एक कैप्सूल, सुबह, 7 दिन के लिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:52.998168+00:00"
+  },
+  "912a9b54e57a598a": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह कौन सी दवा है: Pan-D या Pan 40?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:53.776659+00:00"
+  },
+  "132ab3df9aa0d163": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "खाने के बारे में क्या निर्देश है: खाने से पहले, खाने के बाद या कोई निर्देश नहीं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:54.972612+00:00"
+  },
+  "1cf6e21989e93512": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Pan-D, एक कैप्सूल, सुबह, खाने से पहले, 7 दिन के लिए। क्या यह सही है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:56.391150+00:00"
+  },
+  "32d52d2d0b985a16": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Shelcal 500, एक गोली, रात में, खाने के बाद, 30 दिन के लिए। क्या यह सही है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-28T09:24:57.928343+00:00"
   }
 }
