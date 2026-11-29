@@ -267,3 +267,263 @@ def test_the_audio_and_the_transcript_are_never_stored(rx_open, rx_env):
         conn.close()
     stray = [p for p in rx_env.nadi_runtime_dir.rglob("*") if p.is_file() and p.suffix in {".webm", ".ogg", ".m4a", ".wav", ".mp3"}]
     assert stray == []
+
+
+# -- a Hindi profile hears the whole call in Hindi ----------------------------------------------------------------------
+
+import json  # noqa: E402
+import re  # noqa: E402
+
+from app.privacy import ScrubbedLLM  # noqa: E402
+from app.refdata.loader import get_reference_data  # noqa: E402
+
+DEVANAGARI = re.compile("[ऀ-ॿ]")
+PLAN_TIMES = ["7:30", "8:30", "21:00"]  # the English walk of tests/test_setup_flow.py, with the same taps
+
+
+def assert_all_hindi(turn, ref):
+    for say in turn["say"]:
+        assert say["lang"] == "hi" and say["phrase_id"] in ref.phrases["hi"], say
+        assert DEVANAGARI.search(say["text"]), say  # the words are Hindi, not the English template
+
+
+def test_a_hindi_profile_walks_the_whole_call_by_tap_in_hindi(rx_open):
+    ref = get_reference_data("data")
+    client = open_chat_client(rx_open, language="hi")
+    call_id, turn = ring_and_answer(client, "hi")
+    texts = []
+    assert_all_hindi(turn, ref)
+    for option in ("yes", "time:08:00", "time:13:30", "time:20:30", "time:22:00"):
+        res = client.post(f"/api/calls/{call_id}/setup-reply", json={"option_id": option, "expected_version": turn["version"]})
+        assert res.status_code == 200, res.text
+        turn = res.json()
+        assert_all_hindi(turn, ref)
+        texts += say_texts(turn)
+    assert [o["label"] for o in turn["options"]] == ["हाँ", "नहीं", "अभी नहीं"]
+    plan = next(s["text"] for s in turn["say"] if s["phrase_id"] == "setup_plan")
+    assert re.findall(r"\d{1,2}:\d{2}", plan) == PLAN_TIMES  # the same call times as the English plan
+    assert "यह एसिडिटी के लिए है।" in texts  # Pan 40: the Hindi purpose from purposes_hi.json
+    assert "यह बुखार या दर्द के लिए है।" in texts  # Dolo 650
+    state = client.get("/api/chat/state").json()
+    assert re.findall(r"\d{1,2}:\d{2}", state["plan_message"]) == PLAN_TIMES
+    assert all(DEVANAGARI.search(m["text"]) for m in state["messages"] if m["who"] == "nadi")
+
+
+def test_a_hindi_profile_answers_by_voice_in_hindi(rx_open, rx_env):
+    ref = get_reference_data("data")
+    client = open_chat_client(rx_open, language="hi")
+    stt = use_stt(client, ScriptedSTT("हाँ", "साढ़े आठ", "डेढ़ बजे", "रात साढ़े आठ", "दस बजे", "हाँ जी"))
+    call_id, turn = ring_and_answer(client, "hi")
+    for _ in range(5):
+        turn = speak(client, call_id, turn["version"]).json()
+        assert_all_hindi(turn, ref)
+    assert option_ids(turn) == ["yes", "no", "not_now"]
+    done = speak(client, call_id, turn["version"]).json()
+    assert done["ended"] is True and [s["phrase_id"] for s in done["say"]] == ["setup_agreed"]
+    assert {call["language_code"] for call in stt.calls} == {"hi-IN"}
+
+    from app.db.connection import connect
+
+    conn = connect(rx_env.db_path)
+    try:
+        patient = conn.execute("SELECT breakfast, lunch, dinner, bedtime FROM patients WHERE id = 1").fetchone()
+        assert tuple(patient) == ("08:30", "13:30", "20:30", "22:00")
+    finally:
+        conn.close()
+
+
+def test_a_purpose_with_no_hindi_wording_or_a_sensitive_medicine_is_as_advised(rx_open):
+    ref = get_reference_data("data")
+    assert {d.sensitivity for d in ref.drugs} >= {"none", "sensitive"}
+    sensitive = next(d for d in ref.drugs if d.sensitivity == "sensitive")
+    assert sensitive.patient_purpose == "as advised by your doctor"
+    # The sensitive row's purpose is never told, even though a wording exists for the shared phrase.
+    from dataclasses import replace
+
+    from app.calls.setup import _purpose
+    from app.rx.machine import new_session
+    from app.rx.model import Ctx
+
+    class _Med:
+        matched_brand = sensitive.brand
+
+    ctx = Ctx(ref=ref, matcher=None, now=None, meals={})  # type: ignore[arg-type]
+    assert _purpose(_Med(), "hi", ctx).phrase_id == "setup_advised"  # type: ignore[arg-type]
+    gap = replace(ref, purposes={})  # no Hindi wording at all
+    none_row = next(d for d in ref.drugs if d.sensitivity == "none")
+    _Med.matched_brand = none_row.brand
+    assert _purpose(_Med(), "hi", Ctx(ref=gap, matcher=None, now=None, meals={})).phrase_id == "setup_advised"  # type: ignore[arg-type]
+    assert _purpose(_Med(), "en", Ctx(ref=gap, matcher=None, now=None, meals={})).phrase_id == "setup_purpose"  # type: ignore[arg-type]
+    assert new_session  # imported only to prove the pure module path loads
+
+
+# -- the live-only meal-time fallback ---------------------------------------------------------------------------------
+
+
+class InnerLLM:
+    """Plays sarvam-105b behind the scrubber: returns what it is told to, remembers the text it was sent."""
+
+    live = True
+    name = "fake-llm"
+
+    def __init__(self, answer=None, error=None, then=None):
+        self.answer = answer
+        self.error = error
+        self.then = then  # what it answers from the second question on, when given
+        self.texts = []
+
+    async def classify_json(self, *, system, text, schema, redact=()):
+        self.texts.append(text)
+        if self.error is not None:
+            raise self.error
+        return self.then if self.then is not None and len(self.texts) > 1 else self.answer
+
+
+def use_llm(client, inner):
+    client.app.state.providers = dataclasses.replace(client.app.state.providers, llm=ScrubbedLLM(inner))
+    return inner
+
+
+def setup_state(rx_env, call_id):
+    from app.db.connection import connect
+
+    conn = connect(rx_env.db_path)
+    try:
+        return json.loads(conn.execute("SELECT state_json FROM setup_calls WHERE call_id = ?", (call_id,)).fetchone()[0])
+    finally:
+        conn.close()
+
+
+def at_breakfast(rx_open, *texts, llm=None):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("haan", *texts))
+    inner = use_llm(client, llm) if llm is not None else None
+    call_id, turn = ring_and_answer(client)
+    turn = speak(client, call_id, turn["version"]).json()  # "haan"
+    assert turn["say"][0]["phrase_id"] == "setup_ask_breakfast"
+    return client, inner, call_id, turn
+
+
+def test_the_fallback_proposes_a_time_and_only_the_patients_yes_stores_it(rx_open, rx_env):
+    client, llm, call_id, turn = at_breakfast(rx_open, "Test Patient nashte ke time", "haan", llm=InnerLLM({"time": "08:15"}))
+    asked = speak(client, call_id, turn["version"]).json()
+    assert say_texts(asked) == ["Did you say 8:15?"] and asked["say"][0]["phrase_id"] == "setup_heard_time"
+    assert option_ids(asked)[:2] == ["time:08:15", "yes"] and "time:08:00" in option_ids(asked)
+    assert setup_state(rx_env, call_id)["meals"] == {} and setup_state(rx_env, call_id)["pending_time"] == "08:15"
+    assert len(llm.texts) == 1 and "Test" not in llm.texts[0] and "Patient" not in llm.texts[0]  # the scrubber ran
+    assert "<NAME>" in llm.texts[0] and "Meal: breakfast" in llm.texts[0]
+
+    yes = speak(client, call_id, asked["version"]).json()  # "haan": now it is applied
+    assert yes["say"][0]["phrase_id"] == "setup_ask_lunch"
+    state = setup_state(rx_env, call_id)
+    assert state["meals"] == {"breakfast": "08:15"} and state["pending_time"] is None
+    assert len(llm.texts) == 1  # the model was not asked about the yes
+
+
+def test_the_proposed_time_can_be_accepted_by_tap_and_another_tap_replaces_it(rx_open, rx_env):
+    client, _llm, call_id, turn = at_breakfast(rx_open, "nashte ke time", llm=InnerLLM({"time": "08:15"}))
+    asked = speak(client, call_id, turn["version"]).json()
+    tapped = client.post(f"/api/calls/{call_id}/setup-reply", json={"option_id": "yes", "expected_version": asked["version"]})
+    assert tapped.status_code == 200 and tapped.json()["say"][0]["phrase_id"] == "setup_ask_lunch"
+    assert setup_state(rx_env, call_id)["meals"] == {"breakfast": "08:15"}
+
+
+def test_another_tap_while_a_time_waits_stores_that_tap_not_the_proposal(rx_open, rx_env):
+    client, _llm, call_id, turn = at_breakfast(rx_open, "nashte ke time", llm=InnerLLM({"time": "08:15"}))
+    asked = speak(client, call_id, turn["version"]).json()
+    tapped = client.post(f"/api/calls/{call_id}/setup-reply", json={"option_id": "time:08:00", "expected_version": asked["version"]})
+    assert tapped.status_code == 200
+    state = setup_state(rx_env, call_id)
+    assert state["meals"] == {"breakfast": "08:00"} and state["pending_time"] is None
+    # An option that was never offered is still refused.
+    bad = client.post(f"/api/calls/{call_id}/setup-reply", json={"option_id": "time:03:00", "expected_version": tapped.json()["version"]})
+    assert bad.status_code == 422
+
+
+@pytest.mark.parametrize("reply", ["kuch pata nahi", "hmm", "nahi", "abhi nahi", "9 baje"])
+def test_any_reply_but_a_yes_drops_the_proposed_time(rx_open, rx_env, reply):
+    client, _llm, call_id, turn = at_breakfast(rx_open, "nashte ke time", reply, llm=InnerLLM({"time": "08:15"}, then={"time": None}))
+    asked = speak(client, call_id, turn["version"]).json()
+    after = speak(client, call_id, asked["version"]).json()
+    state = setup_state(rx_env, call_id)
+    assert state["pending_time"] is None and "08:15" not in state["meals"].values()
+    if reply == "9 baje":  # a readable time replaces it, deterministically
+        assert state["meals"] == {"breakfast": "09:00"}
+    else:
+        assert after["say"][0]["phrase_id"] == "setup_ask_breakfast" and state["meals"] == {}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"time": "20:00"},  # outside the breakfast window
+        {"time": "8:15"},  # not HH:MM
+        {"time": None},
+        {"time": "08:15", "note": "x"},  # an extra key
+        {"hour": 8},
+        "08:15",
+        ["08:15"],
+        {"time": 815},
+    ],
+)
+def test_a_proposal_that_is_not_a_usable_time_is_the_ordinary_unclear_path(rx_open, rx_env, answer):
+    client, llm, call_id, turn = at_breakfast(rx_open, "nashte ke time", llm=InnerLLM(answer))
+    out = speak(client, call_id, turn["version"]).json()
+    assert out["say"][0]["phrase_id"] == "setup_ask_breakfast"
+    state = setup_state(rx_env, call_id)
+    assert state["pending_time"] is None and state["meals"] == {} and state["unclear"] == 1
+    assert len(llm.texts) == 1
+
+
+def test_a_proposal_not_after_the_meal_before_is_dropped(rx_open, rx_env):
+    client, llm, call_id, turn = at_breakfast(rx_open, "11 baje", "dopahar ka time", llm=InnerLLM({"time": "11:00"}))
+    lunch = speak(client, call_id, turn["version"]).json()  # breakfast 11:00
+    assert lunch["say"][0]["phrase_id"] == "setup_ask_lunch"
+    out = speak(client, call_id, lunch["version"]).json()
+    assert out["say"][0]["phrase_id"] == "setup_ask_lunch" and setup_state(rx_env, call_id)["pending_time"] is None
+
+
+@pytest.mark.parametrize("error", ["timeout", "unavailable", "sarvam"])
+def test_a_model_problem_is_the_ordinary_unclear_path(rx_open, rx_env, error):
+    import asyncio
+
+    from app.providers.base import ProviderUnavailable
+    from app.providers.sarvam.client import SarvamError
+
+    exc = {"timeout": asyncio.TimeoutError(), "unavailable": ProviderUnavailable("down"), "sarvam": SarvamError(503, "x", "down")}[error]
+    client, _llm, call_id, turn = at_breakfast(rx_open, "nashte ke time", llm=InnerLLM(error=exc))
+    out = speak(client, call_id, turn["version"]).json()
+    assert out["say"][0]["phrase_id"] == "setup_ask_breakfast" and out["ended"] is False
+    assert setup_state(rx_env, call_id)["meals"] == {}
+
+
+def test_the_model_is_never_asked_about_yes_no_not_now_or_the_agreement(rx_open, rx_env):
+    llm = InnerLLM({"time": "08:15"})
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("hmm", "kya", "haan", "8", "1", "8", "10", "hmm kya", "kuch bhi", "nahi nahi samajh"))
+    use_llm(client, llm)
+    call_id, turn = ring_and_answer(client)
+    for _ in range(9):  # two unclear at the agreement, a yes, four readable times, two unclear at the plan question
+        turn = speak(client, call_id, turn["version"]).json()
+    assert turn["say"][-1]["phrase_id"] in ("setup_ask_yes", "setup_tap_hint")
+    assert llm.texts == []  # not once: no unreadable meal time was asked about
+    refused = speak(client, call_id, turn["version"]).json()
+    assert refused["ended"] is True and llm.texts == []
+
+
+def test_a_meal_answer_that_is_a_yes_no_or_not_now_is_not_sent_to_the_model(rx_open):
+    client, llm, call_id, turn = at_breakfast(rx_open, "haan", "nahi", "abhi nahi", llm=InnerLLM({"time": "08:15"}))
+    for _ in range(3):
+        turn = speak(client, call_id, turn["version"]).json()
+        assert turn["ended"] is False and turn["say"][0]["phrase_id"] == "setup_ask_breakfast"
+    assert llm.texts == []
+
+
+def test_in_demo_mode_an_unreadable_meal_answer_is_asked_again_and_no_model_exists(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("haan", "nashte ke time"))
+    assert client.app.state.providers.llm.live is False
+    call_id, turn = ring_and_answer(client)
+    turn = speak(client, call_id, turn["version"]).json()
+    out = speak(client, call_id, turn["version"]).json()
+    assert out["say"][0]["phrase_id"] == "setup_ask_breakfast"

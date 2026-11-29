@@ -10,12 +10,13 @@ with the meal times the patient just gave, so what is said is what is saved. No 
 have started: dose calls ring from Phase 3, and the Yes line says only that the schedule is saved.
 """
 
+import re
 from dataclasses import replace
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.calls.spoken_time import parse_meal_time
+from app.calls.spoken_time import MEAL_WINDOWS, parse_meal_time
 from app.calls.turns import OptionOut, Say
 from app.rx.machine import InvalidInput, view
 from app.rx.model import Ctx, Medicine, Session
@@ -26,6 +27,8 @@ __all__ = [
     "D06_DEFAULTS",
     "InvalidInput",
     "MEALS",
+    "MEAL_TIME_SCHEMA",
+    "MEAL_TIME_SYSTEM",
     "SETUP_KIND",
     "SETUP_LABELS",
     "SetupState",
@@ -39,6 +42,7 @@ __all__ = [
     "opening",
     "plan_line",
     "plan_message",
+    "propose_time_turn",
 ]
 
 SETUP_KIND = "setup"
@@ -68,6 +72,7 @@ class SetupState(BaseModel):
     meals: dict[str, str] = Field(default_factory=dict)
     profile_meals: dict[str, str] = Field(default_factory=dict)
     unclear: int = 0
+    pending_time: str | None = None  # a time the live model proposed for this meal; applied only on the patient's yes
     outcome: Outcome | None = None
 
 
@@ -196,10 +201,16 @@ def plan_message(session: Session, ctx: Ctx, patient_name: str) -> str:
 
 
 def _purpose(med: Medicine, lang: str, ctx: Ctx) -> Say:
-    """A safe purpose from drugs.csv, or 'as advised by your doctor'. English only until plan 02.1-06 reviews Hindi."""
+    """A safe purpose from drugs.csv, or 'as advised by your doctor' (never an invented one).
+
+    The purpose is told only for a medicine whose sensitivity is none. In Hindi it is the data/purposes_hi.json wording
+    (not native-reviewed); a purpose with no Hindi wording is told as advised by the doctor.
+    """
     row = ctx.ref.drugs_by_brand.get((med.matched_brand or "").lower())
-    if row is not None and row.sensitivity == "none" and row.patient_purpose and lang == "en":
-        return line("setup_purpose", lang, ctx, purpose=row.patient_purpose)
+    if row is not None and row.sensitivity == "none" and row.patient_purpose:
+        wording = row.patient_purpose if lang == "en" else ctx.ref.purposes.get(row.patient_purpose)
+        if wording:
+            return line("setup_purpose", lang, ctx, purpose=wording)
     return line("setup_advised", lang, ctx)
 
 
@@ -232,8 +243,22 @@ def opening(state: SetupState, ctx: Ctx) -> SetupTurn:
     return SetupTurn(say=[line("setup_open", state.lang, ctx)], options=_yes_no_options(state.lang))
 
 
+def _meal_choices(state: SetupState) -> list[OptionOut]:
+    """The taps at a meal question: the suggested times and, while a proposed time waits for the patient, that time and Yes."""
+    options = meal_options(state)
+    if state.pending_time is None:
+        return options
+    proposed = OptionOut(id=f"time:{state.pending_time}", label=_spoken(state.pending_time))
+    yes = OptionOut(id="yes", label=SETUP_LABELS.get(state.lang, SETUP_LABELS["en"])["yes"])
+    return [proposed, yes, *(option for option in options if option.id != proposed.id)]
+
+
 def _ask_meal(state: SetupState, ctx: Ctx) -> SetupTurn:
-    return SetupTurn(say=[line(_ASK[MEALS[state.meal_index]], state.lang, ctx)], options=meal_options(state))
+    if state.pending_time is not None:
+        say = [line("setup_heard_time", state.lang, ctx, time=_spoken(state.pending_time))]
+    else:
+        say = [line(_ASK[MEALS[state.meal_index]], state.lang, ctx)]
+    return SetupTurn(say=say, options=_meal_choices(state))
 
 
 def _plan_turn(state: SetupState, session: Session, ctx: Ctx) -> SetupTurn:
@@ -291,8 +316,10 @@ def apply_choice(state: SetupState, option_id: str, session: Session, ctx: Ctx) 
         new = state.model_copy(update={"step": "meal", "meal_index": 0, "unclear": 0})
         return new, _ask_meal(new, ctx)
     # meal
-    if option_id not in {option.id for option in meal_options(state)}:
+    if option_id not in {option.id for option in _meal_choices(state)}:
         raise InvalidInput(f"{option_id!r} is not one of the options")
+    if option_id == "yes":  # only offered while a proposed time waits: the patient's yes accepts it
+        option_id = f"time:{state.pending_time}"
     return _set_meal(state, option_id.removeprefix("time:"), session, ctx)
 
 
@@ -300,9 +327,11 @@ def _set_meal(state: SetupState, hhmm: str, session: Session, ctx: Ctx) -> tuple
     """Record this meal's time and ask the next meal, or tell the plan after the last one."""
     meals = {**state.meals, MEALS[state.meal_index]: hhmm}
     if state.meal_index + 1 < len(MEALS):
-        new = state.model_copy(update={"meals": meals, "meal_index": state.meal_index + 1, "unclear": 0})
+        new = state.model_copy(
+            update={"meals": meals, "meal_index": state.meal_index + 1, "unclear": 0, "pending_time": None}
+        )
         return new, _ask_meal(new, ctx)
-    new = state.model_copy(update={"meals": meals, "step": "plan", "unclear": 0})
+    new = state.model_copy(update={"meals": meals, "step": "plan", "unclear": 0, "pending_time": None})
     return new, _plan_turn(new, session, ctx)
 
 
@@ -368,12 +397,58 @@ def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tupl
         return new, turn, False
     # meal
     meal = MEALS[state.meal_index]
+    if meaning == "yes" and state.pending_time is not None:  # "Did you say 8:15?" - "haan": only now is it applied
+        new, turn = _set_meal(state, state.pending_time, session, ctx)
+        return new, turn, False
+    state = state.model_copy(update={"pending_time": None})  # anything but a yes drops a proposed time
     found = parse_meal_time(said, meal, ctx.ref.lexicon) if said else None
     if found is None:
         new, turn = _unclear(state, ctx)
         return new, turn, bool(said) and meaning is None
     if state.meal_index > 0 and _minutes(found) <= _minutes(state.meals[MEALS[state.meal_index - 1]]):
-        new, turn = _unclear(state, ctx, lead=line("setup_meal_again", state.lang, ctx, meal=line(f"meal_{meal}", state.lang, ctx).text))
-        return new, turn.model_copy(update={"options": meal_options(new)}), False
+        again = line("setup_meal_again", state.lang, ctx, meal=line(f"meal_{meal}", state.lang, ctx).text)
+        new, turn = _unclear(state, ctx, lead=again)
+        return new, turn, False
     new, turn = _set_meal(state, found, session, ctx)
     return new, turn, False
+
+
+# -- the live-only meal-time fallback (D-10) -------------------------------------------
+
+MEAL_TIME_SYSTEM = (
+    "You read one clock time from what a person said about when they usually have one meal. "
+    "Reply only with JSON matching the schema. "
+    "time: the time on the 24-hour clock as HH:MM for the named meal, or null when no single clock time is clear. "
+    "Never guess a time the person did not say or clearly imply. "
+    "Personal details in the text have been replaced by placeholders such as <NAME>; ignore them."
+)
+MEAL_TIME_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "time": {"anyOf": [{"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, {"type": "null"}]},
+    },
+    "required": ["time"],
+    "additionalProperties": False,
+}
+_HHMM = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+
+
+def propose_time_turn(state: SetupState, proposal: Any, ctx: Ctx) -> tuple[SetupState, SetupTurn] | None:
+    """The model's answer as a question: 'Did you say 8:15?', or None when it is not a usable time.
+
+    The answer is untrusted: a dict with exactly the key `time`, a string HH:MM, inside this meal's window and after
+    the meal before it. Nothing is applied here: the time waits in `pending_time` until the patient says yes or taps it.
+    """
+    if state.step != "meal" or not isinstance(proposal, dict) or set(proposal) != {"time"}:
+        return None
+    value = proposal["time"]
+    if not isinstance(value, str) or _HHMM.fullmatch(value) is None:
+        return None
+    minutes = _minutes(value)
+    meal = MEALS[state.meal_index]
+    if not any(start <= minutes <= end for start, end in MEAL_WINDOWS[meal]):
+        return None
+    if state.meal_index > 0 and minutes <= _minutes(state.meals[MEALS[state.meal_index - 1]]):
+        return None
+    new = state.model_copy(update={"pending_time": value, "unclear": 0})
+    return new, _ask_meal(new, ctx)

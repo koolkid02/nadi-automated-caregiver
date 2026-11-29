@@ -1,0 +1,31 @@
+{
+  "_meta": {
+    "purpose": "Hindi wording for each drugs.csv patient_purpose, spoken on the setup call as 'यह {purpose} के लिए है।'. Used only for medicines whose sensitivity is none; any other medicine, or a purpose missing here, is told as 'take it as advised by your doctor'.",
+    "review": "author-written; not native-reviewed",
+    "note": "Every key must be a patient_purpose in drugs.csv (checked at startup). Each wording must read after 'यह' and before 'के लिए है'."
+  },
+  "purposes": {
+    "acidity": "एसिडिटी",
+    "acidity and nausea": "एसिडिटी और जी मिचलाना",
+    "allergy": "एलर्जी",
+    "allergy and breathing": "एलर्जी और साँस की तकलीफ़",
+    "as advised by your doctor": "जैसा आपके डॉक्टर ने बताया है",
+    "blood pressure": "ब्लड प्रेशर",
+    "blood pressure and heart": "ब्लड प्रेशर और दिल",
+    "blood sugar": "ब्लड शुगर",
+    "blood thinner for the heart": "दिल के लिए खून पतला रखने",
+    "calcium and vitamin D": "कैल्शियम और विटामिन डी",
+    "cholesterol": "कोलेस्ट्रॉल",
+    "cough and breathing": "खाँसी और साँस की तकलीफ़",
+    "fever or pain": "बुखार या दर्द",
+    "heart protection and cholesterol": "दिल की सुरक्षा और कोलेस्ट्रॉल",
+    "infection (antibiotic)": "संक्रमण (एंटीबायोटिक)",
+    "nausea": "जी मिचलाना",
+    "nausea and vomiting": "जी मिचलाना और उल्टी",
+    "pain": "दर्द",
+    "pain and swelling": "दर्द और सूजन",
+    "stomach cramps and pain": "पेट की ऐंठन और दर्द",
+    "thyroid": "थायरॉइड",
+    "vitamin C": "विटामिन सी"
+  }
+}

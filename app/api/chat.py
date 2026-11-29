@@ -15,6 +15,7 @@ before it is used: the prescription id before any SQL, the option against what t
 version before anything is saved (409) (T-02.1-01).
 """
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -36,6 +37,8 @@ from app.api.rx_upload import TYPED_LINE
 from app.calls.orchestrator import end_call, expire_ringing
 from app.calls.setup import (
     SETUP_KIND,
+    MEAL_TIME_SCHEMA,
+    MEAL_TIME_SYSTEM,
     MEALS,
     SetupState,
     SetupTurn,
@@ -44,6 +47,7 @@ from app.calls.setup import (
     ctx_with_meals,
     current_turn,
     plan_message,
+    propose_time_turn,
 )
 from app.calls.turns import Say, TurnOut
 from app.db.connection import connect
@@ -56,6 +60,7 @@ from app.rx import store
 from app.rx.machine import MAX_MEDICINES, FinaliseError, InvalidInput, finalise_rows, new_session, start, typed_medicine
 from app.rx.machine import view as machine_view
 from app.rx.model import Ctx, RxTurn, Session
+from app.rx.llm_fallback import LLM_TIMEOUT_SECONDS
 from app.rx.readback import fill, line
 from app.rx.typed import MAX_TYPED_CHARS, parse_medicine, split_medicines
 from app.samples import UnknownSampleError, sample_label
@@ -949,7 +954,11 @@ async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
             raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
         old = SetupState.model_validate_json(setup["state_json"])
         session, ctx, patient = _setup_context(request, conn, setup["prescription_id"])
-        new, turn, _may_ask_llm = apply_text(old, heard, session, ctx)
+        new, turn, may_ask_llm = apply_text(old, heard, session, ctx)
+        if may_ask_llm and state.providers.llm.live:
+            proposal = await _propose_meal_time(request, heard, old, patient, ctx)
+            if proposal is not None:
+                new, turn = proposal
         out = _apply_setup_step(
             request, conn, call_id, old, new, turn, expected_version, (_meaning_label(old, new), "stt", None),
             session, ctx, patient,
@@ -958,6 +967,33 @@ async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
         conn.close()
     await rx._voice(request, out.say)
     return {**out.model_dump(), "heard": heard, "voice": "ok"}
+
+
+async def _propose_meal_time(
+    request: Request, heard: str, old: SetupState, patient: dict, ctx: Ctx
+) -> tuple[SetupState, SetupTurn] | None:
+    """Live mode only (D-10): ask the scrubbed model for the time of a meal answer the parser could not read.
+
+    Only providers.llm is used (ScrubbedLLM: names and phones are redacted and 8+ digit runs refused, SAFE-02), only at a
+    meal question, never for a yes, no or not now. What comes back is untrusted and is never applied: a valid time
+    becomes a question, 'Did you say 8:15?', that only the patient's yes or tap accepts. Any problem is the normal
+    unclear path (None). Nothing here logs the utterance or the model's answer.
+    """
+    meal = MEALS[old.meal_index]
+    try:
+        raw = await asyncio.wait_for(
+            request.app.state.providers.llm.classify_json(
+                system=MEAL_TIME_SYSTEM,
+                text=f"Meal: {meal}. The person said: {heard}",
+                schema=MEAL_TIME_SCHEMA,
+                redact=[patient.get(key) or "" for key in ("name", "caregiver_name", "phone", "caregiver_phone")],
+            ),
+            LLM_TIMEOUT_SECONDS,
+        )
+    except Exception as exc:  # timeout, refused, HTTP error, non-JSON: all mean "not understood"
+        log.info("meal-time fallback unavailable: %s", type(exc).__name__)
+        return None
+    return propose_time_turn(old, raw, ctx)
 
 
 def _meaning_label(old: SetupState, new: SetupState) -> str:
@@ -970,6 +1006,8 @@ def _meaning_label(old: SetupState, new: SetupState) -> str:
         return "not_now"
     if new.meals != old.meals:
         return "time:" + next(v for k, v in new.meals.items() if old.meals.get(k) != v)
+    if new.pending_time is not None and new.pending_time != old.pending_time:
+        return "time_proposed"  # the live model proposed a time; it waits for the patient's yes
     return "unclear" if new.unclear > old.unclear else "repeat"
 
 

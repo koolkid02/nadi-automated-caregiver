@@ -1,7 +1,7 @@
 """Load and validate every reference data file in one place.
 
 Reads drugs.csv, sound_alike.csv, shorthand.json, phrases_{en,hi}.json,
-warning_words.json, intents_{en,hi}.json and lexicon.json. Any problem raises
+warning_words.json, intents_{en,hi}.json, lexicon.json and purposes_hi.json. Any problem raises
 `ReferenceDataError` naming the file, so a bad edit fails loudly at startup or in
 a test, never as a silent gap during a call. Keys starting with "_" (such as
 "_meta") are ignored everywhere.
@@ -68,6 +68,7 @@ class ReferenceData:
     warning_words: dict[str, Any]
     intents: dict[str, dict[str, list[str]]]  # lang -> {intent: [phrases]}
     lexicon: dict[str, Any]  # number, time-of-day, food, duration, yes and no words (data/lexicon.json)
+    purposes: dict[str, str]  # drugs.csv patient_purpose -> Hindi wording, not native-reviewed (data/purposes_hi.json)
 
 
 def _visible(data: dict[str, Any]) -> dict[str, Any]:
@@ -264,6 +265,25 @@ def _load_lexicon(data_dir: Path) -> dict[str, Any]:
     return cleaned
 
 
+def _load_purposes(data_dir: Path, drugs: tuple[Drug, ...]) -> dict[str, str]:
+    """data/purposes_hi.json: every key is a patient_purpose that drugs.csv has and every wording is non-empty.
+
+    A purpose with no wording is allowed (the setup call then says "as advised by your doctor"); a wording for a
+    purpose no medicine has is a mistake and fails startup, so an edit to drugs.csv never leaves a stale entry.
+    """
+    name = "purposes_hi.json"
+    block = _read_json(data_dir, name).get("purposes")
+    if not isinstance(block, dict) or not block:
+        raise ReferenceDataError(name, "needs a non-empty 'purposes' object")
+    known = {drug.patient_purpose for drug in drugs}
+    for purpose, wording in _visible(block).items():
+        if purpose not in known:
+            raise ReferenceDataError(name, f"purpose {purpose!r} is not a patient_purpose in drugs.csv")
+        if not isinstance(wording, str) or not wording.strip():
+            raise ReferenceDataError(name, f"purpose {purpose!r} needs a non-empty Hindi wording")
+    return {purpose: wording for purpose, wording in _visible(block).items()}
+
+
 def load_reference_data(data_dir: Path | str) -> ReferenceData:
     data_dir = Path(data_dir)
     drugs, by_brand = _load_drugs(data_dir)
@@ -276,6 +296,7 @@ def load_reference_data(data_dir: Path | str) -> ReferenceData:
         warning_words=_load_warning_words(data_dir),
         intents=_load_intents(data_dir),
         lexicon=_load_lexicon(data_dir),
+        purposes=_load_purposes(data_dir, drugs),
     )
 
 

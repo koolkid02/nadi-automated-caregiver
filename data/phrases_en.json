@@ -77,6 +77,7 @@
   "setup_ask_yes": "Shall I save this plan?",
   "setup_tap_hint": "You can also tap Yes or No on the screen.",
   "setup_tap_time_hint": "You can also tap a time on the screen.",
+  "setup_heard_time": "Did you say {time}?",
   "setup_meal_again": "That time does not come after your earlier meal. Please say a later time for {meal}, or tap one.",
   "setup_agreed": "Your medicine schedule is saved. Goodbye.",
   "setup_refused": "Okay, I won't call you. I'll let your family know. Goodbye.",

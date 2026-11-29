@@ -215,3 +215,54 @@ def test_a_hindi_phrase_with_an_extra_slot_is_rejected(data_copy):
     with pytest.raises(ReferenceDataError) as exc:
         load_reference_data(data_copy)
     assert "ack_got_it" in str(exc.value)
+
+
+# -- the Hindi purposes and the spoken-time words (plan 02.1-06) -------------------------------------------------
+
+
+def test_the_hindi_purpose_list_covers_every_drugs_csv_purpose_and_is_labelled():
+    ref = load_reference_data(REAL_DATA)
+    needed = {drug.patient_purpose for drug in ref.drugs}
+    assert needed <= set(ref.purposes), sorted(needed - set(ref.purposes))
+    assert all(wording.strip() for wording in ref.purposes.values())
+    raw = json.loads((REAL_DATA / "purposes_hi.json").read_text(encoding="utf-8"))
+    assert "not native-reviewed" in raw["_meta"]["review"]
+
+
+def test_a_hindi_purpose_for_a_purpose_no_medicine_has_names_the_file(data_copy):
+    _edit_json(data_copy / "purposes_hi.json", lambda d: d["purposes"].update({"hair growth": "बाल"}))
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "purposes_hi.json" in str(exc.value) and "hair growth" in str(exc.value)
+
+
+def test_an_empty_hindi_purpose_wording_names_the_file(data_copy):
+    _edit_json(data_copy / "purposes_hi.json", lambda d: d["purposes"].update({"acidity": "  "}))
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "purposes_hi.json" in str(exc.value)
+
+
+def test_a_missing_purposes_file_is_a_reference_data_error(data_copy):
+    (data_copy / "purposes_hi.json").unlink()
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "purposes_hi.json" in str(exc.value)
+
+
+def test_the_clock_and_later_word_lists_load_and_are_validated(data_copy):
+    lexicon = load_reference_data(REAL_DATA).lexicon
+    assert "baje" in lexicon["clock"]["baje"] and "बजे" in lexicon["clock"]["baje"]
+    assert {"sava", "paune", "am", "pm", "noon", "night", "filler"} <= set(lexicon["clock"])
+    assert "baad mein" in lexicon["later"] and "अभी नहीं" in lexicon["later"]
+    _edit_json(data_copy / "lexicon.json", lambda d: d["clock"].update({"baje": []}))
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "lexicon.json" in str(exc.value) and "clock.baje" in str(exc.value)
+
+
+def test_a_clock_group_with_a_missing_list_names_the_file(data_copy):
+    _edit_json(data_copy / "lexicon.json", lambda d: d["clock"].pop("sava"))
+    with pytest.raises(ReferenceDataError) as exc:
+        load_reference_data(data_copy)
+    assert "lexicon.json" in str(exc.value) and "clock" in str(exc.value)

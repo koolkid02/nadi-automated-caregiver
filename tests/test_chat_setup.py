@@ -473,11 +473,17 @@ def test_an_unmatched_medicine_kept_as_written_gets_advised_never_an_invented_pu
     assert all(p.startswith("It is for ") for p in purposes)
 
 
-def test_hindi_never_states_a_drugs_csv_purpose_yet(ctx):
+def test_hindi_states_a_purpose_only_from_the_labelled_hindi_list(ctx):
+    """Plan 02.1-06: the Hindi purpose is the data/purposes_hi.json wording (not native-reviewed), never the English
+    drugs.csv text; a medicine with no Hindi wording is told as advised by the doctor."""
     session = settle(ctx, "printed", "hi", picks={"strength": "strength:650", "brand": "Pan 40"})
     _state, turn = run_call(new_state(session, "hi"), session, ctx)
-    assert "setup_purpose" not in [s.phrase_id for s in turn.say]
-    assert [s.phrase_id for s in turn.say].count("setup_advised") == 3
+    ids = [s.phrase_id for s in turn.say]
+    assert ids.count("setup_purpose") + ids.count("setup_advised") == 3
+    told = [s.text for s in turn.say if s.phrase_id == "setup_purpose"]
+    assert told and all(text.startswith("यह ") and text.endswith(" के लिए है।") for text in told)
+    assert not any(re.search("[A-Za-z]{4,}", text) for text in told)  # no English drugs.csv wording leaks into Hindi
+    assert set(ctx.ref.purposes.values()) >= {text.removeprefix("यह ").removesuffix(" के लिए है।") for text in told}
 
 
 def test_plan_message_lists_the_same_times_and_names_as_the_plan_line(ctx):
