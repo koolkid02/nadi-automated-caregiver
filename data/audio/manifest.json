@@ -81,7 +81,7 @@
     "generated_at": "2026-11-28T09:23:21.372329+00:00"
   },
   "2317fde8a9ae8ffc": {
-    "phrase_id": "rb_when_bedtime",
+    "phrase_id": "setup_when_bedtime",
     "lang": "en",
     "text": "at bedtime",
     "model": "bulbul:v3",
@@ -341,6 +341,168 @@
     "pace": 0.9,
     "generated_at": "2026-11-28T09:23:38.888264+00:00"
   },
+  "e4833eb99ecf056b": {
+    "phrase_id": "setup_open",
+    "lang": "en",
+    "text": "Hello, this is Nadi. Your family set me up to help you take your medicines on time. I'm an automated assistant. Can I help you set up your reminders?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:06.954318+00:00"
+  },
+  "f4c27ac4bb5f63a6": {
+    "phrase_id": "setup_ask_breakfast",
+    "lang": "en",
+    "text": "What time do you usually have breakfast?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:07.758287+00:00"
+  },
+  "b9577c97ad1b16ff": {
+    "phrase_id": "setup_ask_lunch",
+    "lang": "en",
+    "text": "What time do you usually have lunch?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:08.358082+00:00"
+  },
+  "91e335f0f9709955": {
+    "phrase_id": "setup_ask_dinner",
+    "lang": "en",
+    "text": "What time do you usually have dinner?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:08.894937+00:00"
+  },
+  "cee8c148d22d89d0": {
+    "phrase_id": "setup_ask_bedtime",
+    "lang": "en",
+    "text": "What time do you usually go to bed?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:09.437974+00:00"
+  },
+  "6798f7632c2bc8ac": {
+    "phrase_id": "setup_explain_intro",
+    "lang": "en",
+    "text": "Thank you. Here are your medicines.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:10.001074+00:00"
+  },
+  "950e931529ed0186": {
+    "phrase_id": "setup_advised",
+    "lang": "en",
+    "text": "Take it as advised by your doctor.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:10.657680+00:00"
+  },
+  "67b3660d42a25c4f": {
+    "phrase_id": "meal_breakfast",
+    "lang": "en",
+    "text": "breakfast",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:11.054766+00:00"
+  },
+  "0a682074b0f9230b": {
+    "phrase_id": "meal_lunch",
+    "lang": "en",
+    "text": "lunch",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:11.402470+00:00"
+  },
+  "b138fe5b802dc8ae": {
+    "phrase_id": "meal_dinner",
+    "lang": "en",
+    "text": "dinner",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:11.777798+00:00"
+  },
+  "8d64b24f473907a3": {
+    "phrase_id": "meal_bedtime",
+    "lang": "en",
+    "text": "bedtime",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:12.336274+00:00"
+  },
+  "ef7e0fe27b9e4150": {
+    "phrase_id": "setup_ask_yes",
+    "lang": "en",
+    "text": "Shall I save this plan?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:12.778409+00:00"
+  },
+  "7cf4ba87c5ab36cd": {
+    "phrase_id": "setup_tap_hint",
+    "lang": "en",
+    "text": "You can also tap Yes or No on the screen.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:13.509510+00:00"
+  },
+  "afa497107539cdd6": {
+    "phrase_id": "setup_tap_time_hint",
+    "lang": "en",
+    "text": "You can also tap a time on the screen.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:14.179670+00:00"
+  },
+  "37e4d06956753db4": {
+    "phrase_id": "setup_agreed",
+    "lang": "en",
+    "text": "Your medicine schedule is saved. Goodbye.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:14.920518+00:00"
+  },
+  "c9440bd8e85899e2": {
+    "phrase_id": "setup_refused",
+    "lang": "en",
+    "text": "Okay, I won't call you. I'll let your family know. Goodbye.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:15.936151+00:00"
+  },
+  "e1e9317ab9cd9553": {
+    "phrase_id": "setup_not_now",
+    "lang": "en",
+    "text": "Okay, I'll call you another time. Goodbye.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:16.856973+00:00"
+  },
+  "16ac0de1c9637a2e": {
+    "phrase_id": "setup_failed",
+    "lang": "en",
+    "text": "Sorry, I couldn't save the plan. Your family will set it up again. Goodbye.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:18.246858+00:00"
+  },
   "cd270b493e6ce9a0": {
     "phrase_id": "test_call",
     "lang": "hi",
@@ -423,7 +585,7 @@
     "generated_at": "2026-11-28T09:23:42.115207+00:00"
   },
   "f6650729e8a71d54": {
-    "phrase_id": "rb_when_bedtime",
+    "phrase_id": "setup_when_bedtime",
     "lang": "hi",
     "text": "सोते समय",
     "model": "bulbul:v3",
@@ -683,6 +845,168 @@
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:00.559293+00:00"
   },
+  "73950049f8fe8bbc": {
+    "phrase_id": "setup_open",
+    "lang": "hi",
+    "text": "नमस्ते, मैं Nadi हूँ। आपके परिवार ने मुझे आपकी दवाइयाँ समय पर लेने में मदद के लिए लगाया है। मैं एक ऑटोमैटिक असिस्टेंट हूँ। क्या मैं आपके रिमाइंडर तैयार करने में मदद कर सकती हूँ?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:20.836291+00:00"
+  },
+  "97fd5f249c689742": {
+    "phrase_id": "setup_ask_breakfast",
+    "lang": "hi",
+    "text": "आप आमतौर पर नाश्ता कितने बजे करते हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:21.490091+00:00"
+  },
+  "a9ce3fdb0827f132": {
+    "phrase_id": "setup_ask_lunch",
+    "lang": "hi",
+    "text": "आप आमतौर पर दोपहर का खाना कितने बजे खाते हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:22.469260+00:00"
+  },
+  "089e4dd03fb95326": {
+    "phrase_id": "setup_ask_dinner",
+    "lang": "hi",
+    "text": "आप आमतौर पर रात का खाना कितने बजे खाते हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:23.208556+00:00"
+  },
+  "011493922f47fe49": {
+    "phrase_id": "setup_ask_bedtime",
+    "lang": "hi",
+    "text": "आप आमतौर पर कितने बजे सोते हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:23.778252+00:00"
+  },
+  "54e5ce94d0e291da": {
+    "phrase_id": "setup_explain_intro",
+    "lang": "hi",
+    "text": "धन्यवाद। ये आपकी दवाइयाँ हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:24.506074+00:00"
+  },
+  "0582a1494551e455": {
+    "phrase_id": "setup_advised",
+    "lang": "hi",
+    "text": "इसे वैसे ही लें जैसा आपके डॉक्टर ने बताया है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:25.195310+00:00"
+  },
+  "947b5b06a075302e": {
+    "phrase_id": "meal_breakfast",
+    "lang": "hi",
+    "text": "नाश्ते",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:25.558636+00:00"
+  },
+  "482986cc4fb1c0dc": {
+    "phrase_id": "meal_lunch",
+    "lang": "hi",
+    "text": "दोपहर के खाने",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:25.918673+00:00"
+  },
+  "dd22d1535eb3c0f1": {
+    "phrase_id": "meal_dinner",
+    "lang": "hi",
+    "text": "रात के खाने",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:26.301363+00:00"
+  },
+  "28eb042c091d81a8": {
+    "phrase_id": "meal_bedtime",
+    "lang": "hi",
+    "text": "सोने",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:26.605869+00:00"
+  },
+  "d313f60373c7bae6": {
+    "phrase_id": "setup_ask_yes",
+    "lang": "hi",
+    "text": "क्या मैं यह योजना सेव कर लूँ?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:27.153522+00:00"
+  },
+  "19a291f6d67a5128": {
+    "phrase_id": "setup_tap_hint",
+    "lang": "hi",
+    "text": "आप स्क्रीन पर हाँ या नहीं भी टैप कर सकते हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:27.939979+00:00"
+  },
+  "895b57f44abbe0d6": {
+    "phrase_id": "setup_tap_time_hint",
+    "lang": "hi",
+    "text": "आप स्क्रीन पर कोई समय भी टैप कर सकते हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:28.707361+00:00"
+  },
+  "43f37ca9fc58fed1": {
+    "phrase_id": "setup_agreed",
+    "lang": "hi",
+    "text": "आपकी दवाइयों का शेड्यूल सेव हो गया है। नमस्ते।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:29.537844+00:00"
+  },
+  "fa0eba092d2285e7": {
+    "phrase_id": "setup_refused",
+    "lang": "hi",
+    "text": "ठीक है, मैं आपको फ़ोन नहीं करूँगी। मैं आपके परिवार को बता दूँगी। नमस्ते।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:30.880504+00:00"
+  },
+  "7ee6c55716414c8c": {
+    "phrase_id": "setup_not_now",
+    "lang": "hi",
+    "text": "ठीक है, मैं आपको दोबारा फ़ोन करूँगी। नमस्ते।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:31.611780+00:00"
+  },
+  "e277be85beb50505": {
+    "phrase_id": "setup_failed",
+    "lang": "hi",
+    "text": "माफ़ कीजिए, मैं योजना सेव नहीं कर पाई। आपका परिवार इसे दोबारा तैयार करेगा। नमस्ते।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:32.974998+00:00"
+  },
   "17c205cadbac4f8f": {
     "phrase_id": "demo_line",
     "lang": "en",
@@ -935,6 +1259,177 @@
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:30.217096+00:00"
   },
+  "43423aa532290690": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Dolo 650, one tablet, in the morning and at night, after food.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:34.516806+00:00"
+  },
+  "e708230e82d20d1c": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It is for fever or pain.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:35.222947+00:00"
+  },
+  "129cc2fe1284ac09": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Pan 40, one tablet, in the morning, before food.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:36.277809+00:00"
+  },
+  "c836d8818de9a95a": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It is for acidity.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:36.806810+00:00"
+  },
+  "724de7ce6d80c691": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Combiflam, one tablet, only if needed, after food.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:37.838857+00:00"
+  },
+  "d93b58ed03c9a907": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It is for pain.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:38.402448+00:00"
+  },
+  "7c4c9a7950cf131c": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "I'll call you at 7:30 for Pan 40, before breakfast; at 8:30 for Dolo 650, after breakfast; and at 21:00 for Dolo 650, after dinner.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:42.371675+00:00"
+  },
+  "91d977ad2a9c35c1": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Combiflam is only for when you need it, so I won't call you for it.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:43.476556+00:00"
+  },
+  "4e73b49f76f24b2c": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Glycomet 500, one tablet, in the morning and at night, after food.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:44.806187+00:00"
+  },
+  "c99f2a7009d907e5": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It is for blood sugar.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:45.267030+00:00"
+  },
+  "bb594b993a3fafa4": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Telma 40, one tablet, in the morning.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:46.157587+00:00"
+  },
+  "bc2b6b16205362b3": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It is for blood pressure.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:46.627396+00:00"
+  },
+  "dff34576bc0b7221": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It is for cholesterol.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:47.129496+00:00"
+  },
+  "540d0b1d8c1f75e9": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "I'll call you at 8:30 for Glycomet 500 and Telma 40, after breakfast; at 21:00 for Glycomet 500, after dinner; and at 22:00 for Atorva 10, at bedtime.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:50.421074+00:00"
+  },
+  "f3d55e3126a37c54": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It is for infection (antibiotic).",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:51.066424+00:00"
+  },
+  "58426671d5218e20": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It is for acidity and nausea.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:51.613724+00:00"
+  },
+  "960c344b21b114b5": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Shelcal 500, one tablet, at night, after food.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:52.717295+00:00"
+  },
+  "68a01d05d9c19f1b": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It is for calcium and vitamin D.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:53.399565+00:00"
+  },
+  "5b3cf2ed883034ce": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "I'll call you at 7:30 for Pan-D, before breakfast; at 8:30 for Augmentin 625 Duo, after breakfast; at 14:00 for Augmentin 625 Duo, after lunch; and at 21:00 for Augmentin 625 Duo and Shelcal 500, after dinner.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:56.597968+00:00"
+  },
   "2dd0f4347203a304": {
     "phrase_id": "demo_line",
     "lang": "hi",
@@ -1186,5 +1681,176 @@
     "speaker": "ritu",
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:57.928343+00:00"
+  },
+  "9927179d962a9cc3": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Dolo 650, एक गोली, सुबह और रात में, खाने के बाद।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:57.903306+00:00"
+  },
+  "47faa97d2c2f0bf4": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह बुखार या दर्द के लिए है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:58.439463+00:00"
+  },
+  "abf104aaf95d717b": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Pan 40, एक गोली, सुबह, खाने से पहले।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:59.207300+00:00"
+  },
+  "a39017c63a118608": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह एसिडिटी के लिए है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:25:59.667484+00:00"
+  },
+  "a8460a09664fd0be": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Combiflam, एक गोली, ज़रूरत पड़ने पर ही, खाने के बाद।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:00.690054+00:00"
+  },
+  "bbd7ed1601cab92f": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह दर्द के लिए है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:01.211216+00:00"
+  },
+  "25c58cb3b50ed23f": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं आपको 7:30 बजे Pan 40 के लिए, नाश्ते से पहले; 8:30 बजे Dolo 650 के लिए, नाश्ते के बाद; और 21:00 बजे Dolo 650 के लिए, रात के खाने के बाद फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:04.389124+00:00"
+  },
+  "a703b708bf845483": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Combiflam सिर्फ़ ज़रूरत पड़ने पर लेनी है, इसलिए मैं इसके लिए फ़ोन नहीं करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:05.456675+00:00"
+  },
+  "b94ae661b6405540": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Glycomet 500, एक गोली, सुबह और रात में, खाने के बाद।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:06.544388+00:00"
+  },
+  "13b200454d36b027": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह ब्लड शुगर के लिए है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:07.179800+00:00"
+  },
+  "b81aa53b50e9a669": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Telma 40, एक गोली, सुबह।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:07.847286+00:00"
+  },
+  "f5fcacba4c38baae": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह ब्लड प्रेशर के लिए है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:08.446298+00:00"
+  },
+  "ef3703ab8b315ae4": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह कोलेस्ट्रॉल के लिए है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:08.980218+00:00"
+  },
+  "41f94aee27c5a256": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं आपको 8:30 बजे Glycomet 500 और Telma 40 के लिए, नाश्ते के बाद; 21:00 बजे Glycomet 500 के लिए, रात के खाने के बाद; और 22:00 बजे Atorva 10 के लिए, सोते समय फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:12.249778+00:00"
+  },
+  "54516ac5848c445e": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह संक्रमण (एंटीबायोटिक) के लिए है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:12.891979+00:00"
+  },
+  "c854ebf5695fa510": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह एसिडिटी और जी मिचलाना के लिए है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:13.607962+00:00"
+  },
+  "278945f6f9230b1d": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Shelcal 500, एक गोली, रात में, खाने के बाद।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:14.512862+00:00"
+  },
+  "25d567fb6fa467ba": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "यह कैल्शियम और विटामिन डी के लिए है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:15.191272+00:00"
+  },
+  "e590c6b153bf92d2": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं आपको 7:30 बजे Pan-D के लिए, नाश्ते से पहले; 8:30 बजे Augmentin 625 Duo के लिए, नाश्ते के बाद; 14:00 बजे Augmentin 625 Duo के लिए, दोपहर के खाने के बाद; और 21:00 बजे Augmentin 625 Duo और Shelcal 500 के लिए, रात के खाने के बाद फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T09:26:20.134974+00:00"
   }
 }
