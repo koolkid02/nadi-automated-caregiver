@@ -299,6 +299,48 @@ def test_the_dry_run_generation_set_has_no_chat_phrase_and_every_setup_call_line
     assert len(demo) == len({(lang, text) for lang, _, text in demo})
 
 
+PHASE3_SLOT_FREE = (
+    "dose_taken",
+    "dose_not_yet",
+    "dose_not_yet_final",
+    "dose_ask_again",
+    "dose_tap_hint",
+    "call_warning",
+    "dose_food_ask",
+    "dose_food_reply",
+    "dose_confirm_taken",
+)
+
+
+def test_the_dry_run_generation_set_has_every_dose_call_line_and_the_nine_slot_free_phase3_phrases(tmp_path):
+    from app.rx.demo_walk import dose_call_lines
+
+    full = tmp_path / "full"
+    shutil.copytree("data", full, ignore=shutil.ignore_patterns("audio", "runtime"))
+    fixed, demo = pregen_audio.generation_set(full)
+    queued = {(lang, text) for lang, _, text in fixed + demo}
+    ref = load_reference_data(full)
+    for lang in ("en", "hi"):
+        lines = dose_call_lines(full, lang)
+        assert lines
+        for text in lines:
+            assert (lang, text) in queued, f"dose-call line not queued: {lang} {text!r}"
+        for phrase_id in PHASE3_SLOT_FREE:
+            assert (lang, ref.phrases[lang][phrase_id]) in {(l, t) for l, _, t in fixed}, f"{lang} {phrase_id} is not a fixed phrase"
+    assert not [p for p in fixed + demo if p[1].startswith("chat_")]
+    assert len(demo) == len({(lang, text) for lang, _, text in demo})  # each text once
+
+
+def test_the_dry_run_reports_how_many_lines_still_need_audio(tmp_path, probes_file, capsys):
+    full = tmp_path / "full"
+    shutil.copytree("data", full, ignore=shutil.ignore_patterns("audio", "runtime"))
+    fixed, demo = pregen_audio.generation_set(full)
+    assert _pregen(full, probes_file, MockBulbul(), "--dry-run") == 0
+    out = capsys.readouterr().out
+    assert f"Not yet generated: {len(fixed) + len(demo)} of {len(fixed) + len(demo)}" in out  # no audio dir in the copy
+    assert " en, " in out.split("Not yet generated:")[1].splitlines()[0]
+
+
 def test_pregen_without_a_key_exits_2(data_dir, probes_file, capsys):
     mock = MockBulbul()
     assert _pregen(data_dir, probes_file, mock) == 2

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.refdata.loader import get_reference_data
-from app.rx.demo_walk import demo_lines, scripted_choice, setup_call_lines
+from app.rx.demo_walk import demo_lines, dose_call_lines, scripted_choice, setup_call_lines
 
 DATA = Path("data")
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
@@ -113,3 +113,83 @@ def test_the_setup_call_walk_never_says_a_chat_line():
     for lang in ("en", "hi"):
         chat = {text for pid, text in ref.phrases[lang].items() if pid.startswith("chat_") and "{" not in text}
         assert chat.isdisjoint(setup_call_lines(DATA, lang))
+
+
+# -- the scripted dose calls (plan 03-08) ---------------------------------------------------
+
+DOSE_MEDS = "It's time for your medicines: Dolo 650, one tablet, after dinner. Have you taken them?"
+DOSE_RECALL = "This is Nadi again. Have you taken your medicines now: Dolo 650, one tablet, after dinner?"
+PAN_BEFORE = "Hello, this is Nadi. Before your breakfast, please take Pan 40, one tablet. Have you taken them?"
+
+
+def test_english_dose_call_lines_hold_the_printed_samples_calls_and_their_conversation():
+    ref = get_reference_data(DATA)
+    lines = dose_call_lines(DATA, "en")
+    assert lines
+    for expected in (
+        DOSE_MEDS,  # the medicine line after the meal chat
+        DOSE_RECALL,  # the call-back
+        "Did you have your dinner?",
+        "Have your dinner, I'll call you again in 30 minutes.",
+        PAN_BEFORE,  # the Sun 07:30 before-food call
+    ):
+        assert expected in lines, expected
+    generic = ref.drugs_by_brand["dolo 650"].generic_ingredients
+    assert f"Dolo 650 is {generic}." in lines  # a medicine's which-one lines
+    assert ref.phrases["en"]["dose_food_ask"] in lines
+    assert ref.phrases["en"]["dose_food_reply"] in lines
+
+
+@pytest.mark.parametrize("lang", ["en", "hi"])
+def test_dose_call_lines_have_every_slot_filled_none_repeat_and_no_greeting_or_chat_line(lang):
+    ref = get_reference_data(DATA)
+    lines = dose_call_lines(DATA, lang)
+    assert lines and len(lines) == len(set(lines))
+    assert all("{" not in t and "}" not in t for t in lines)
+    greeting = re.compile("^" + re.sub(r"\\\{\w+\\\}", "(.+)", re.escape(ref.phrases[lang]["dose_greet"])) + "$")
+    assert not any(greeting.match(t) for t in lines), "the greeting holds the patient's name and is never pregenerated"
+    chat = {text for pid, text in ref.phrases[lang].items() if pid.startswith("chat_")}
+    assert chat.isdisjoint(lines)
+    assert dose_call_lines(DATA, lang) == lines  # deterministic
+
+
+def test_hindi_dose_call_lines_are_hindi():
+    hi = dose_call_lines(DATA, "hi")
+    assert sum(1 for t in hi if DEVANAGARI.search(t)) > len(hi) // 2
+
+
+def _walk_three_rings(client):
+    """Every Say of the next three dose calls (greeting left out), walking the meal chat when a call asks one."""
+    from tests.test_dose_flow import dose_reply, next_slot
+
+    texts = []
+    for _ in range(3):
+        ring = next_slot(client)
+        assert ring["rang"] is True, ring
+        call_id = ring["call_id"]
+        res = client.post(f"/api/calls/{call_id}/answer")
+        assert res.status_code == 200, res.text
+        turn = res.json()
+        steps = [turn]
+        for option in ("eaten", "skip") if [o["id"] for o in turn["options"]] == ["eaten", "not_eaten"] else ():
+            res = dose_reply(client, call_id, option, turn["version"])
+            assert res.status_code == 200, res.text
+            turn = res.json()
+            steps.append(turn)
+        texts.extend(s["text"] for step in steps for s in step["say"] if s["phrase_id"] != "dose_greet")
+        assert dose_reply(client, call_id, "taken", turn["version"]).status_code == 200
+    return texts
+
+
+@pytest.mark.parametrize("lang", ["en", "hi"])
+def test_the_text_equals_the_runtime_for_the_printed_sample_through_the_api(rx_open, lang):
+    from tests.test_dose_flow import agree_setup
+    from tests.test_setup_flow import open_chat_client
+
+    client = open_chat_client(rx_open, language=lang)
+    agree_setup(client)
+    lines = set(dose_call_lines(DATA, lang))
+    spoken = _walk_three_rings(client)
+    assert len(spoken) >= 5, spoken
+    for text in spoken:
+        assert text in lines, f"{lang}: the app said {text!r}, which dose_call_lines does not hold"

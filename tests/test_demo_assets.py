@@ -12,7 +12,7 @@ import pytest
 from PIL import Image
 
 from app.refdata.loader import get_reference_data
-from app.rx.demo_walk import demo_lines, setup_call_lines
+from app.rx.demo_walk import demo_lines, dose_call_lines, setup_call_lines
 from app.samples import HAND_WRITTEN_LABEL, SAMPLES, fixture_path, image_path, normalize_fixture
 from app.voice import load_voice_config, speech_key
 
@@ -106,6 +106,20 @@ def test_every_setup_call_line_has_a_committed_mp3_once_pregenerated():
     assert broken == []
     if missing:
         pytest.skip(f"no mp3 yet for {len(missing)} setup-call line(s): {PREGEN_STEP}")
+
+
+def test_every_dose_call_line_has_a_committed_mp3_once_pregenerated():
+    """Every line a dose call can say for the three samples (plan 03-08), in en and hi, once pregenerated.
+
+    The greeting holds the patient's name and is not in the set; a judge hears it from a browser voice and sees it as a caption.
+    """
+    phrases = [(lang, "demo_line", text) for lang in ("en", "hi") for text in dose_call_lines(DATA, lang)]
+    if not phrases:
+        pytest.skip("no sample fixtures to walk")
+    missing, broken = _mp3_problems(phrases)
+    assert broken == []
+    if missing:
+        pytest.skip(f"no mp3 yet for {len(missing)} dose-call line(s): {PREGEN_STEP}")
 
 
 def test_no_chat_line_has_a_committed_mp3():
