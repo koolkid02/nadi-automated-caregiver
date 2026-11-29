@@ -99,5 +99,7 @@
   "chat_not_now": "{patient} asked to be called another time. Nothing is saved.",
   "chat_no_answer": "{patient} did not take the call. Nothing is saved.",
   "chat_calls_stopped": "{patient} said no on the setup call, so Nadi will not call. Nothing is saved.",
+  "chat_agreed_typed": "{patient} said yes. The medicine schedule is saved.",
+  "chat_typed_none": "I couldn't find a medicine name in that. Type one medicine per line, like: Dolo 650 1-0-1 after food 5 days.",
   "alert_setup_refused": "{patient} said no on the setup call. Nadi will not call."
 }

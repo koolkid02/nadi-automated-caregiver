@@ -1226,6 +1226,27 @@ def add_medicine(session: Session, ctx: Ctx) -> tuple[Session, RxTurn]:
     return s, _turn(s, ctx, say)
 
 
+def typed_medicine(position: int, fields: dict[str, Any], ctx: Ctx) -> Medicine:
+    """A caregiver card built from one typed line (plan 02.1-04, D-02), not yet in any session.
+
+    Same checks and same value application as a typed edit (validate_edit, _apply_values), with no pending edit. Every
+    field that fails its check is dropped, so it stays missing and is asked by the doubt policy; nothing is guessed. The
+    values are the sender's own (source caregiver_text), except a name that is near or sound-alike, which is still asked
+    as a closed choice. A line without a usable name is not a medicine (InvalidInput).
+    """
+    med = Medicine(
+        id=f"m{position}",
+        position=position,
+        origin="caregiver",
+        fields={name: FieldState() for name in FIELDS},
+    )
+    values, _errors = validate_edit(fields, med, ctx)
+    if "brand" not in values:
+        raise InvalidInput("Type the medicine name")
+    _apply_values(med, values, "caregiver_text", ctx)
+    return med
+
+
 def remove_medicine(session: Session, medicine_id: str, ctx: Ctx) -> tuple[Session, RxTurn]:
     """Remove a medicine from the list. If it is the one Nadi is on, move on to the next pending one."""
     s = session.model_copy(deep=True)

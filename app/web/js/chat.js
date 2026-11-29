@@ -4,6 +4,8 @@
 // an answer and again in a refetch is drawn once.
 import { onEvent } from "./sse.js";
 
+const MAX_TYPED_CHARS = 1000;
+const TYPED_URL = "/api/chat/typed";
 const REFRESH_EVENTS = ["setup.changed", "call.ended", "schedule.changed"];
 
 function node(tag, className, text) {
@@ -36,7 +38,17 @@ export function mountChat(el) {
   const replies = node("div", "quick-replies");
   const notice = node("p", "notice");
   notice.hidden = true;
-  card.append(thread, samplesRow, replies, notice);
+  // The message box: the sender types the medicines (one per line) when no prescription is open.
+  const compose = node("form", "chat-compose");
+  const box = node("textarea", "chat-input");
+  box.rows = 3;
+  box.maxLength = MAX_TYPED_CHARS;
+  box.setAttribute("aria-label", "Type the medicines");
+  box.placeholder = "Type the medicines, one per line. Example: Dolo 650 1-0-1 after food 5 days";
+  const sendTyped = node("button", "btn btn--primary", "Send");
+  sendTyped.type = "submit";
+  compose.append(box, sendTyped);
+  card.append(thread, samplesRow, replies, compose, notice);
   el.append(card);
 
   let current = null; // the last chat response drawn
@@ -61,6 +73,7 @@ export function mountChat(el) {
   function setBusy(value) {
     busy = value;
     for (const b of card.querySelectorAll("button")) b.disabled = value;
+    box.disabled = value;
   }
 
   async function send(url, body) {
@@ -78,8 +91,16 @@ export function mountChat(el) {
         await refresh();
         return;
       }
+      if (res.status === 422) {
+        // The server's own sentence says what to type instead (a message with no medicine name).
+        const problem = await res.json().catch(() => null);
+        say(problem && typeof problem.detail === "string" ? problem.detail : "Could not send that. Try again.");
+        return;
+      }
       if (!res.ok) throw new Error("chat " + res.status);
-      draw(await res.json());
+      const chat = await res.json();
+      if (url === TYPED_URL) box.value = "";
+      draw(chat);
     } catch (err) {
       console.error(err);
       say("Could not send that. Try again.");
@@ -87,6 +108,12 @@ export function mountChat(el) {
       setBusy(false);
     }
   }
+
+  compose.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = box.value.trim();
+    if (text) send(TYPED_URL, { text });
+  });
 
   function drawSamples(tiles) {
     samplesRow.textContent = "";
@@ -136,6 +163,8 @@ export function mountChat(el) {
     }
     // Samples are offered when there is no chat yet and after the schedule is saved (a new prescription).
     samplesRow.hidden = !(chat.stage === "empty" || chat.stage === "agreed");
+    // Typed medicines start a new prescription: only when none is open (nothing yet, saved, or refused).
+    compose.hidden = !(chat.stage === "empty" || chat.stage === "agreed" || chat.stage === "refused");
     thread.hidden = chat.messages.length === 0 && seen.size === 0;
   }
 

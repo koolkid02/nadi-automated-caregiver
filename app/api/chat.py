@@ -18,6 +18,7 @@ version before anything is saved (409) (T-02.1-01).
 import hashlib
 import logging
 import sqlite3
+import uuid
 from datetime import datetime, timezone
 from typing import Any
 
@@ -26,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api import rx
 from app.api.rx import AnswerIn
+from app.api.rx_upload import TYPED_LINE
 from app.calls.orchestrator import end_call, expire_ringing
 from app.calls.setup import (
     SETUP_KIND,
@@ -43,9 +45,10 @@ from app.clock import format_ist
 from app.db.repo import add_alert, calls_stopped, get_patient, recent_alerts, stop_calls
 from app.refdata.loader import phrase
 from app.rx import store
-from app.rx.machine import FinaliseError, InvalidInput, finalise_rows
+from app.rx.machine import MAX_MEDICINES, FinaliseError, InvalidInput, finalise_rows, new_session, start, typed_medicine
 from app.rx.model import Ctx, RxTurn, Session
 from app.rx.readback import fill, line
+from app.rx.typed import MAX_TYPED_CHARS, parse_medicine, split_medicines
 from app.samples import UnknownSampleError, sample_label
 
 log = logging.getLogger("nadi")
@@ -261,11 +264,13 @@ def chat_view(
     *,
     say: list[Say] | None = None,
     call: dict[str, Any] | None = None,
+    echo: str | None = None,
 ) -> dict[str, Any]:
     """The chat as the page draws it, rebuilt from the database (a reload gives the same chat as a live walk).
 
-    `say` is the turn just produced, shown instead of the rebuilt current question; `call` is a placement result. Neither
-    changes anything stored. Read only: nothing here writes, so a reload never moves the version.
+    `say` is the turn just produced, shown instead of the rebuilt current question; `call` is a placement result; `echo`
+    is the sender's own typed message, shown as the first bubble once (a reload says only "Typed medicines": the text is
+    never stored). None of them changes anything stored. Read only: nothing here writes, so a reload never moves the version.
     """
     state = request.app.state
     expire_ringing(conn, state.bus, state.clock.now())
@@ -301,6 +306,8 @@ def chat_view(
             sender_text = f"Sample prescription: {sample_label(session.sample_id)}"
         except UnknownSampleError:
             pass
+    if session.source == "typed":
+        sender_text = echo or "Typed medicines"
     messages = [_msg(f"{rx_id}:sent", sender_text, lang, who="sender", label=session.provenance_line or None)]
     quick: list[dict[str, Any]] = []
     call_info = call
@@ -350,6 +357,8 @@ def chat_view(
             # The line claims the photo is gone only when the deletion really happened: photo_deleted_at is stamped
             # after the unlink succeeded (or the file was already gone), never from the call's outcome alone.
             phrase_id = "chat_agreed" if row["photo_deleted_at"] is not None else "chat_agreed_pending"
+            if session.source == "typed":
+                phrase_id = "chat_agreed_typed"  # there was never a photo, so the line says nothing about one
             messages.append(_msg(f"{rx_id}:{phrase_id}", line(phrase_id, lang, ctx, patient=name).text, lang))
         if stage == "refused":
             messages.append(_msg(f"{rx_id}:refused", line("chat_refused", lang, ctx, patient=name).text, lang))
@@ -402,10 +411,10 @@ def _require_chat(request: Request, rx_id: str) -> None:
         raise HTTPException(status_code=409, detail="This prescription is not in the chat")
 
 
-async def _after_turn(request: Request, turn: RxTurn) -> dict[str, Any]:
+async def _after_turn(request: Request, turn: RxTurn, echo: str | None = None) -> dict[str, Any]:
     """The chat after a turn: when nothing is left to ask, Nadi places the setup call."""
     call = await place_setup_call(request, turn.prescription_id) if turn.status == "summary" else None
-    return _chat_response(request, turn.prescription_id, say=turn.say, call=call)
+    return _chat_response(request, turn.prescription_id, say=turn.say, call=call, echo=echo)
 
 
 @router.post("/api/chat/sample/{sample_id}")
@@ -413,6 +422,72 @@ async def chat_sample(sample_id: str, request: Request) -> dict[str, Any]:
     """The sender taps a demo sample: it opens in the chat (it keeps its hand-written fixture label)."""
     _, _, turn, _ = rx.start_sample_session(sample_id, request, mode="chat")
     return await _after_turn(request, turn)
+
+
+class TypedIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=MAX_TYPED_CHARS)
+
+
+@router.post("/api/chat/typed")
+async def chat_typed(body: TypedIn, request: Request) -> dict[str, Any]:
+    """The sender types the medicines, one per line, instead of sending a photo (D-02, SETUP-01).
+
+    Every line goes through the same typed-edit checks as a Phase 2 typed correction (app.rx.typed, machine.typed_medicine):
+    the values are the sender's own, a name that is near, a sound-alike or not on the list is still asked, and a missing
+    timing or duration stays missing and is asked. The prescription is created first and earlier open ones are
+    abandoned after (IN-04). The text is only matched, never evaluated, and is not stored.
+    """
+    state = request.app.state
+    rx_id = uuid.uuid4().hex
+    conn = _open(request)
+    try:
+        patient = rx._patient(conn)
+        ctx = rx.build_ctx(request, patient)
+        lang = patient["language"]
+        medicines = []
+        for chunk in split_medicines(body.text, ctx):
+            fields = parse_medicine(chunk, ctx)
+            if "brand" not in fields:
+                continue
+            try:
+                medicines.append(typed_medicine(len(medicines) + 1, fields, ctx))
+            except InvalidInput:
+                continue  # a name the matcher cannot take (for example too long) is not a medicine
+        if not medicines:
+            raise HTTPException(status_code=422, detail=phrase(rx._ref(request), lang, "chat_typed_none"))
+        if len(medicines) > MAX_MEDICINES:
+            raise HTTPException(status_code=422, detail=f"A prescription can have at most {MAX_MEDICINES} medicines")
+        session = new_session(
+            prescription_id=rx_id,
+            lang=lang,
+            source="typed",
+            sample_id=None,
+            provenance_kind="live",
+            provenance_line=TYPED_LINE,
+            cards=[],
+            ctx=ctx,
+            mode="chat",
+        )
+        session, turn = start(session.model_copy(update={"medicines": medicines}), ctx)
+        now_iso = ctx.now.isoformat()
+        store.create_prescription(
+            conn,
+            rx_id=rx_id,
+            patient_id=1,
+            source="typed",
+            sample_id=None,
+            provenance_kind="live",
+            session=session,
+            photo_name=None,
+            now_iso=now_iso,
+        )
+        rx._abandon_open(conn, request, 1, now_iso, keep=rx_id)
+    finally:
+        conn.close()
+    state.bus.publish("setup.changed", {"prescription_id": rx_id})
+    return await _after_turn(request, turn, echo=body.text.strip())
 
 
 @router.post("/api/chat/{rx_id}/answer")

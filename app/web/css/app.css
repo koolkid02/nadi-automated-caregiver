@@ -442,3 +442,17 @@ form { display: flex; flex-direction: column; gap: 12px; }
 .field--doubt { background: #FFF1D6; border-left: 6px solid var(--warn); padding-left: 8px; border-radius: 4px; }
 .tag { display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; }
 .tag--check { background: var(--warn); color: #FFFFFF; }
+
+/* ---------- Typed medicines in the chat (02.1-04) ---------- */
+
+.chat-compose { margin-top: 12px; }
+.chat-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
