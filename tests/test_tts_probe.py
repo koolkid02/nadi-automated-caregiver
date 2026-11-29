@@ -12,6 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.refdata.loader import load_reference_data
 from app.voice import load_voice_config, save_voice_config, speech_key
 from scripts import pregen_audio
 from scripts.probes import probe_tts
@@ -279,6 +280,23 @@ def test_the_demo_lines_are_generated_listed_and_keyed_like_the_app_looks_them_u
     for key, entry in manifest.items():
         assert speech_key(cfg, entry["lang"], entry["text"]) == key
     assert len(list((full / "audio").glob("*.mp3"))) == len(manifest)
+
+
+def test_the_dry_run_generation_set_has_no_chat_phrase_and_every_setup_call_line(tmp_path):
+    from app.rx.demo_walk import setup_call_lines
+
+    full = tmp_path / "full"
+    shutil.copytree("data", full, ignore=shutil.ignore_patterns("audio", "runtime"))
+    fixed, demo = pregen_audio.generation_set(full)
+    assert not [p for p in fixed + demo if p[1].startswith("chat_")], "a chat_ phrase is queued for Bulbul (D-02)"
+    ref = load_reference_data(full)
+    chat_texts = {(lang, t) for lang in ("en", "hi") for pid, t in ref.phrases[lang].items() if pid.startswith("chat_")}
+    assert chat_texts.isdisjoint({(lang, text) for lang, _, text in fixed + demo})
+    queued = {(lang, text) for lang, _, text in fixed + demo}
+    for lang in ("en", "hi"):
+        for text in setup_call_lines(full, lang):
+            assert (lang, text) in queued, f"setup-call line not queued: {lang} {text!r}"
+    assert len(demo) == len({(lang, text) for lang, _, text in demo})
 
 
 def test_pregen_without_a_key_exits_2(data_dir, probes_file, capsys):

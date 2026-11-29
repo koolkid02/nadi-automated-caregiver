@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from app.rx.demo_walk import demo_lines, scripted_choice
+from app.refdata.loader import get_reference_data
+from app.rx.demo_walk import demo_lines, scripted_choice, setup_call_lines
 
 DATA = Path("data")
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
@@ -54,3 +55,61 @@ def test_scripted_choice_follows_the_rx_walk_rule():
     assert scripted_choice(field, {"fields": {"strength": {"value": None}}}).value == "strength:500"
     chosen = scripted_choice(field, card)
     assert chosen.type == "choice" and chosen.medicine_id == "m1" and chosen.source == "tap"
+
+
+# -- the scripted setup call (plan 02.1-07) -------------------------------------------------
+
+PRINTED_PLAN = (
+    "I'll call you at 7:30 for Pan 40, before breakfast; at 8:30 for Dolo 650, after breakfast; "
+    "and at 21:00 for Dolo 650, after dinner."
+)
+
+
+def _template_matchers(lang):
+    phrases = get_reference_data(DATA).phrases[lang]
+    return [re.compile("^" + re.sub(r"\\\{\w+\\\}", "(.+)", re.escape(text)) + "$") for text in phrases.values()]
+
+
+def test_setup_call_lines_open_with_the_automated_assistant_line_and_name_no_medicine_before_the_first_meal():
+    ref = get_reference_data(DATA)
+    lines = setup_call_lines(DATA, "en")
+    assert lines[0] == ref.phrases["en"]["setup_open"]
+    first_meal = lines.index(ref.phrases["en"]["setup_ask_breakfast"])
+    before = " ".join(lines[:first_meal])
+    for brand in ("Dolo", "Pan 40", "Combiflam", "Crocin"):
+        assert brand not in before
+
+
+def test_setup_call_lines_contain_the_printed_plan_line_and_the_agreed_line():
+    ref = get_reference_data(DATA)
+    lines = setup_call_lines(DATA, "en")
+    assert PRINTED_PLAN in lines
+    assert ref.phrases["en"]["setup_agreed"] in lines
+    assert ref.phrases["en"]["setup_ask_yes"] in lines
+    for meal in ("breakfast", "lunch", "dinner", "bedtime"):
+        assert ref.phrases["en"][f"setup_ask_{meal}"] in lines
+
+
+@pytest.mark.parametrize("lang", ["en", "hi"])
+def test_setup_call_lines_are_whole_phrases_with_every_slot_filled_and_none_repeat(lang):
+    lines = setup_call_lines(DATA, lang)
+    assert lines and len(lines) == len(set(lines))
+    assert all("{" not in t and "}" not in t for t in lines)
+    matchers = _template_matchers(lang)
+    for text in lines:
+        assert any(m.match(text) for m in matchers), f"{lang}: {text!r} is not built from a phrases_{lang}.json phrase"
+    assert not any(t.startswith("chat_") for t in lines)
+
+
+def test_hindi_setup_call_lines_are_hindi_and_the_walk_is_deterministic():
+    hi = setup_call_lines(DATA, "hi")
+    assert sum(1 for t in hi if DEVANAGARI.search(t)) > len(hi) // 2
+    assert hi[0] == get_reference_data(DATA).phrases["hi"]["setup_open"]
+    assert setup_call_lines(DATA, "hi") == hi
+
+
+def test_the_setup_call_walk_never_says_a_chat_line():
+    ref = get_reference_data(DATA)
+    for lang in ("en", "hi"):
+        chat = {text for pid, text in ref.phrases[lang].items() if pid.startswith("chat_") and "{" not in text}
+        assert chat.isdisjoint(setup_call_lines(DATA, lang))

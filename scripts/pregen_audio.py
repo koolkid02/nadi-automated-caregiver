@@ -4,8 +4,9 @@ Run it with:
   bash scripts/probes/run.sh scripts/pregen_audio.py --speaker-en priya --speaker-hi ritu
   bash scripts/probes/run.sh scripts/pregen_audio.py --dry-run     (no key needed)
 
-For every fixed phrase (no "{slot}" in it) in English and Hindi, and every line spoken
-on the scripted path through the three samples (app/rx/demo_walk.py demo_lines), it writes
+For every fixed phrase (no "{slot}" in it, and not a chat_ phrase: chat lines are text only) in English and Hindi, and every line spoken
+on the scripted path through the three samples (app/rx/demo_walk.py demo_lines) and on the scripted
+setup call over them (setup_call_lines), it writes
 data/audio/{key}.mp3, where the key is app.voice.speech_key, exactly what the app
 looks up. data/audio/manifest.json is rebuilt from the current phrase set, and any
 mp3 the manifest no longer references is reported as stale. Commit data/audio/ so
@@ -30,7 +31,7 @@ from app.config import Settings, has_sarvam_key
 from app.providers.sarvam.client import SarvamClient, SarvamError, quiet_http_logs
 from app.providers.sarvam.tts import SarvamTTS
 from app.refdata.loader import load_reference_data
-from app.rx.demo_walk import demo_lines
+from app.rx.demo_walk import demo_lines, setup_call_lines
 from app.speech import KEY_RE, committed_audio_path, write_audio_atomic
 from app.voice import LANG_CODES, VoiceConfig, load_voice_config, save_voice_config, speech_key
 from scripts.probes.probe_docai import DEFAULT_PROBES_FILE, write_probe_block
@@ -40,32 +41,35 @@ NO_KEY_MESSAGE = (
 )
 MANIFEST_NAME = "manifest.json"
 DEMO_PHRASE_ID = "demo_line"
+CHAT_PREFIX = "chat_"  # chat lines are text only and never spoken (D-02): no mp3 is made for them
 
 
 def fixed_phrases(data_dir: Path) -> list[tuple[str, str, str]]:
-    """(lang, phrase_id, text) for every phrase that can be spoken without filling a slot."""
+    """(lang, phrase_id, text) for every phrase that can be spoken without filling a slot (never a chat_ line, D-02)."""
     ref = load_reference_data(data_dir)
     return [
         (lang, phrase_id, text)
         for lang in LANG_CODES
         for phrase_id, text in ref.phrases[lang].items()
-        if "{" not in text
+        if "{" not in text and not phrase_id.startswith(CHAT_PREFIX)
     ]
 
 
 def demo_phrases(data_dir: Path, fixed: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
-    """(lang, "demo_line", text) for every line on the scripted sample path that is not already a fixed phrase."""
-    known = {(lang, text) for lang, _, text in fixed}
-    return [
-        (lang, DEMO_PHRASE_ID, text)
-        for lang in LANG_CODES
-        for text in demo_lines(data_dir, lang)
-        if (lang, text) not in known
-    ]
+    """(lang, "demo_line", text) for every line on the scripted sample path and the scripted setup call (plan 02.1-07)
+    that is not already a fixed phrase, each text once."""
+    seen = {(lang, text) for lang, _, text in fixed}
+    phrases: list[tuple[str, str, str]] = []
+    for lang in LANG_CODES:
+        for text in [*demo_lines(data_dir, lang), *setup_call_lines(data_dir, lang)]:
+            if (lang, text) not in seen:
+                seen.add((lang, text))
+                phrases.append((lang, DEMO_PHRASE_ID, text))
+    return phrases
 
 
 def generation_set(data_dir: Path) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
-    """(fixed phrases, demo lines): together, everything a no-key judge can hear in Bulbul."""
+    """(fixed phrases, demo and setup-call lines): together, everything a no-key judge can hear in Bulbul."""
     fixed = fixed_phrases(data_dir)
     return fixed, demo_phrases(data_dir, fixed)
 
@@ -202,7 +206,7 @@ def main(argv: list[str] | None = None, *, transport: Any = None) -> int:
     audio_dir = data_dir / "audio"
 
     if args.dry_run:
-        for title, group in (("Fixed phrases", fixed), ("Demo lines (scripted sample path)", demo)):
+        for title, group in (("Fixed phrases", fixed), ("Demo lines (scripted sample path and setup call)", demo)):
             print(f"== {title}: {len(group)}")
             for lang, phrase_id, text in group:
                 key = speech_key(voice, lang, text)

@@ -12,7 +12,7 @@ import pytest
 from PIL import Image
 
 from app.refdata.loader import get_reference_data
-from app.rx.demo_walk import demo_lines
+from app.rx.demo_walk import demo_lines, setup_call_lines
 from app.samples import HAND_WRITTEN_LABEL, SAMPLES, fixture_path, image_path, normalize_fixture
 from app.voice import load_voice_config, speech_key
 
@@ -32,7 +32,7 @@ def fixed_phrases():
         (lang, pid, text)
         for lang in ("en", "hi")
         for pid, text in ref.phrases[lang].items()
-        if "{" not in text
+        if "{" not in text and not pid.startswith("chat_")  # chat lines are text only (D-02): no mp3
     ]
 
 
@@ -95,6 +95,28 @@ def test_every_demo_line_has_a_committed_mp3_once_pregenerated():
     assert broken == []
     if missing:
         pytest.skip(f"no mp3 yet for {len(missing)} demo line(s): {PREGEN_STEP}")
+
+
+def test_every_setup_call_line_has_a_committed_mp3_once_pregenerated():
+    """Every line of the scripted setup call over the three samples in en and hi (plan 02.1-07), once pregenerated."""
+    phrases = [(lang, "demo_line", text) for lang in ("en", "hi") for text in setup_call_lines(DATA, lang)]
+    if not phrases:
+        pytest.skip("no sample fixtures to walk")
+    missing, broken = _mp3_problems(phrases)
+    assert broken == []
+    if missing:
+        pytest.skip(f"no mp3 yet for {len(missing)} setup-call line(s): {PREGEN_STEP}")
+
+
+def test_no_chat_line_has_a_committed_mp3():
+    """D-02: a chat line is text only, so no manifest entry may carry a chat_ phrase text."""
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    ref = get_reference_data(DATA)
+    chat_texts = {
+        (lang, text) for lang in ("en", "hi") for pid, text in ref.phrases[lang].items() if pid.startswith("chat_")
+    }
+    spoken = {(entry["lang"], entry["text"]) for entry in manifest.values()}
+    assert spoken.isdisjoint(chat_texts)
 
 
 def test_the_manifest_describes_exactly_the_pinned_voice():
