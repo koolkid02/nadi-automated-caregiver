@@ -71,7 +71,6 @@ log = logging.getLogger("nadi")
 router = APIRouter()
 
 MAX_OPTION_CHARS = 40
-SAVE_FAILED = "The schedule could not be saved. The prescription is still waiting."
 BAD_STATE = "This prescription is not waiting for the setup call"
 CALL_IN_PROGRESS = "Wait until the call ends"
 LAST_MEDICINE = "Keep at least one medicine. To start again, send a new prescription."
@@ -338,7 +337,9 @@ def chat_view(
     name = patient["name"]
     setup = _latest_setup(conn, rx_id)
     open_call = setup is not None and setup["call_state"] in ("ringing", "active")
-    meals_told = setup is not None and len(setup["state"].meals) == len(MEALS)
+    meals_told = (
+        setup is not None and setup["call_outcome"] != "setup_failed" and len(setup["state"].meals) == len(MEALS)
+    )
     if row["status"] == "abandoned" and not (setup is not None and setup["state"].outcome == "refused"):
         return _empty(request, conn)  # an abandoned prescription is shown only to say the patient refused
     plan_text = (
@@ -797,12 +798,21 @@ def _apply_setup_step(
             store.finalise(conn, rx_id, rows, now_iso)
         except (FinaliseError, store.RxStoreError) as exc:
             log.warning("setup call could not save the schedule: %s", type(exc).__name__)
-            conn.execute("UPDATE setup_calls SET outcome = 'setup_failed' WHERE call_id = ?", (call_id,))
+            # Nothing was saved, so the stored state must not say "agreed" (the Setup card and the chat read it), and
+            # the patient hears the failure line instead of an error.
+            failed = new.model_copy(update={"outcome": None})
+            turn = SetupTurn(say=[line("setup_failed", new.lang, ctx)], ended=True)
+            conn.execute(
+                "UPDATE setup_calls SET state_json = ?, outcome = 'setup_failed' WHERE call_id = ?",
+                (failed.model_dump_json(), call_id),
+            )
+            intent, source, text = heard
+            _call_turn_rows(conn, call_id, turn.say, intent, text, now_iso, source)
             end_call(conn, call_id, "setup_failed", now, ("active",))
             conn.commit()
             state.bus.publish("call.ended", {"call_id": call_id, "outcome": "setup_failed"})
             state.bus.publish("setup.changed", {"prescription_id": rx_id})
-            raise HTTPException(status_code=409, detail=SAVE_FAILED) from None
+            return _turn_out(call_id, turn, version)
         conn.execute(
             "UPDATE patients SET breakfast = ?, lunch = ?, dinner = ?, bedtime = ?, updated_at = ? WHERE id = 1",
             (*(new.meals[meal] for meal in MEALS), now_iso),
@@ -1047,6 +1057,12 @@ def setup_status(conn: sqlite3.Connection) -> dict[str, Any]:
     outcome = setup["state"].outcome
     if setup["call_state"] in ("ringing", "active"):
         out.update(status="calling", label=f"Nadi is calling {name}", at_label=_at_label(setup["call_at"]))
+    elif setup["call_outcome"] == "setup_failed":
+        out.update(
+            status="setup_failed",
+            label=f"{name} said yes, but Nadi could not save the schedule. Nothing is saved.",
+            at_label=_at_label(setup["call_ended_at"]),
+        )
     elif outcome == "agreed":
         out.update(status="agreed", label=f"{name} said yes. The schedule is saved.", at_label=_at_label(setup["call_ended_at"]))
     elif outcome == "refused":

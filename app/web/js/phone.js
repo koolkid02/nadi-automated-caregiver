@@ -537,7 +537,7 @@ function onCallEnded(data) {
   if (current.state === "ended") return; // this screen already finished it
   if (current.state === "active" && data.outcome === "replied") return;
   // A setup call's own reply already showed how it ended on this screen.
-  if (current.state === "active" && ["agreed", "refused", "not_now"].includes(data.outcome)) return;
+  if (current.state === "active" && ["agreed", "refused", "not_now", "setup_failed"].includes(data.outcome)) return;
   renderEnded(data.outcome === "no_answer" ? "Missed call" : "Call ended");
 }
 

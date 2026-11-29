@@ -4,6 +4,8 @@ Demo mode, the app clock at Sat 28 Nov 2026 15:00 IST, a saved profile with call
 is spoken or typed, and no provider is called.
 """
 
+import json
+
 import pytest
 
 from tests.conftest import RX_PROFILE
@@ -331,12 +333,19 @@ def test_a_failed_save_at_yes_ends_the_call_and_keeps_the_prescription_and_its_p
 
     monkeypatch.setattr("app.api.chat.finalise_rows", boom)
     res = reply(client, call_id, "yes", turn["version"])
-    assert res.status_code == 409
+    assert res.status_code == 200, res.text  # the patient is told, not shown an error
+    told = res.json()
+    assert told["ended"] is True and [s["phrase_id"] for s in told["say"]] == ["setup_failed"]
+    assert told["say"][0]["text"].startswith("Sorry, I couldn't save the plan")
 
     conn = connect(rx_env.db_path)
     try:
         call = conn.execute("SELECT state, outcome FROM calls WHERE id = ?", (call_id,)).fetchone()
         assert (call["state"], call["outcome"]) == ("ended", "setup_failed")
+        stored = conn.execute("SELECT state_json, outcome FROM setup_calls WHERE call_id = ?", (call_id,)).fetchone()
+        assert stored["outcome"] == "setup_failed" and json.loads(stored["state_json"])["outcome"] is None  # never "agreed"
+        spoken = conn.execute("SELECT phrase_id FROM call_turns WHERE call_id = ? AND speaker = 'nadi'", (call_id,)).fetchall()
+        assert spoken[-1]["phrase_id"] == "setup_failed"
         rx = conn.execute("SELECT status, photo_deleted_at FROM prescriptions WHERE id = ?", (rx_id,)).fetchone()
         assert rx["status"] == "confirming" and rx["photo_deleted_at"] is None
         assert conn.execute("SELECT COUNT(*) FROM medicines").fetchone()[0] == 0
@@ -346,6 +355,10 @@ def test_a_failed_save_at_yes_ends_the_call_and_keeps_the_prescription_and_its_p
         conn.close()
     assert client.get(f"/api/rx/{rx_id}/photo").status_code == 200
     assert client.get("/api/schedule/upcoming").json()["groups"] == []
+    status = client.get("/api/setup/status").json()
+    assert status["status"] == "setup_failed" and "schedule is saved" not in status["label"]
+    assert "Nothing is saved" in status["label"]
     state = client.get("/api/chat/state").json()
     assert state["stage"] == "ready" and [r["kind"] for r in state["quick_replies"]] == ["call"]
+    assert state["plan_message"] is None
     assert not any("schedule is saved" in m["text"] for m in state["messages"])
