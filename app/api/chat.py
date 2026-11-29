@@ -16,6 +16,7 @@ version before anything is saved (409) (T-02.1-01).
 """
 
 import hashlib
+import json
 import logging
 import sqlite3
 import uuid
@@ -26,7 +27,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api import rx
+from app.api import rx, rx_upload
 from app.api.rx import AnswerIn
 from app.api.rx_edit import EditIn, VersionIn, add_turn, edit_turn, remove_turn
 from app.api.rx_upload import TYPED_LINE
@@ -446,6 +447,108 @@ async def chat_sample(sample_id: str, request: Request) -> dict[str, Any]:
     """The sender taps a demo sample: it opens in the chat (it keeps its hand-written fixture label)."""
     _, _, turn, _ = rx.start_sample_session(sample_id, request, mode="chat")
     return await _after_turn(request, turn)
+
+
+def _blank(stage: str, rx_id: str | None, messages: list[dict[str, Any]], quick: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """A chat with no readable prescription yet: the photo is being read, could not be read, or was not taken."""
+    return {
+        "stage": stage,
+        "prescription_id": rx_id,
+        "version": None,
+        "messages": messages,
+        "quick_replies": quick or [],
+        "call": None,
+        "plan_message": None,
+        "medicines": [],
+        "edit_medicine_id": None,
+    }
+
+
+async def _convert_to_chat(request: Request, rx_id: str) -> RxTurn | None:
+    """Open a freshly read prescription (a demo sample or a read photo) in the chat, once.
+
+    Only a version-0 Phase 2 session whose medicines are all still pending is converted: mode chat, then the chat's
+    own opening (what was found, and the doubtful items only). The save checks the version, so a second poll or a
+    second tab that lost the race changes nothing and gets None (it then just shows the chat as saved).
+    """
+    conn = _open(request)
+    try:
+        row = rx._row(conn, rx_id)
+        session = store.load_session(conn, rx_id)
+        patient = get_patient(conn)
+        if row["status"] != "confirming" or session is None or patient is None:
+            return None
+        if session.mode == "chat" or session.version != 0 or any(m.status != "pending" for m in session.medicines):
+            return None
+        ctx = rx.build_ctx(request, patient)
+        converted, turn = start(session.model_copy(update={"mode": "chat"}), ctx)
+        if not store.save_session(conn, rx_id, converted, 0, ctx.now.isoformat()):
+            return None
+        return turn.model_copy(update={"version": 1})
+    finally:
+        conn.close()
+
+
+@router.post("/api/chat/upload")
+async def chat_upload(request: Request) -> dict[str, Any]:
+    """The sender sends a prescription photo in the chat (D-02, SETUP-01).
+
+    The Phase 2 upload runs unchanged (its size, type and pixel limits, the no-key answer of D-11 that never fakes a
+    reading and stores nothing, the one Document AI job with its 90 s limit). Only its answer is mapped to the chat: no key
+    says so as a Nadi line, an exact recorded sample opens as a chat-mode sample, and a live photo is "reading"
+    until GET /api/chat/{id}/extraction says it is done.
+    """
+    answer = await rx_upload.upload(request)
+    body = json.loads(answer.body)
+    status = body.get("status")
+    if status == "demo":
+        conn = _open(request)
+        try:
+            lang = (get_patient(conn) or {"language": "en"})["language"]
+        finally:
+            conn.close()
+        # A fresh id each time, so sending a second photo says it again.
+        return _blank("empty", None, [_msg(f"demo:{uuid.uuid4().hex[:8]}", body["message"], lang)])
+    if status == "sample":
+        rx_id = body["turn"]["prescription_id"]
+        turn = await _convert_to_chat(request, rx_id)
+        if turn is None:
+            return _chat_response(request, rx_id)
+        return await _after_turn(request, turn)
+    rx_id = body["prescription_id"]
+    conn = _open(request)
+    try:
+        lang = (get_patient(conn) or {"language": "en"})["language"]
+    finally:
+        conn.close()
+    return _blank("reading", rx_id, [_msg(f"{rx_id}:reading", s["text"], s["lang"] or lang) for s in body["say"]])
+
+
+@router.get("/api/chat/{rx_id}/extraction")
+async def chat_extraction(rx_id: str, request: Request) -> dict[str, Any]:
+    """Where the reading of the photo is, as the chat draws it: {state, elapsed_s, prescription_id, chat}.
+
+    `chat` is None while it runs; once done the prescription is converted to chat mode (opening it with what was found)
+    and Nadi places the setup call if nothing is in doubt; a failed reading carries Nadi's line and the two quick
+    replies Retake photo and Type the medicines. A poll after the conversion just shows the chat as it is.
+    """
+    rx_id = rx._check(rx_id)
+    out = await rx_upload.extraction(rx_id, request)
+    state = out["state"]
+    head = {"state": state, "elapsed_s": out["elapsed_s"], "prescription_id": rx_id, "chat": None}
+    if state == "running":
+        return head
+    if state == "failed":
+        lang = out["say"][0]["lang"] if out["say"] else "en"
+        messages = [_msg(f"{rx_id}:failed", s["text"], s["lang"] or lang) for s in out["say"]]
+        quick = [{"kind": o["id"], "id": o["id"], "label": o["label"], "medicine_id": None} for o in out["options"]]
+        return {**head, "chat": _blank("failed", rx_id, messages, quick)}
+    if state == "abandoned":
+        return {**head, "chat": _chat_response(request, None)}
+    turn = await _convert_to_chat(request, rx_id)
+    if turn is not None:
+        return {**head, "chat": await _after_turn(request, turn)}
+    return {**head, "chat": _chat_response(request, rx_id)}
 
 
 class TypedIn(BaseModel):

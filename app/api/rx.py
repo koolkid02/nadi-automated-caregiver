@@ -56,6 +56,7 @@ UNREADABLE_MESSAGE = "The recorded fixture file could not be read"
 NEEDS_PROFILE = "Save the patient profile first"
 MEDICINE_ID_RE = re.compile(r"^m[0-9]{1,3}$")
 STALE_MESSAGE = "This screen is out of date — reload to continue"
+CHAT_ONLY = "This prescription is set up in the chat. Nadi saves it when the patient says yes on the setup call."
 MAX_ANSWER_CHARS = 200
 
 
@@ -474,6 +475,10 @@ async def confirm(rx_id: str, body: ConfirmIn, request: Request) -> RxTurn:
         if row["status"] != "confirming":
             raise HTTPException(status_code=409, detail="This prescription is not being confirmed")
         session = store.load_session(conn, rx_id)
+        if session is not None and session.mode == "chat":
+            # One setup path (Phase 2.1): a chat prescription is saved only by the patient's Yes on the setup call, which
+            # also holds the call consent and the meal times. Saving it here would skip both.
+            raise HTTPException(status_code=409, detail=CHAT_ONLY)
         if session is None or session.version != body.expected_version:
             raise HTTPException(status_code=409, detail=STALE_MESSAGE)
         if session.awaiting.kind != "summary":

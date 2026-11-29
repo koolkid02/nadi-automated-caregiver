@@ -12,6 +12,9 @@ const WAIT_FOR_CALL = "Wait until the call ends"; // the server's own answer to 
 // Where "Change something" is offered: while a doubt is open, or once nothing is open and before the call is taken.
 const CHANGE_STAGES = ["doubts", "ready", "not_now", "no_answer"];
 const REFRESH_EVENTS = ["setup.changed", "call.ended", "schedule.changed"];
+const UPLOAD_URL = "/api/chat/upload";
+const POLL_MS = 2500; // the photo is read in the background: ask every 2-3 s (D-10)
+const WORKING_LABEL = "Reading your prescription…";
 
 function node(tag, className, text) {
   const n = document.createElement(tag);
@@ -39,8 +42,18 @@ export function mountChat(el) {
   card.append(node("h2", "", "Chat"));
   const thread = node("div", "chat-thread");
   thread.setAttribute("aria-live", "polite");
-  const samplesRow = node("div", "quick-replies");
-  const replies = node("div", "quick-replies");
+  const samplesRow = node("div", "chat-actions");
+  // A photo of the prescription: the file input is hidden, the button opens the camera or the gallery.
+  const photoInput = node("input");
+  photoInput.type = "file";
+  photoInput.accept = "image/*";
+  photoInput.setAttribute("capture", "environment");
+  photoInput.hidden = true;
+  photoInput.setAttribute("aria-label", "Prescription photo");
+  const reading = node("p", "chat-reading", "");
+  reading.hidden = true;
+  reading.setAttribute("aria-live", "polite");
+  const replies = node("div", "chat-actions");
   const notice = node("p", "notice");
   notice.hidden = true;
   // The message box: the sender types the medicines (one per line) when no prescription is open.
@@ -53,10 +66,10 @@ export function mountChat(el) {
   const sendTyped = node("button", "btn btn--primary", "Send");
   sendTyped.type = "submit";
   compose.append(box, sendTyped);
-  const changeRow = node("div", "quick-replies");
+  const changeRow = node("div", "chat-actions");
   const panel = node("div", "chat-change");
   panel.hidden = true;
-  card.append(thread, samplesRow, replies, compose, changeRow, panel, notice);
+  card.append(thread, reading, samplesRow, photoInput, replies, compose, changeRow, panel, notice);
   el.append(card);
 
   let current = null; // the last chat response drawn
@@ -66,6 +79,9 @@ export function mountChat(el) {
   let editing = null; // the medicine id whose editor is open
   let removing = null; // the medicine id whose Really remove? is showing
   let panelKey = "";
+  let pollTimer = null;
+  let pollToken = 0; // a newer photo (or a reload resume) takes over from an older poll
+  let photoUrl = null; // the object URL of the photo bubble, revoked when the bubble goes
 
   function say(text) {
     notice.textContent = text;
@@ -73,7 +89,7 @@ export function mountChat(el) {
   }
 
   function bubble(message) {
-    const row = node("div", "chat-line chat-line--" + (message.who === "sender" ? "sender" : "nadi"));
+    const row = node("div", "chat-msg chat-msg--" + (message.who === "sender" ? "me" : "nadi"));
     row.append(node("p", "hint", message.who === "sender" ? "You" : "Nadi"));
     const text = node("p", "caption", message.text);
     if (message.lang) text.lang = message.lang;
@@ -230,7 +246,7 @@ export function mountChat(el) {
           ),
         );
       } else {
-        const actions = node("div", "quick-replies");
+        const actions = node("div", "chat-actions");
         if (!medicine.locked) {
           actions.append(
             button("Edit", "btn--ghost", () => {
@@ -266,6 +282,7 @@ export function mountChat(el) {
 
   function drawSamples(tiles) {
     samplesRow.textContent = "";
+    samplesRow.append(button("Send a photo", "btn--primary", () => photoInput.click()));
     for (const tile of tiles) {
       if (!tile.has_fixture) continue;
       samplesRow.append(
@@ -284,15 +301,21 @@ export function mountChat(el) {
     }
   }
 
-  function draw(chat) {
-    if (current && chat.prescription_id !== current.prescription_id) {
-      thread.textContent = "";
-      seen.clear();
-      panelOpen = false;
-      editing = null;
-      removing = null;
-      panelKey = "";
+  function newThread() {
+    thread.textContent = "";
+    seen.clear();
+    panelOpen = false;
+    editing = null;
+    removing = null;
+    panelKey = "";
+    if (photoUrl) {
+      URL.revokeObjectURL(photoUrl);
+      photoUrl = null;
     }
+  }
+
+  function draw(chat) {
+    if (current && chat.prescription_id !== current.prescription_id) newThread();
     for (const message of chat.messages) {
       if (seen.has(message.id)) continue;
       seen.add(message.id);
@@ -304,6 +327,8 @@ export function mountChat(el) {
       replies.append(
         button(reply.label, "btn--primary", () => {
           if (reply.kind === "call") send("/api/chat/" + chat.prescription_id + "/call");
+          else if (reply.kind === "retake") photoInput.click();
+          else if (reply.kind === "type") box.focus();
           else
             send("/api/chat/" + chat.prescription_id + "/answer", {
               type: "choice",
@@ -316,9 +341,12 @@ export function mountChat(el) {
     }
     // Samples are offered when there is no chat yet and after the schedule is saved (a new prescription).
     samplesRow.hidden = !(chat.stage === "empty" || chat.stage === "agreed");
+    if (chat.stage !== "reading") hideReading();
     // Typed medicines start a new prescription: only when none is open (nothing yet, saved, or refused). While a doubt
     // is open the same box answers it.
-    const typedMedicines = chat.stage === "empty" || chat.stage === "agreed" || chat.stage === "refused";
+    // After a photo Nadi could not read, the box is open so the sender can type the medicines instead.
+    const typedMedicines =
+      chat.stage === "empty" || chat.stage === "agreed" || chat.stage === "refused" || chat.stage === "failed";
     compose.hidden = !(typedMedicines || answering(chat));
     box.maxLength = typedMedicines ? MAX_TYPED_CHARS : MAX_ANSWER_CHARS;
     const label = typedMedicines ? "Type the medicines" : "Type your answer";
@@ -330,9 +358,112 @@ export function mountChat(el) {
     thread.hidden = chat.messages.length === 0 && seen.size === 0;
   }
 
+  function showReading(elapsed) {
+    reading.hidden = false;
+    reading.textContent = WORKING_LABEL + " " + Math.round(elapsed || 0) + " s";
+  }
+
+  function hideReading() {
+    reading.hidden = true;
+    reading.textContent = "";
+  }
+
+  // The sender's photo, shown as their own bubble from the file they chose (never from a server string).
+  function addPhotoBubble(file) {
+    const row = node("div", "chat-msg chat-msg--me");
+    row.append(node("p", "hint", "You"));
+    const img = node("img", "chat-photo");
+    img.alt = "The prescription photo you sent";
+    photoUrl = URL.createObjectURL(file);
+    img.src = photoUrl;
+    row.append(img);
+    thread.append(row);
+  }
+
+  // The reading runs in the background on the server: ask every 2.5 s until it is done, failed or given up.
+  function poll(rxId, token) {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(async () => {
+      if (token !== pollToken) return;
+      try {
+        const res = await fetch("/api/chat/" + encodeURIComponent(rxId) + "/extraction");
+        if (token !== pollToken) return;
+        const body = await readJson(res);
+        if (body.state === "running") {
+          showReading(body.elapsed_s);
+          poll(rxId, token);
+          return;
+        }
+        pollToken += 1; // settled: nothing left to poll
+        if (body.chat) draw(body.chat);
+      } catch (err) {
+        console.error(err);
+        say("Could not check the reading. Trying again.");
+        poll(rxId, token);
+      }
+    }, POLL_MS);
+  }
+
+  async function sendPhoto(file) {
+    if (busy || !file) return;
+    setBusy(true);
+    say("");
+    pollToken += 1;
+    const token = pollToken;
+    try {
+      const form = new FormData();
+      form.append("photo", file, file.name || "prescription.jpg");
+      const res = await fetch(UPLOAD_URL, { method: "POST", body: form });
+      if (!res.ok) {
+        const problem = await res.json().catch(() => null);
+        say(problem && typeof problem.detail === "string" ? problem.detail : "Could not send that photo. Try again.");
+        return;
+      }
+      const chat = await res.json();
+      if (chat.stage === "reading") {
+        draw({ ...chat, messages: [] }); // opens this prescription's thread (and clears an older one)
+        addPhotoBubble(file);
+        draw(chat);
+        showReading(0);
+        poll(chat.prescription_id, token);
+      } else {
+        draw(chat); // no key (Nadi says so), or an exact recorded sample opened in the chat
+      }
+    } catch (err) {
+      console.error(err);
+      say("Could not send that photo. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  photoInput.addEventListener("change", () => {
+    const file = photoInput.files && photoInput.files[0];
+    photoInput.value = ""; // choosing the same photo again must still fire
+    sendPhoto(file);
+  });
+
+  // After a reload the reading may still be running (or have failed): pick it up where it is.
+  async function resume() {
+    try {
+      const res = await fetch("/api/rx/active");
+      if (res.status !== 200) return;
+      const active = await res.json();
+      if (active && (active.status === "extracting" || active.status === "failed") && active.prescription_id) {
+        pollToken += 1;
+        poll(active.prescription_id, pollToken);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
   async function refresh() {
     try {
-      draw(await readJson(await fetch("/api/chat/state")));
+      const chat = await readJson(await fetch("/api/chat/state"));
+      // A photo being read, or one that could not be read, is not a saved chat yet: a refetch must not wipe it.
+      if (chat.stage === "empty" && current && (current.stage === "reading" || current.stage === "failed")) return;
+      draw(chat);
     } catch (err) {
       console.error(err);
       say("Could not load the chat.");
@@ -340,7 +471,10 @@ export function mountChat(el) {
   }
 
   for (const type of REFRESH_EVENTS) onEvent(type, refresh);
+  drawSamples([]); // the photo button does not wait for the samples
   loadSamples();
-  refresh();
+  refresh().then(() => {
+    if (current && current.stage === "empty") resume();
+  });
   return { refresh };
 }
