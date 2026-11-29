@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Reminder Calls & Alerts
 status: executing
-stopped_at: Completed 03-03-PLAN.md
-last_updated: "2026-11-29T18:37:10.284Z"
+stopped_at: Completed 03-04-PLAN.md
+last_updated: "2026-11-29T19:08:38.169Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: 437f0b6efd1d4d45d8bf8aaa15880ddd2aadd65f
+state_head: 09322027bafa96c63ada3539d058d0ee46f37f9e
 progress:
-  total_phases: 5
+  total_phases: 6
   completed_phases: 0
-  total_plans: 35
-  completed_plans: 30
+  total_plans: 34
+  completed_plans: 31
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 03 (Reminder Calls & Alerts) — EXECUTING
-Plan: 4 of 8
+Plan: 5 of 8
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 03 execution started
 
@@ -95,6 +95,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P01 | 11 min | 2 tasks | 13 files |
 | Phase 03 P02 | 22 min | 2 tasks | 9 files |
 | Phase 03 P03 | interrupted, 3 sessions | 3 tasks | 8 files |
+| Phase 03 P04 | one session | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -173,6 +174,7 @@ Recent decisions affecting current work:
 - [Phase 03]: A reply with a warning word and a stop phrase has one 'stopped' call outcome with both alerts; a stop is cleared only by demo reset (D-P3)
 - [Phase 03]: 03-03: warnings and stop_calls alerts always visible and acknowledgeable without caregiver-view consent; missed_doses, its toast text and old setup_refused rows need the consent (D-P1, D-P6)
 - [Phase 03]: 03-03: uncalled ring groups never count toward the missed streak (miss, Not called, miss raises one alert; miss then Not called raises none)
+- [Phase 03]: D-P6 applied: a setup-call No and 'stop calling me' on the setup call are Not now; calls stop only from a dose or test call, only demo reset clears the stop
 
 ### Pending Todos
 
@@ -201,6 +203,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T18:37:10.018Z
-Stopped at: Completed 03-03-PLAN.md
+Last session: 2026-11-29T19:08:37.900Z
+Stopped at: Completed 03-04-PLAN.md
 Resume file: None
