@@ -1,25 +1,96 @@
 {
-  "_meta": {"review": "not native-reviewed; completed in Phase 3"},
+  "_meta": {
+    "review": "not native-reviewed; completed in Phase 3. Only phrases that name the symptom: a bare word that also names a medicine context (such as 'blood' alone) is left out. Matched as whole-word runs after the same normalisation as the call replies, with no negation filter on purpose: a false alarm is the safe error."
+  },
   "categories": {
     "breathing": {
-      "en": ["breathing trouble", "can't breathe", "short of breath"],
-      "hi": ["saans nahi aa rahi", "सांस लेने में दिक्कत"]
+      "en": [
+        "breathing trouble",
+        "can't breathe",
+        "short of breath",
+        "trouble breathing",
+        "difficulty breathing",
+        "hard to breathe",
+        "cannot breathe",
+        "cant breathe",
+        "breathless",
+        "breathing difficulty"
+      ],
+      "hi": [
+        "saans nahi aa rahi",
+        "सांस लेने में दिक्कत",
+        "saans phool rahi",
+        "saans phool raha",
+        "saans lene mein dikkat",
+        "saans lene me dikkat",
+        "सांस फूल रही",
+        "सांस फूल रहा",
+        "सांस नहीं आ रही"
+      ]
     },
     "chest_pain": {
-      "en": ["chest pain"],
-      "hi": ["seene mein dard", "छाती में दर्द"]
+      "en": [
+        "chest pain",
+        "chest hurts",
+        "pain in my chest",
+        "chest is paining"
+      ],
+      "hi": [
+        "seene mein dard",
+        "छाती में दर्द",
+        "chhati mein dard",
+        "chhaati mein dard",
+        "seene me dard",
+        "सीने में दर्द"
+      ]
     },
     "swelling": {
-      "en": ["swelling"],
-      "hi": ["sujan", "सूजन"]
+      "en": [
+        "swelling",
+        "swollen"
+      ],
+      "hi": [
+        "sujan",
+        "सूजन",
+        "soojan",
+        "sooj gaya",
+        "सूजा",
+        "सूज गया"
+      ]
     },
     "bleeding": {
-      "en": ["bleeding"],
-      "hi": ["khoon", "खून"]
+      "en": [
+        "bleeding",
+        "bleed",
+        "blood coming",
+        "blood is coming"
+      ],
+      "hi": [
+        "khoon",
+        "खून",
+        "khoon aa raha",
+        "khoon aa rahi",
+        "खून आ रहा",
+        "खून आ रही"
+      ]
     },
     "fainting": {
-      "en": ["fainted", "fainting", "passed out"],
-      "hi": ["behosh", "बेहोश"]
+      "en": [
+        "fainted",
+        "fainting",
+        "passed out",
+        "faint",
+        "blacked out"
+      ],
+      "hi": [
+        "behosh",
+        "बेहोश",
+        "chakkar aa gaya",
+        "chakkar aa raha",
+        "behosh ho gaya",
+        "बेहोश हो गया",
+        "चक्कर"
+      ]
     }
   }
 }

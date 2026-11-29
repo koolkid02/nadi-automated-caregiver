@@ -22,9 +22,10 @@ from starlette.datastructures import UploadFile
 from app.api.calls import _call_row, _expire, _open, _ref, _voiced
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.api.rx import MAX_ANSWER_CHARS
-from app.calls import dose, dose_store
+from app.calls import dose, dose_store, safety
 from app.calls.orchestrator import end_call
 from app.calls.turns import Say, TurnOut
+from app.db.repo import get_patient
 from app.providers.base import ProviderUnavailable
 from app.providers.sarvam.client import SarvamError
 from app.refdata.loader import ReferenceData, phrase
@@ -272,7 +273,12 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
     if unavailable or heard is None or len(heard) > MAX_ANSWER_CHARS:
         return await _voice_note(request, call_id, "voice_demo" if unavailable else "voice_failed")
 
-    meaning = dose.dose_meaning(heard, ref)
+    # Safety first (D-04, D-05): a warning word, then a stop phrase, then the meaning of the reply. The single outcome is
+    # decided before anything is written. A stop wins for the call (it must end every call) and the warning is never
+    # dropped: its 108 line is said first and its alert is written in the same transaction.
+    warning = dose.find_warning(heard, ref) is not None
+    stop = dose.wants_stop(heard, ref)
+    meaning = "stopped" if stop else "warning" if warning else dose.dose_meaning(heard, ref)
     conn = _open(request)
     try:
         _active_dose_call(request, conn, call_id)  # the call may have ended while it was transcribed
@@ -280,11 +286,11 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
         if version != expected_version:
             raise HTTPException(status_code=409, detail=MOVED_ON)
         now = state.clock.now()
+        events: Events = []
         if meaning == "unclear":
             says = dose.ask_again(_unclear_run(conn, call_id) + 1, lang, ref)
             _write_turns(conn, call_id, ("unclear", "stt", None), says, now.isoformat(timespec="microseconds"))
             conn.commit()
-            events: Events = []
             turn = TurnOut(
                 call_id=call_id,
                 state="active",
@@ -295,6 +301,20 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
                 options=dose.options(lang),
                 version=version + 1,
             )
+        elif meaning in ("stopped", "warning"):
+            patient = get_patient(conn) or {"name": "", "language": lang}
+            says = dose.safety_lines(warning, stop, lang, ref)
+
+            def write_safety(now_iso: str) -> Events:
+                written: Events = []
+                if warning:
+                    written += safety.raise_warning(conn, ref, patient, now_iso)
+                if stop:
+                    written += safety.stop_all(conn, ref, patient, now_iso)
+                return written
+
+            events = _conclude(conn, call_id, meaning, ("stop" if stop else "warning", "stt", None), says, now, ref, write_safety)
+            turn = _ended_turn(call_id, says, version + 1)
         else:
             says = dose.closing(meaning, row["attempt_no"], lang, ref)
             events = _conclude(conn, call_id, meaning, (meaning, "stt", None), says, now, ref)

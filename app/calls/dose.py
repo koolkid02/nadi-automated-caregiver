@@ -200,9 +200,44 @@ def dose_meaning(text: str, ref: ReferenceData) -> str:
     return "unclear"
 
 
+def find_warning(text: str, ref: ReferenceData) -> str | None:
+    """The warning category (breathing, chest_pain, swelling, bleeding, fainting) named in the words, else None.
+
+    Both languages and scripts, token runs only. There is no negation filter on purpose: "no chest pain" still warns,
+    because a false alarm is the safe error (D-04). Only the category is returned; the words are never stored.
+    """
+    spoken = _tokens(text or "")
+    if not spoken:
+        return None
+    for category, by_lang in ref.warning_words["categories"].items():
+        if any(_has(spoken, words) for words in by_lang.values()):
+            return str(category)
+    return None
+
+
+def wants_stop(text: str, ref: ReferenceData) -> bool:
+    """True only for an exact stop phrase ("stop calling me", "band karo"), never fuzzy, and never when the same reply
+    also asks to be called later ("call mat karo, baad mein" is Not yet): a stop is permanent until demo reset (D-05)."""
+    spoken = _tokens(text or "")
+    if not spoken or not _has(spoken, _intent_phrases(ref, "stop_calls")):
+        return False
+    return not _later(spoken, ref)
+
+
 def ask_again(unclear_count: int, lang: str, ref: ReferenceData) -> list[Say]:
     """The medicine question once more; from the second unclear reply the taps are pointed out too (CALL-10)."""
     lines = [_say(ref, lang, "dose_ask_again")]
     if unclear_count >= 2:
         lines.append(_say(ref, lang, "dose_tap_hint"))
+    return lines
+
+
+def safety_lines(warning: bool, stop: bool, lang: str, ref: ReferenceData) -> list[Say]:
+    """What Nadi says as a safety reply ends the call: the 108 line when a warning was heard, then, for a stop, the
+    existing goodbye (setup_refused). A warning and a stop in one reply say both, the 108 line first."""
+    lines = []
+    if warning:
+        lines.append(_say(ref, lang, "call_warning"))
+    if stop:
+        lines.append(_say(ref, lang, "setup_refused"))
     return lines
