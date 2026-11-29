@@ -169,3 +169,11 @@ Goal: the simulated call feels like a real voice agent for the demo — quick, h
 - **Fallbacks stay:** the hold-to-talk mic button and the tap buttons remain; a "Mic off" state if permission is denied; the typed fallback stays.
 - **Latency:** measure and log per-turn timings (end-of-speech → STT done → reply start) in the browser console / a debug line in Demo controls; target ~1–2 s with a key, unverified until measured live. Do not claim a number in the deck unless measured.
 - Real telephony / Sarvam Samvaad stays roadmap (behind `TelephonyProvider`); not in this phase.
+
+## Clarifications after plan check 2 (29 Nov)
+
+- **D-P7 on the setup call.** The setup call's share of the LLM understanding fallback is the existing meal-time fallback (02.1-06: "Did you say 8:15?", used only after a yes). Its yes / no / not-now readings stay deterministic, no model (02.1 D-10, and "unclear is never a yes"). No new setup-call LLM path is built in Phase 3. On dose calls the fallback is as 03-05 plans it.
+- **D-P7 fallbacks.** "Typed fallback" means the chat, which stays typed. On the call card itself the non-voice fallbacks are the tap buttons and hold-to-talk; no typed reply box is added to the call card.
+- **D-P5 food question.** "What did you have?" is asked once and never re-asked: any reply, an unclear reply or silence goes straight to the warm line (or, for silence/unclear, straight to the medicine line). The meal question itself ("Did you have your lunch?") still gets one re-ask when unclear.
+- **D-02 amendment.** Dose replies are read through `normalise` plus the phrase lists (`intents_*.json`, `lexicon.json`) in `app/calls/dose.py`, not through `utterance.parse`, because `utterance.parse` counts "ok", "theek" and "ji" as yes, and a dose must never be recorded as taken from a hedge.
+- **Uncalled ring groups.** A dose time that passes with no call at all (app down, or another call active past the grace window) shows as "Not called" on Today's doses and does NOT count toward the missed-dose streak or raise an alert. Escalation counts only doses that were called and not confirmed (ESC-01 as written). Recorded as a known limit for the README.

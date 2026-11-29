@@ -544,15 +544,15 @@ No ecosystem change applies. One note: Saaras/Bulbul usage is unchanged (reuse `
 | A8 | The SSE `call.ended` event can reach the browser before the reply's HTTP response is rendered (inferred from the existing skip list in `onCallEnded`). [ASSUMED from code reading] | Pitfall 3 | If wrong the skip list is harmless |
 | A9 | Brand-name pronunciation by Bulbul inside Hindi sentences is acceptable (existing risk from the setup call, unchanged). [ASSUMED] | Pitfall 7 | Audible only; developer listens at the checkpoint |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Does the consent gate on the Alerts card hide warning-symptom and stop alerts when `consent_caregiver_view` is off?**
+1. **Does the consent gate on the Alerts card hide warning-symptom and stop alerts when `consent_caregiver_view` is off?** **RESOLVED: see 03-CONTEXT D-P1 (and D-P6).**
    - What we know: D-09 gates the Alerts card by that consent "except that the setup-refusal card stays as 02.1-03 built it" (the Setup call card is ungated, reasoning: the caregiver must be told when the patient says no, 02.1 D-05). SAFE-01 and CALL-11 both say "caregiver alert".
    - What's unclear: whether a symptom or stop alert may be invisible to a caregiver the patient did not give view consent to.
    - Recommendation: follow D-09 literally for `missed_doses` and Today's doses; show `stop_calls` through the already-ungated Setup call card (it already has a "Calls are stopped" notice, make it generic); and **recommend the planner ask the user to also leave `warning` ungated** (patient-safety). Default if unanswered: literal D-09 (everything except setup refusal gated).
-2. **Should a warning reply count toward the slot's re-call / miss logic?** Recommended: yes, uniform rule (not taken -> one re-call -> missed), alert is separate. Alternative: no re-call after a symptom. Confirm with the user.
-3. **Is there any way to resume calls after "stop calling me"?** Today the only clear is `POST /api/demo/reset`. Recommended for this phase: none (keep it basic) and state it plainly in the README/deck; a "Resume calls" button on the Stop alert is a small follow-up if wanted.
-4. **WR-09 (two-transaction Yes path):** fix now (touches the code the CR-02 fixer just changed) or accept and document? Recommended: accept, add the test from Pitfall 9, and note it in the plan's risks.
+2. **Should a warning reply count toward the slot's re-call / miss logic?** Recommended: yes, uniform rule (not taken -> one re-call -> missed), alert is separate. Alternative: no re-call after a symptom. Confirm with the user. **RESOLVED: see 03-CONTEXT D-P2.**
+3. **Is there any way to resume calls after "stop calling me"?** Today the only clear is `POST /api/demo/reset`. Recommended for this phase: none (keep it basic) and state it plainly in the README/deck; a "Resume calls" button on the Stop alert is a small follow-up if wanted. **RESOLVED: see 03-CONTEXT D-P3.**
+4. **WR-09 (two-transaction Yes path):** fix now (touches the code the CR-02 fixer just changed) or accept and document? Recommended: accept, add the test from Pitfall 9, and note it in the plan's risks. **RESOLVED: see 03-CONTEXT D-P4.**
 
 ## Environment Availability
 

@@ -133,23 +133,29 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Target day**: Sun 29 Nov
 **Requirements**: CALL-04, CALL-05, CALL-06, CALL-07, CALL-08, CALL-09, CALL-10, CALL-11, ESC-01, ESC-02, SAFE-01, DASH-01, DASH-03, INFRA-04
 **Success Criteria** (what must be TRUE):
-  1. "Stop calling me" / "band karo" on any call stops all calls and notifies the caregiver (the consent and medicine explanation now happen on the Phase 2.1 setup call)
+  1. "Stop calling me" / "band karo" on any call stops all calls and notifies the caregiver (the consent and medicine explanation now happen on the Phase 2.1 setup call) *(2026-11-29, D-P6: on the setup call it means "Not now")*
   2. At each dose time (before-food at meal −30 min, after-food and food-independent at meal +30 min) the phone rings; Nadi names each medicine due, how many and the food relation; "taken" gets "Thank you" and is recorded
   3. "Not yet" gets one re-call after 15 minutes; silence or an unclear reply is never recorded as taken (after 2 unclear replies tap buttons appear); a dose call and its re-call both ending without "taken" is a missed slot, and two missed slots in a row raise exactly one caregiver alert
   4. Any warning word (breathing trouble, chest pain, swelling, bleeding, fainting) on any call gets "Please see a doctor right now. If it is serious, call 108." plus a caregiver alert and a dashboard flag
   5. The dashboard shows today's doses as "confirmed by patient on call", pending, missed or no response, with alerts that can be acknowledged; after a container restart nothing is lost and no call rings twice
 **Deferred to v2 (2026-11-28)**: all of Ask Nadi (ASK-01..10). *(2026-11-29: the scripted meal conversation CALL-04..06 and "which one? / repeat" CALL-09 were brought back into Phase 3.)*
 **Workflow**: `/gsd-plan-phase 3` (research on, plan check on); interactive mode
-**Plans**: 4 plans in 3 waves (03-02 and 03-03 run in parallel)
+**Plans**: 8 plans in 4 waves (revision 1 adds D-P5 conversation, D-P6 setup No = Not now, D-P7 hands-free voice loop)
 **Wave 1**
-- [ ] 03-01-PLAN.md — Tracer: Next slot rings a dose call that names the medicines, Taken by tap shows on Today's doses; Not yet gets one re-call; missed / no response; no double ring across restarts (wave 1)
+- [ ] 03-01-PLAN.md — Tracer: Next slot rings a dose call that names the medicines and Taken by tap is recorded; Not yet gets one re-call; missed / no response; no double ring across restarts (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 03-02-PLAN.md — Voice Taken / Not yet with unclear asked again; warning words (108 line + alert) and "stop calling me" on every call; WR-04 kind guards (wave 2)
-- [ ] 03-03-PLAN.md — Two missed slots raise one caregiver alert per incident; Alerts card with Acknowledge; warnings never hidden by consent (wave 2)
+- [ ] 03-02-PLAN.md — Voice Taken / Not yet on the dose call with unclear asked again; warning words (108 line + alert) and "stop calling me" on the dose call (wave 2)
+- [ ] 03-03-PLAN.md — Two missed slots raise one caregiver alert per incident; Today's doses card; Alerts card with Acknowledge; warnings and stop requests never hidden by consent (wave 2)
+- [ ] 03-04-PLAN.md — D-P6: a No or "stop calling me" on the setup call is Not now; setup-refusal stop, alert and card removed; 02.1 tests rewritten (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 03-04-PLAN.md — Smoke across a container restart, plan-line truth (WR-08) and WR-09 pin, dose-call lines in the pregen set, developer Bulbul pregen checkpoint (wave 3)
+- [ ] 03-05-PLAN.md — D-P5 scripted meal conversation, 30-minute call-back, repeat and which-one; D-P7 unclear-only LLM understanding, no_speech and timing header on dose calls (wave 3)
+- [ ] 03-06-PLAN.md — Warning words on the setup and test calls, stop on the test call, WR-04 kind guards; no_speech, keyterms and timing on the setup call (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 03-07-PLAN.md — D-P7 hands-free loop: auto-listen, end-of-speech detection, no-speech timeout, Mic off, measured per-turn timing in Demo controls (wave 4)
+- [ ] 03-08-PLAN.md — Smoke across a container restart, plan-line truth (WR-08) and WR-09 pin, dose-call and conversation lines in the pregen set, developer Bulbul pregen checkpoint (wave 4)
 **UI hint**: yes
 
 ### Phase 4: Ship
