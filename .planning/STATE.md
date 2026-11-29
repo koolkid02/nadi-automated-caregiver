@@ -167,7 +167,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- [Open question, parked 29 Nov] "pata nahi" (I don't know) at the setup agreement or plan question is read as No (negation-first rule), which ends the call, stops calls and alerts the caregiver. Left as is on purpose to keep the flow simple; revisit only if it shows up in testing. Do not claim otherwise in the deck.
+- [Resolved 29 Nov, code review CR-01, commit f405024] "pata nahi", "no problem", "I can't hear you" etc. are now unclear (re-asked, taps after 2), not a No; only a plain refusal ends the setup call. Hedged yeses ("haan lekin", "okay wait") are unclear too (WR-01). Try these phrases on a real call.
 
 ### Blockers/Concerns
 
