@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Chat + Call Setup
-status: executing
-stopped_at: Completed 02.1-06-PLAN.md
-last_updated: "2026-11-29T08:54:15.731Z"
+status: verifying
+stopped_at: Completed 02.1-07-PLAN.md
+last_updated: "2026-11-29T09:31:04.420Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 02.1 execution started
-state_head: 14e568bb45555574425272bf5c49db8a5bfe9140
+state_head: e372ba8fc52542fbf1d85a475d011747d09b3a5e
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 27
-  completed_plans: 26
+  completed_plans: 27
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 02.1 (Chat + Call Setup) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-29 — Phase 02.1 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -91,6 +91,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02.1 P04 | 25min | 3 tasks | 11 files |
 | Phase 02.1 P05 | ~1h | 3 tasks | 8 files |
 | Phase 02.1 P06 | ~1h | 3 tasks | 14 files |
+| Phase 02.1 P07 | ~25min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -162,6 +163,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-06: yes, no and not now are read from words with Not now first and negation before any yes; silence or unclear is never a yes, tap hint from the 2nd unclear
 - [Phase 02.1]: 02.1-06: spoken meal times come from a deterministic table parser keyed to the meal window and are never guessed; the live model may only propose a time that the patient confirms by yes or tap
 - [Phase 02.1]: 02.1-06: Hindi purposes come from data/purposes_hi.json (not native-reviewed) for non-sensitive medicines only; else as advised by the doctor
+- [Phase 02.1]: Chat lines are never voiced; only the scripted setup-call lines go through Bulbul and are committed as mp3s so a no-key judge hears the pinned voice
 
 ### Pending Todos
 
@@ -190,6 +192,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T08:54:15.629Z
-Stopped at: Completed 02.1-06-PLAN.md
+Last session: 2026-11-29T09:31:04.320Z
+Stopped at: Completed 02.1-07-PLAN.md
 Resume file: None
