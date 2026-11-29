@@ -511,7 +511,7 @@ HONEST_BAD_EN = re.compile(r"started|are set|is set|have begun", re.IGNORECASE)
 def test_honest_copy_in_every_setup_and_chat_phrase_in_both_languages():
     phrases = {lang: json.loads((DATA / f"phrases_{lang}.json").read_text(encoding="utf-8")) for lang in ("en", "hi")}
     for lang, entries in phrases.items():
-        ours = {k: v for k, v in entries.items() if k.startswith(("setup_", "chat_"))}
+        ours = {k: v for k, v in entries.items() if k.startswith(("setup_", "chat_", "alert_"))}
         assert len(ours) >= 30, "the setup_ and chat_ phrases are missing"
         for key, text in ours.items():
             if lang == "en":
