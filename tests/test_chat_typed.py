@@ -105,3 +105,234 @@ def test_the_typed_text_is_bounded_and_a_message_without_a_medicine_name_is_a_42
 
 def test_typing_without_a_profile_is_a_409(client):
     assert type_in(client, "Dolo 650 1-0-1 after food 5 days").status_code == 409
+
+
+# -- typed answers while a doubt is open (D-03, D-10) ---------------------------------------------------------
+
+
+def type_answer(client, chat, text):
+    return client.post(
+        f"/api/chat/{chat['prescription_id']}/answer",
+        json={"type": "text", "value": text, "expected_version": chat["version"]},
+    )
+
+
+def stored_medicine(client, rx_id, medicine_id):
+    from app.rx import store
+
+    conn = db(client)
+    try:
+        session = store.load_session(conn, rx_id)
+    finally:
+        conn.close()
+    return next(m for m in session.medicines if m.id == medicine_id)
+
+
+def test_a_typed_answer_at_a_doubt_is_understood_as_an_answer_and_a_bare_yes_only_asks_again(rx_open):
+    client = open_chat_client(rx_open)
+    chat = client.post("/api/chat/sample/printed").json()
+    rx_id = chat["prescription_id"]
+    assert [r["id"] for r in chat["quick_replies"]] == ["strength:500", "strength:650"]
+
+    again = type_answer(client, chat, "haan")  # a bare yes never settles a closed choice
+    assert again.status_code == 200, again.text
+    again = again.json()
+    assert again["stage"] == "doubts" and again["call"] is None
+    assert [r["id"] for r in again["quick_replies"]] == ["strength:500", "strength:650"]
+    assert stored_medicine(client, rx_id, "m1").fields["strength"].source != "caregiver_text"
+
+    picked = type_answer(client, again, "500 nahi 650")
+    assert picked.status_code == 200, picked.text
+    picked = picked.json()
+    assert picked["stage"] == "doubts"
+    assert {r["medicine_id"] for r in picked["quick_replies"]} == {"m2"}  # on to the next doubt: Pan 40
+    strength = stored_medicine(client, rx_id, "m1").fields["strength"]
+    assert (strength.value, strength.source) == ("650", "caregiver_text")
+    assert rows(client, "SELECT COUNT(*) AS n FROM prescriptions")[0]["n"] == 1  # an answer is never a new prescription
+
+
+def test_a_typed_answer_is_checked_like_a_tapped_one(rx_open):
+    client = open_chat_client(rx_open)
+    chat = client.post("/api/chat/sample/printed").json()
+    assert type_answer(client, chat, "").status_code == 422
+    assert client.post(
+        f"/api/chat/{chat['prescription_id']}/answer", json={"type": "text", "value": "x" * 201, "expected_version": chat["version"]}
+    ).status_code == 422
+    stale = client.post(
+        f"/api/chat/{chat['prescription_id']}/answer", json={"type": "text", "value": "650", "expected_version": chat["version"] + 5}
+    )
+    assert stale.status_code == 409
+
+
+# -- Change something: edit, remove or add before the call (D-04) --------------------------------------------
+
+
+def setup_call_ringing(client):
+    """The printed sample answered to the end of its doubts: the setup call is ringing."""
+    chat = client.post("/api/chat/sample/printed").json()
+    from tests.test_setup_flow import tap
+
+    chat = tap(client, chat, "strength:650")
+    chat = tap(client, chat)
+    assert chat["stage"] == "calling"
+    return chat
+
+
+def not_now(client, chat):
+    """Answer the ringing setup call with Not now; returns the chat as it is then."""
+    call_id = chat["call"]["call_id"]
+    turn = client.post(f"/api/calls/{call_id}/answer").json()
+    done = reply(client, call_id, "not_now", turn["version"])
+    assert done.status_code == 200 and done.json()["ended"] is True
+    state = client.get("/api/chat/state").json()
+    assert state["stage"] == "not_now"
+    return state
+
+
+def edit(client, chat, medicine_id, fields, version=None):
+    return client.post(
+        f"/api/chat/{chat['prescription_id']}/medicines/{medicine_id}/edit",
+        json={"fields": fields, "expected_version": chat["version"] if version is None else version},
+    )
+
+
+def delete(client, chat, medicine_id):
+    return client.request(
+        "DELETE", f"/api/chat/{chat['prescription_id']}/medicines/{medicine_id}", json={"expected_version": chat["version"]}
+    )
+
+
+def test_nothing_can_be_changed_while_the_setup_call_rings_or_is_in_progress(rx_open):
+    client = open_chat_client(rx_open)
+    chat = setup_call_ringing(client)
+    assert [m["id"] for m in chat["medicines"]] == ["m1", "m2", "m3"]  # the panel's list
+    version = chat["version"]
+
+    def refused(res):
+        assert res.status_code == 409, res.text
+        assert res.json()["detail"] == "Wait until the call ends"
+
+    refused(edit(client, chat, "m1", {"duration": "7"}))
+    refused(delete(client, chat, "m3"))
+    refused(client.post(f"/api/chat/{chat['prescription_id']}/medicines", json={"expected_version": version}))
+
+    client.post(f"/api/calls/{chat['call']['call_id']}/answer")  # picked up: still in progress
+    refused(edit(client, chat, "m1", {"duration": "7"}))
+    refused(delete(client, chat, "m3"))
+
+    state = client.get("/api/chat/state").json()
+    assert state["version"] == version and state["stage"] == "calling"  # nothing moved
+    assert rows(client, "SELECT COUNT(*) AS n FROM calls WHERE kind = 'setup'")[0]["n"] == 1
+
+
+def test_editing_after_not_now_is_read_back_and_correct_places_a_new_setup_call(rx_open):
+    client = open_chat_client(rx_open)
+    chat = not_now(client, setup_call_ringing(client))
+
+    res = edit(client, chat, "m1", {"duration": "7"})
+    assert res.status_code == 200, res.text
+    read_back = res.json()
+    assert read_back["stage"] == "doubts" and read_back["call"] is None  # read back first: no call yet
+    assert "correct" in [r["id"] for r in read_back["quick_replies"]]
+    assert all("audio_url" not in m for m in read_back["messages"])
+    med = stored_medicine(client, chat["prescription_id"], "m1")
+    assert med.status == "pending" and med.fields["duration_days"].source == "caregiver_text"
+    assert len(rows(client, "SELECT id FROM calls WHERE kind = 'setup'")) == 1
+
+    from tests.test_setup_flow import tap
+
+    done = tap(client, read_back, "correct")
+    assert done["stage"] == "calling" and done["call"]["placed"] is True
+    assert len(rows(client, "SELECT id FROM calls WHERE kind = 'setup'")) == 2  # a new setup call, the old one stays ended
+
+    walk_call(client, done)
+    dolo = rows(client, "SELECT duration_days FROM medicines WHERE prescription_id = ? AND brand = 'Dolo 650'", chat["prescription_id"])
+    assert dolo == [{"duration_days": 7}]
+
+
+def test_a_refused_field_is_a_422_with_its_message_and_changes_nothing(rx_open):
+    client = open_chat_client(rx_open)
+    chat = not_now(client, setup_call_ringing(client))
+    bad = edit(client, chat, "m1", {"duration": "soon"})
+    assert bad.status_code == 422
+    assert "duration" in bad.json()["errors"]
+    assert client.get("/api/chat/state").json()["version"] == chat["version"]
+    assert edit(client, chat, "m1", {"duration": "7"}, version=chat["version"] + 3).status_code == 409
+
+
+def test_remove_drops_the_medicine_from_the_plan_and_the_call_is_placed_again(rx_open):
+    client = open_chat_client(rx_open)
+    chat = not_now(client, setup_call_ringing(client))
+    res = delete(client, chat, "m3")  # Combiflam
+    assert res.status_code == 200, res.text
+    after = res.json()
+    assert [m["id"] for m in after["medicines"]] == ["m1", "m2"]
+    assert after["stage"] == "calling" and after["call"]["placed"] is True  # nothing was open: the call again
+    walk_call(client, after)
+    brands = rows(client, "SELECT brand FROM medicines WHERE prescription_id = ? AND active = 1 ORDER BY position", chat["prescription_id"])
+    assert [b["brand"] for b in brands] == ["Dolo 650", "Pan 40"]
+
+
+def test_the_last_medicine_cannot_be_removed(rx_open):
+    client = open_chat_client(rx_open, consent=False)
+    chat = type_in(client, "Dolo 650 1-0-1 after food 5 days").json()
+    assert chat["stage"] == "ready"
+    res = delete(client, chat, "m1")
+    assert res.status_code == 422
+    assert res.json()["detail"] == "Keep at least one medicine. To start again, send a new prescription."
+    assert [m["id"] for m in client.get("/api/chat/state").json()["medicines"]] == ["m1"]
+
+
+def test_a_missed_medicine_is_added_then_filled_in_read_back_and_planned(rx_open):
+    client = open_chat_client(rx_open)
+    chat = not_now(client, setup_call_ringing(client))
+
+    added = client.post(f"/api/chat/{chat['prescription_id']}/medicines", json={"expected_version": chat["version"]})
+    assert added.status_code == 200, added.text
+    added = added.json()
+    assert added["stage"] == "doubts" and added["quick_replies"] == [] and added["edit_medicine_id"] == "m4"
+    assert [m["id"] for m in added["medicines"]][-1] == "m4"
+
+    fields = {"brand": "Dolo", "strength": "500", "pattern": "1-0-1", "duration": "3"}
+    read_back = edit(client, added, "m4", fields)
+    assert read_back.status_code == 200, read_back.text
+    read_back = read_back.json()
+    assert read_back["edit_medicine_id"] is None and "correct" in [r["id"] for r in read_back["quick_replies"]]
+    assert stored_medicine(client, chat["prescription_id"], "m4").origin == "caregiver"  # labelled as added by the sender
+
+    from tests.test_setup_flow import tap
+
+    done = tap(client, read_back, "correct")
+    assert done["stage"] == "calling"
+    walk_call(client, done)
+    brands = rows(
+        client, "SELECT brand, origin FROM medicines WHERE prescription_id = ? AND active = 1 ORDER BY position", chat["prescription_id"]
+    )
+    assert [(b["brand"], b["origin"]) for b in brands][-1] == ("Dolo 500", "caregiver")
+    assert len(brands) == 4
+
+
+def test_the_chat_routes_for_changes_refuse_a_readback_session_and_a_bad_id(rx_open):
+    client = open_chat_client(rx_open)
+    rx_id = client.post("/api/rx/sample/printed").json()["prescription_id"]  # a Phase 2 read-back session
+    assert client.post(f"/api/chat/{rx_id}/medicines", json={"expected_version": 0}).status_code == 409
+    assert client.post(f"/api/chat/{rx_id}/medicines/m1/edit", json={"fields": {"duration": "7"}, "expected_version": 0}).status_code == 409
+    assert client.post("/api/chat/not-an-id/medicines", json={"expected_version": 0}).status_code == 404
+
+
+# -- pins on the served source -----------------------------------------------------------------------------
+
+
+def test_the_chat_page_types_answers_and_changes_with_text_only_dom_and_the_phase_2_editor(client):
+    chat_js = client.get("/static/js/chat.js").text
+    confirm_js = client.get("/static/js/confirm.js").text
+    for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML"):
+        assert forbidden not in chat_js
+    assert "export function editor" in confirm_js and 'import { editor } from "./confirm.js"' in chat_js
+    assert "/api/chat/typed" in chat_js and 'type: "text"' in chat_js and "expected_version: current.version" in chat_js
+    assert "Change something" in chat_js and "Really remove?" in chat_js and "Add a missed medicine" in chat_js
+    assert "Wait until the call ends" in chat_js
+    for stage in ('"doubts"', '"ready"', '"not_now"', '"no_answer"'):
+        assert stage in chat_js[chat_js.index("const CHANGE_STAGES") : chat_js.index("const CHANGE_STAGES") + 140]
+    assert '"calling"' not in chat_js[chat_js.index("const CHANGE_STAGES") : chat_js.index("const CHANGE_STAGES") + 140]
+

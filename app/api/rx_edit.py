@@ -55,6 +55,8 @@ async def _change(
     expected_version: int,
     medicine_id: str | None,
     apply: Callable[[Session, Ctx], tuple[Session, RxTurn]],
+    *,
+    voiced: bool = True,
 ) -> RxTurn | JSONResponse:
     conn = _open(request)
     try:
@@ -78,31 +80,61 @@ async def _change(
         turn = turn.model_copy(update={"version": expected_version + 1})
     finally:
         conn.close()
-    return await respond(request, rx_id, new, turn, ctx)
+    return await respond(request, rx_id, new, turn, ctx, voiced=voiced)
+
+
+# The three changes as plain functions: the Phase 2 routes below and the chat's "Change something" (plan 02.1-04) share
+# them, so the chat gets the same checks and the same 409 and 422 answers; `voiced=False` is the chat (text only, D-02).
+
+
+async def add_turn(request: Request, rx_id: str, body: VersionIn, *, voiced: bool = True) -> RxTurn | JSONResponse:
+    return await _change(request, _check(rx_id), body.expected_version, None, add_medicine, voiced=voiced)
+
+
+async def edit_turn(
+    request: Request, rx_id: str, medicine_id: str, body: EditIn, *, voiced: bool = True
+) -> RxTurn | JSONResponse:
+    rx_id = _check(rx_id)
+    medicine_id = _check_medicine(medicine_id)
+    fields = dict(body.fields)
+    return await _change(
+        request,
+        rx_id,
+        body.expected_version,
+        medicine_id,
+        lambda s, ctx: edit_medicine(s, medicine_id, fields, ctx),
+        voiced=voiced,
+    )
+
+
+async def remove_turn(
+    request: Request, rx_id: str, medicine_id: str, body: VersionIn, *, voiced: bool = True
+) -> RxTurn | JSONResponse:
+    rx_id = _check(rx_id)
+    medicine_id = _check_medicine(medicine_id)
+    return await _change(
+        request,
+        rx_id,
+        body.expected_version,
+        medicine_id,
+        lambda s, ctx: remove_medicine(s, medicine_id, ctx),
+        voiced=voiced,
+    )
 
 
 @router.post("/api/rx/{rx_id}/medicines", response_model=None)
 async def add(rx_id: str, body: VersionIn, request: Request) -> RxTurn | JSONResponse:
     """Add a medicine the photo missed: an empty card labelled "Added by caregiver", waiting for the form (D-04)."""
-    return await _change(request, _check(rx_id), body.expected_version, None, add_medicine)
+    return await add_turn(request, rx_id, body)
 
 
 @router.post("/api/rx/{rx_id}/medicines/{medicine_id}/edit", response_model=None)
 async def edit(rx_id: str, medicine_id: str, body: EditIn, request: Request) -> RxTurn | JSONResponse:
     """A typed correction: validated, applied as a pending edit and read back; it counts only after Correct (D-15)."""
-    rx_id = _check(rx_id)
-    medicine_id = _check_medicine(medicine_id)
-    fields = dict(body.fields)
-    return await _change(
-        request, rx_id, body.expected_version, medicine_id, lambda s, ctx: edit_medicine(s, medicine_id, fields, ctx)
-    )
+    return await edit_turn(request, rx_id, medicine_id, body)
 
 
 @router.delete("/api/rx/{rx_id}/medicines/{medicine_id}", response_model=None)
 async def remove(rx_id: str, medicine_id: str, body: VersionIn, request: Request) -> RxTurn | JSONResponse:
     """Remove a wrong medicine: it leaves the list and the summary and no row is saved for it."""
-    rx_id = _check(rx_id)
-    medicine_id = _check_medicine(medicine_id)
-    return await _change(
-        request, rx_id, body.expected_version, medicine_id, lambda s, ctx: remove_medicine(s, medicine_id, ctx)
-    )
+    return await remove_turn(request, rx_id, medicine_id, body)

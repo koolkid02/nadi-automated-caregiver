@@ -3,9 +3,14 @@
 // untrusted: DOM is built with createElement/textContent only. Messages carry stable ids, so a line that arrives in
 // an answer and again in a refetch is drawn once.
 import { onEvent } from "./sse.js";
+import { editor } from "./confirm.js";
 
 const MAX_TYPED_CHARS = 1000;
+const MAX_ANSWER_CHARS = 200;
 const TYPED_URL = "/api/chat/typed";
+const WAIT_FOR_CALL = "Wait until the call ends"; // the server's own answer to a change while a call is ringing
+// Where "Change something" is offered: while a doubt is open, or once nothing is open and before the call is taken.
+const CHANGE_STAGES = ["doubts", "ready", "not_now", "no_answer"];
 const REFRESH_EVENTS = ["setup.changed", "call.ended", "schedule.changed"];
 
 function node(tag, className, text) {
@@ -48,12 +53,19 @@ export function mountChat(el) {
   const sendTyped = node("button", "btn btn--primary", "Send");
   sendTyped.type = "submit";
   compose.append(box, sendTyped);
-  card.append(thread, samplesRow, replies, compose, notice);
+  const changeRow = node("div", "quick-replies");
+  const panel = node("div", "chat-change");
+  panel.hidden = true;
+  card.append(thread, samplesRow, replies, compose, changeRow, panel, notice);
   el.append(card);
 
   let current = null; // the last chat response drawn
   const seen = new Set();
   let busy = false;
+  let panelOpen = false; // the Change something panel
+  let editing = null; // the medicine id whose editor is open
+  let removing = null; // the medicine id whose Really remove? is showing
+  let panelKey = "";
 
   function say(text) {
     notice.textContent = text;
@@ -76,6 +88,46 @@ export function mountChat(el) {
     box.disabled = value;
   }
 
+  async function conflict(res) {
+    const problem = await res.json().catch(() => null);
+    say(problem && problem.detail === WAIT_FOR_CALL ? WAIT_FOR_CALL : "This chat is out of date. Showing the latest.");
+    await refresh();
+  }
+
+  // One change from the Change something panel: edit, remove or add. A refused field comes back as 422 {errors}.
+  async function change(method, url, body, onInvalid) {
+    if (busy) return;
+    setBusy(true);
+    say("");
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.status === 409) {
+        await conflict(res);
+        return;
+      }
+      if (res.status === 422) {
+        const problem = await res.json().catch(() => null);
+        if (problem && problem.errors && onInvalid) onInvalid(problem.errors);
+        else say(problem && typeof problem.detail === "string" ? problem.detail : "Could not change that. Try again.");
+        return;
+      }
+      if (!res.ok) throw new Error("chat " + res.status);
+      editing = null;
+      removing = null;
+      panelOpen = false;
+      draw(await res.json());
+    } catch (err) {
+      console.error(err);
+      say("Could not change that. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function send(url, body) {
     if (busy) return;
     setBusy(true);
@@ -87,8 +139,7 @@ export function mountChat(el) {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (res.status === 409) {
-        say("This chat is out of date. Showing the latest.");
-        await refresh();
+        await conflict(res);
         return;
       }
       if (res.status === 422) {
@@ -99,7 +150,7 @@ export function mountChat(el) {
       }
       if (!res.ok) throw new Error("chat " + res.status);
       const chat = await res.json();
-      if (url === TYPED_URL) box.value = "";
+      if (url === TYPED_URL || (body && body.type === "text")) box.value = "";
       draw(chat);
     } catch (err) {
       console.error(err);
@@ -112,8 +163,106 @@ export function mountChat(el) {
   compose.addEventListener("submit", (event) => {
     event.preventDefault();
     const text = box.value.trim();
-    if (text) send(TYPED_URL, { text });
+    if (!text) return;
+    if (answering(current)) {
+      // A doubt is open: the words are an answer to it, understood by the server, never a new prescription.
+      send("/api/chat/" + current.prescription_id + "/answer", {
+        type: "text",
+        value: text,
+        expected_version: current.version,
+      });
+    } else send(TYPED_URL, { text });
   });
+
+  function answering(chat) {
+    return Boolean(chat) && chat.stage === "doubts" && !chat.edit_medicine_id;
+  }
+
+  function drawPanel(chat) {
+    const allowed = CHANGE_STAGES.includes(chat.stage) && (chat.medicines || []).length > 0;
+    if (!allowed) {
+      panelOpen = false;
+      editing = null;
+      removing = null;
+    }
+    if (chat.edit_medicine_id) {
+      // A medicine was just added: its empty card waits for the form.
+      panelOpen = true;
+      editing = chat.edit_medicine_id;
+    }
+    changeRow.textContent = "";
+    if (allowed) {
+      changeRow.append(
+        button(panelOpen ? "Close" : "Change something", "btn--ghost", () => {
+          panelOpen = !panelOpen;
+          editing = null;
+          removing = null;
+          drawPanel(current);
+        }),
+      );
+    }
+    const key = [chat.prescription_id, chat.version, panelOpen, editing, removing].join("|");
+    if (key === panelKey) return; // a refetch of the same chat keeps what the sender is typing
+    panelKey = key;
+    panel.textContent = "";
+    panel.hidden = !(allowed && panelOpen);
+    if (panel.hidden) return;
+    const base = "/api/chat/" + chat.prescription_id + "/medicines";
+    for (const medicine of chat.medicines) {
+      const row = node("div", "chat-change-row");
+      row.append(node("p", "caption", medicine.title));
+      if (editing === medicine.id) {
+        row.append(
+          editor(
+            medicine,
+            (fields, showErrors) =>
+              change(
+                "POST",
+                base + "/" + encodeURIComponent(medicine.id) + "/edit",
+                { fields, expected_version: chat.version },
+                showErrors,
+              ),
+            () => {
+              editing = null;
+              panelKey = "";
+              drawPanel(current);
+            },
+          ),
+        );
+      } else {
+        const actions = node("div", "quick-replies");
+        if (!medicine.locked) {
+          actions.append(
+            button("Edit", "btn--ghost", () => {
+              editing = medicine.id;
+              removing = null;
+              drawPanel(current);
+            }),
+          );
+        }
+        actions.append(
+          button(removing === medicine.id ? "Really remove?" : "Remove", "btn--ghost", () => {
+            if (removing !== medicine.id) {
+              // Two taps: the first only asks.
+              removing = medicine.id;
+              drawPanel(current);
+              return;
+            }
+            change("DELETE", base + "/" + encodeURIComponent(medicine.id), { expected_version: chat.version });
+          }),
+        );
+        row.append(actions);
+      }
+      panel.append(row);
+    }
+    if (!editing) {
+      panel.append(
+        button("Add a missed medicine", "btn--ghost", () =>
+          change("POST", base, { expected_version: chat.version }),
+        ),
+      );
+    }
+  }
 
   function drawSamples(tiles) {
     samplesRow.textContent = "";
@@ -139,6 +288,10 @@ export function mountChat(el) {
     if (current && chat.prescription_id !== current.prescription_id) {
       thread.textContent = "";
       seen.clear();
+      panelOpen = false;
+      editing = null;
+      removing = null;
+      panelKey = "";
     }
     for (const message of chat.messages) {
       if (seen.has(message.id)) continue;
@@ -163,8 +316,17 @@ export function mountChat(el) {
     }
     // Samples are offered when there is no chat yet and after the schedule is saved (a new prescription).
     samplesRow.hidden = !(chat.stage === "empty" || chat.stage === "agreed");
-    // Typed medicines start a new prescription: only when none is open (nothing yet, saved, or refused).
-    compose.hidden = !(chat.stage === "empty" || chat.stage === "agreed" || chat.stage === "refused");
+    // Typed medicines start a new prescription: only when none is open (nothing yet, saved, or refused). While a doubt
+    // is open the same box answers it.
+    const typedMedicines = chat.stage === "empty" || chat.stage === "agreed" || chat.stage === "refused";
+    compose.hidden = !(typedMedicines || answering(chat));
+    box.maxLength = typedMedicines ? MAX_TYPED_CHARS : MAX_ANSWER_CHARS;
+    const label = typedMedicines ? "Type the medicines" : "Type your answer";
+    box.setAttribute("aria-label", label);
+    box.placeholder = typedMedicines
+      ? "Type the medicines, one per line. Example: Dolo 650 1-0-1 after food 5 days"
+      : "Or type your answer";
+    drawPanel(chat);
     thread.hidden = chat.messages.length === 0 && seen.size === 0;
   }
 

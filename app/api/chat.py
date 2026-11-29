@@ -23,10 +23,12 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api import rx
 from app.api.rx import AnswerIn
+from app.api.rx_edit import EditIn, VersionIn, add_turn, edit_turn, remove_turn
 from app.api.rx_upload import TYPED_LINE
 from app.calls.orchestrator import end_call, expire_ringing
 from app.calls.setup import (
@@ -46,6 +48,7 @@ from app.db.repo import add_alert, calls_stopped, get_patient, recent_alerts, st
 from app.refdata.loader import phrase
 from app.rx import store
 from app.rx.machine import MAX_MEDICINES, FinaliseError, InvalidInput, finalise_rows, new_session, start, typed_medicine
+from app.rx.machine import view as machine_view
 from app.rx.model import Ctx, RxTurn, Session
 from app.rx.readback import fill, line
 from app.rx.typed import MAX_TYPED_CHARS, parse_medicine, split_medicines
@@ -58,6 +61,8 @@ router = APIRouter()
 MAX_OPTION_CHARS = 40
 SAVE_FAILED = "The schedule could not be saved. The prescription is still waiting."
 BAD_STATE = "This prescription is not waiting for the setup call"
+CALL_IN_PROGRESS = "Wait until the call ends"
+LAST_MEDICINE = "Keep at least one medicine. To start again, send a new prescription."
 
 
 def _open(request: Request) -> sqlite3.Connection:
@@ -226,6 +231,8 @@ def _empty(request: Request | None = None, conn: sqlite3.Connection | None = Non
         "quick_replies": [],
         "call": None,
         "plan_message": None,
+        "medicines": [],
+        "edit_medicine_id": None,
     }
 
 
@@ -255,6 +262,21 @@ def _latest_setup(conn: sqlite3.Connection, rx_id: str) -> dict[str, Any] | None
         "call_ended_at": row["call_ended_at"],
         "state": SetupState.model_validate_json(row["state_json"]),
     }
+
+
+def _panel(session: Session, ctx: Ctx) -> list[dict[str, Any]]:
+    """The kept medicines for "Change something": the card the Phase 2 editor takes (id, title, locked, field values)."""
+    cards = machine_view(session, ctx)["medicines"]
+    return [
+        {
+            "id": card["id"],
+            "title": card["title"],
+            "locked": card["locked"],
+            "fields": {name: {"value": field["value"]} for name, field in card["fields"].items()},
+        }
+        for card in cards
+        if card["status"] != "removed"
+    ]
 
 
 def chat_view(
@@ -388,6 +410,8 @@ def chat_view(
         "quick_replies": quick,
         "call": call_info,
         "plan_message": plan_text,
+        "medicines": [] if stage in ("agreed", "refused") else _panel(session, ctx),
+        "edit_medicine_id": session.awaiting.medicine_id if stage == "doubts" and session.awaiting.kind == "edit" else None,
     }
 
 
@@ -496,6 +520,68 @@ async def chat_answer(rx_id: str, body: AnswerIn, request: Request) -> dict[str,
     _require_chat(request, rx_id)
     turn = await rx.answer_turn(request, rx_id, body, voiced=False)
     return await _after_turn(request, turn)
+
+
+# -- Change something: edit, remove or add a medicine before the call (D-04) --------------------------------------
+
+
+def _no_call_in_progress(request: Request, rx_id: str) -> None:
+    """409 while a setup call for this prescription is ringing or in progress: nothing is changed mid-call."""
+    state = request.app.state
+    conn = _open(request)
+    try:
+        expire_ringing(conn, state.bus, state.clock.now())  # a ring nobody took must not block a change
+        busy = conn.execute(
+            "SELECT 1 FROM setup_calls sc JOIN calls c ON c.id = sc.call_id "
+            "WHERE sc.prescription_id = ? AND c.state IN ('ringing', 'active') LIMIT 1",
+            (rx_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if busy:
+        raise HTTPException(status_code=409, detail=CALL_IN_PROGRESS)
+
+
+async def _changed(request: Request, result: Any) -> dict[str, Any] | JSONResponse:
+    """The chat after a change: a refused field is the Phase 2 422 as it is; otherwise the read-back, then the call."""
+    if isinstance(result, JSONResponse):
+        return result
+    return await _after_turn(request, result)
+
+
+@router.post("/api/chat/{rx_id}/medicines", response_model=None)
+async def chat_add_medicine(rx_id: str, body: VersionIn, request: Request) -> dict[str, Any] | JSONResponse:
+    """Add a medicine that was missed: an empty card, then the form (the Phase 2 add route, text only)."""
+    rx_id = rx._check(rx_id)
+    _require_chat(request, rx_id)
+    _no_call_in_progress(request, rx_id)
+    return await _changed(request, await add_turn(request, rx_id, body, voiced=False))
+
+
+@router.post("/api/chat/{rx_id}/medicines/{medicine_id}/edit", response_model=None)
+async def chat_edit_medicine(rx_id: str, medicine_id: str, body: EditIn, request: Request) -> dict[str, Any] | JSONResponse:
+    """Edit a medicine: validated like a typed correction, read back, and counted only after Correct."""
+    rx_id = rx._check(rx_id)
+    _require_chat(request, rx_id)
+    _no_call_in_progress(request, rx_id)
+    return await _changed(request, await edit_turn(request, rx_id, medicine_id, body, voiced=False))
+
+
+@router.delete("/api/chat/{rx_id}/medicines/{medicine_id}", response_model=None)
+async def chat_remove_medicine(rx_id: str, medicine_id: str, body: VersionIn, request: Request) -> dict[str, Any] | JSONResponse:
+    """Remove a medicine (the page asks twice: Remove, then Really remove?). The last one cannot be removed."""
+    rx_id = rx._check(rx_id)
+    _require_chat(request, rx_id)
+    _no_call_in_progress(request, rx_id)
+    conn = _open(request)
+    try:
+        session = store.load_session(conn, rx_id)
+    finally:
+        conn.close()
+    kept = [m.id for m in session.medicines if m.status != "removed"] if session is not None else []
+    if kept == [medicine_id]:
+        raise HTTPException(status_code=422, detail=LAST_MEDICINE)
+    return await _changed(request, await remove_turn(request, rx_id, medicine_id, body, voiced=False))
 
 
 @router.post("/api/chat/{rx_id}/call")

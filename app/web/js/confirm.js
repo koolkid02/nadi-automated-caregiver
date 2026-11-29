@@ -65,7 +65,7 @@ function initialValue(medicine, fieldName) {
   return value === null || value === undefined ? "" : String(value).trim();
 }
 
-function editor(medicine, onSave, onCancel) {
+export function editor(medicine, onSave, onCancel) {
   const form = el("form", "rx-edit");
   form.noValidate = true;
   const inputs = {};
