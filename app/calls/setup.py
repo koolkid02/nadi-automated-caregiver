@@ -374,7 +374,7 @@ def _plain_yes(spoken: list[str], ctx: Ctx) -> bool:
 
 
 def _meaning(text: str, ctx: Ctx) -> str | None:
-    """yes, no, not_now or repeat when the words plainly say so, else None. Not now is checked before any no, and the
+    """yes, no, not_now or repeat when the words plainly say so, else None (a "no" selects Not now in apply_choice, D-P6). Not now is checked before any no, and the
     parser reads a negation first, so "abhi nahi" and "theek nahi hai" are never a yes (D-09). Only a plain refusal is
     a no; a reply with a negation in it that is not one ("no problem", "I don't know") is None (CR-01)."""
     if not text:
@@ -390,6 +390,19 @@ def _meaning(text: str, ctx: Ctx) -> str | None:
     if parsed.intent == "yes":
         return "yes" if _plain_yes(spoken, ctx) else None  # "okay wait", "haan lekin" are not a yes (WR-01)
     return "repeat" if parsed.intent == "repeat" else None
+
+
+def _says_stop(spoken: str, ctx: Ctx) -> bool:
+    """True when the words hold an exact "stop calling me" phrase (both languages' intents "stop_calls", read at run time,
+    never copied here). A token-run match like the "later" phrases: "band karo" and "stop calling me" match, "band" or
+    "stop" alone do not. On the setup call a stop is Not now, never a stop: the patient has no schedule yet (D-P6)."""
+    tokens = normalise(spoken).split()
+    for intents in (ctx.ref.intents or {}).values():
+        for phrase in intents.get("stop_calls", ()):
+            words = normalise(phrase).split()
+            if words and any(tokens[i : i + len(words)] == words for i in range(len(tokens) - len(words) + 1)):
+                return True
+    return False
 
 
 def _ask_again(state: SetupState, ctx: Ctx) -> SetupTurn:
@@ -417,8 +430,9 @@ def _unclear(state: SetupState, ctx: Ctx, lead: Say | None = None) -> tuple[Setu
 def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tuple[SetupState, SetupTurn, bool]:
     """Apply what the patient said or typed: (new state, what Nadi says, whether the meal-time fallback may be asked).
 
-    At the agreement and the plan question a yes is read from the words (not now first, a negation before any yes): a
-    no only from a plain refusal and a yes only from a plain yes. An empty or unclear reply ("no problem", "pata
+    A "stop calling me" phrase at any question ends the call as Not now (D-P6). At the agreement and the plan question a
+    yes is read from the words (not now first, a negation before any yes): a no, read only from a plain refusal, is Not
+    now too, and a yes only from a plain yes. An empty or unclear reply ("no problem", "pata
     nahi", "okay wait") is never a yes, a no or a not now. At a meal question the spoken time is read by
     parse_meal_time and must come after the meal before it; nothing else changes anything. The third value is True
     only for a meal answer that is not a yes, no or repeat and whose time the parser could not read (the live-only
@@ -427,6 +441,9 @@ def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tupl
     if state.step == "done":
         raise InvalidInput("the setup call has ended")
     said = text.strip() if isinstance(text, str) else ""
+    if said and _says_stop(said, ctx):  # at any question, a meal included: call another time, nothing is stopped (D-P6)
+        new, turn = _finish(state, "not_now", ctx)
+        return new, turn, False
     meaning = _meaning(said, ctx)
     if meaning == "repeat":
         return state, current_turn(state, session, ctx), False
