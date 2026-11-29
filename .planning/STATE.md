@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Reminder Calls & Alerts
 status: executing
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-11-29T14:42:11.106Z"
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-11-29T14:53:25.044Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: bfaf463cfb0402a553708913793205bb88944a98
+state_head: 75da1a91e3a4dc14146cc440776b90d4117172c6
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 35
-  completed_plans: 28
+  completed_plans: 29
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 03 (Reminder Calls & Alerts) — EXECUTING
-Plan: 2 of 8
+Plan: 3 of 8
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 03 execution started
 
@@ -93,6 +93,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02.1 P06 | ~1h | 3 tasks | 14 files |
 | Phase 02.1 P07 | ~25min | 3 tasks | 9 files |
 | Phase 03 P01 | 11 min | 2 tasks | 13 files |
+| Phase 03 P02 | 22 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -168,6 +169,7 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-01: dose ring ownership is INSERT OR IGNORE on dose_slots.group_key plus partial unique ux_calls_dose (group_id, attempt_no); re-calls by guarded UPDATE; settle()/_finish() are the only status writers
 - [Phase 03]: 03-01: RING_TIMEOUT/SLOT_GRACE/ACTIVE_TIMEOUT moved to app/calls/slots.py, re-exported by orchestrator (import cycle with dose_store); values unchanged
 - [Phase 03]: 03-01: Next slot lands on dose ring timeout (+31 s) and then on the re-call; a declined dose call settles in its own transaction; WR-03 fixed for every call kind
+- [Phase 03]: A reply with a warning word and a stop phrase has one 'stopped' call outcome with both alerts; a stop is cleared only by demo reset (D-P3)
 
 ### Pending Todos
 
@@ -196,6 +198,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T14:42:10.921Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-11-29T14:53:24.861Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None

@@ -69,8 +69,8 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [ ] **CALL-07**: A dose call names each medicine due, how many to take, and the food relation; "taken" gets "Thank you" and is recorded
 - [x] **CALL-08**: "Not yet" during a dose call gets one re-call after 15 minutes
 - [ ] **CALL-09**: "Which one?" gets a description (brand and generic); "repeat" repeats the last message *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only)*
-- [ ] **CALL-10**: Silence or an unclear reply is never recorded as taken; after 2 unclear replies Nadi offers tap buttons
-- [ ] **CALL-11**: Patient can say "stop calling me" / "band karo" to stop all calls, and the caregiver is notified *(2026-11-29, D-P6: on dose and test calls; on the setup call it means "Not now", since no schedule exists yet)*
+- [x] **CALL-10**: Silence or an unclear reply is never recorded as taken; after 2 unclear replies Nadi offers tap buttons
+- [x] **CALL-11**: Patient can say "stop calling me" / "band karo" to stop all calls, and the caregiver is notified *(2026-11-29, D-P6: on dose and test calls; on the setup call it means "Not now", since no schedule exists yet)*
 
 ### Escalation
 
@@ -79,7 +79,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 ### Safety & Privacy
 
-- [ ] **SAFE-01**: Warning words (breathing trouble, chest pain, swelling, bleeding, fainting) are checked first on every reply in every call and in Ask Nadi; they trigger "Please see a doctor right now. If it is serious, call 108.", a caregiver alert and a dashboard flag *(Phase 3 covers dose, setup and test calls; the Ask Nadi clause is deferred to v2 with ASK-01)*
+- [x] **SAFE-01**: Warning words (breathing trouble, chest pain, swelling, bleeding, fainting) are checked first on every reply in every call and in Ask Nadi; they trigger "Please see a doctor right now. If it is serious, call 108.", a caregiver alert and a dashboard flag *(Phase 3 covers dose, setup and test calls; the Ask Nadi clause is deferred to v2 with ASK-01)*
 - [x] **SAFE-02**: Aadhaar, PAN, ABHA, mobile numbers and the patient's name are removed from any text before it is sent to an external LLM
 
 ### Voice
@@ -208,8 +208,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CALL-07 | Phase 3 | Pending |
 | CALL-08 | Phase 3 | Complete |
 | CALL-09 | Phase 3 | Pending |
-| CALL-10 | Phase 3 | Pending |
-| CALL-11 | Phase 3 | Pending |
+| CALL-10 | Phase 3 | Complete |
+| CALL-11 | Phase 3 | Complete |
 | ESC-01 | Phase 3 | Pending |
 | ESC-02 | Phase 3 | Pending |
 | ASK-01 | v2 (deferred) | Deferred |
@@ -222,7 +222,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ASK-08 | v2 (deferred) | Deferred |
 | ASK-09 | v2 (deferred) | Deferred |
 | ASK-10 | v2 (deferred) | Deferred |
-| SAFE-01 | Phase 3 | Pending |
+| SAFE-01 | Phase 3 | Complete |
 | SAFE-02 | Phase 2 | Complete |
 | VOICE-01 | Phase 2 | Complete |
 | VOICE-02 | Phase 2 | Pending |
