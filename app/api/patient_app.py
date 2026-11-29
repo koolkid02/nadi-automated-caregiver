@@ -6,6 +6,9 @@ other line is a fixed patient-voiced template ("app_*" phrases). Bubble audio is
 files only; a state read never calls text-to-speech (it would be a paid call on a GET).
 """
 
+import json
+import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -14,9 +17,13 @@ from fastapi.responses import FileResponse
 
 from app.api.calls import _open, _ref
 from app.api.chat import chat_view
+from app.calls import plan_view
+from app.calls.dose_store import meal_times
+from app.clock import IST
 from app.db.repo import get_patient
 from app.refdata.loader import ReferenceData, phrase
 from app.rx.readback import fill
+from app.rx.store import active_medicines
 from app.speech import resolve_audio_url
 from app.voice import VoiceConfig, load_voice_config
 
@@ -53,8 +60,18 @@ def _call_suffix(dropped: list[dict[str, Any]], stage_word: str) -> str | None:
     return None
 
 
-def patient_thread(chat: dict[str, Any], patient: dict[str, Any], ref: ReferenceData) -> list[dict[str, Any]]:
-    """The thread the patient sees, built from the chat view of the caregiver (pure: no database, no network)."""
+def patient_thread(
+    chat: dict[str, Any],
+    patient: dict[str, Any],
+    ref: ReferenceData,
+    *,
+    before: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+    after: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+) -> list[dict[str, Any]]:
+    """The thread the patient sees, built from the chat view of the caregiver (pure: no database, no network).
+
+    The order is the greeting, the sender's and the doubt lines, `before`, the line of the chat's stage, then `after`.
+    """
     lang = patient["language"]
     thread = [
         _bubble("greeting", "nadi", "text", fill(phrase(ref, lang, "app_greeting"), name=patient["name"]), lang)
@@ -68,6 +85,7 @@ def patient_thread(chat: dict[str, Any], patient: dict[str, Any], ref: Reference
         else:
             dropped.append(message)
 
+    thread.extend(before)
     stage = chat["stage"]
     rx_id = chat["prescription_id"]
     if stage == "calling":
@@ -88,7 +106,70 @@ def patient_thread(chat: dict[str, Any], patient: dict[str, Any], ref: Reference
         thread.append(_patient_line(ref, lang, "app_stopped", f"{rx_id}:app_stopped"))
     elif stage == "agreed":
         thread.append(_patient_line(ref, lang, "app_saved", f"{rx_id}:app_saved"))
+    thread.extend(after)
     return thread
+
+
+def _local(created_at: str) -> datetime:
+    """A stored UTC ISO string as an aware time (a naive value is UTC); shown in IST by plan_view."""
+    parsed = datetime.fromisoformat(created_at)
+    return (parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)).astimezone(IST)
+
+
+def _summary(call_id: int, text: str, lang: str) -> dict[str, Any]:
+    return _bubble(f"call:{call_id}", "nadi", "summary", text, lang)
+
+
+def _setup_summaries(conn: sqlite3.Connection, rx_id: str, lang: str, ref: ReferenceData) -> list[dict[str, Any]]:
+    """One line per ended setup call of this prescription (a Yes gives none: the saved line and the plan report it)."""
+    found = []
+    for row in conn.execute(
+        "SELECT calls.id, calls.created_at, calls.outcome FROM calls JOIN setup_calls ON setup_calls.call_id = calls.id "
+        "WHERE setup_calls.prescription_id = ? AND calls.state = 'ended' AND calls.outcome IS NOT NULL "
+        "ORDER BY calls.id",
+        (rx_id,),
+    ):
+        text = plan_view.summary_text("setup", row["outcome"], _local(row["created_at"]), [], lang, ref)
+        if text is not None:
+            found.append(_summary(row["id"], text, lang))
+    return found
+
+
+def _plan_bubbles(
+    rows: list[dict[str, Any]], meals: dict[str, str], now: datetime, rx_id: str, lang: str, ref: ReferenceData
+) -> list[dict[str, Any]]:
+    """The plan and the invitation, from the saved schedule: what will ring from now on."""
+    groups = plan_view.daily_plan(plan_view.upcoming_groups(rows, meals, now))
+    sos, unsupported = plan_view.special_names(rows)
+    if groups:
+        example = groups[0].items[0].name
+    elif sos:
+        example = sos[0]
+    else:
+        example = rows[0]["matched_brand"] or rows[0]["brand"]
+    plan = _bubble(f"{rx_id}:app_plan", "nadi", "plan", plan_view.plan_message(groups, sos, unsupported, lang, ref), lang)
+    invite = _bubble(f"{rx_id}:app_invite", "nadi", "invite", plan_view.invite_text(example, lang, ref), lang)
+    return [plan, invite]
+
+
+def _call_summaries(conn: sqlite3.Connection, lang: str, ref: ReferenceData) -> list[dict[str, Any]]:
+    """One line per ended dose call (the last 30), from the call's outcome and its own dose slot's medicine names.
+
+    Never reads call_turns: what the patient said is not an input.
+    """
+    found = []
+    for row in conn.execute(
+        "SELECT calls.id, calls.created_at, calls.outcome, dose_slots.items_json FROM calls "
+        "LEFT JOIN dose_slots ON dose_slots.id = calls.group_id "
+        "WHERE calls.kind = 'dose' AND calls.state = 'ended' AND calls.outcome IS NOT NULL "
+        "ORDER BY calls.id DESC LIMIT 30"
+    ):
+        names = [item["name"] for item in json.loads(row["items_json"])] if row["items_json"] else []
+        text = plan_view.summary_text("dose", row["outcome"], _local(row["created_at"]), names, lang, ref)
+        if text is not None:
+            found.append(_summary(row["id"], text, lang))
+    found.reverse()
+    return found
 
 
 def patient_replies(chat: dict[str, Any], patient: dict[str, Any], ref: ReferenceData) -> list[dict[str, Any]]:
@@ -130,7 +211,16 @@ async def app_state(request: Request, response: Response) -> dict[str, Any]:
             }
         chat = chat_view(request, conn)
         who = {"name": patient["name"], "language": patient["language"]}
-        messages = patient_thread(chat, who, ref)
+        lang = patient["language"]
+        before = _setup_summaries(conn, chat["prescription_id"], lang, ref) if chat["prescription_id"] else []
+        after: list[dict[str, Any]] = []
+        if chat["stage"] == "agreed":
+            rows = active_medicines(conn, 1)
+            if rows:
+                now = request.app.state.clock.now()
+                after.extend(_plan_bubbles(rows, meal_times(patient), now, chat["prescription_id"], lang, ref))
+        after.extend(_call_summaries(conn, lang, ref))
+        messages = patient_thread(chat, who, ref, before=before, after=after)
         replies = patient_replies(chat, who, ref)
     finally:
         conn.close()
@@ -138,7 +228,7 @@ async def app_state(request: Request, response: Response) -> dict[str, Any]:
     if voice is not None:
         settings = request.app.state.settings
         for message in messages:
-            if message["who"] == "nadi" and message["kind"] == "text":
+            if message["who"] == "nadi" and message["kind"] in ("text", "plan", "invite"):
                 # tts=None: a committed or cached file, else None. A read never synthesises.
                 message["audio_url"] = await resolve_audio_url(
                     message["text"], message["lang"], settings=settings, voice=voice, tts=None

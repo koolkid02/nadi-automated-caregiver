@@ -148,7 +148,9 @@ def test_tracer_from_greeting_through_doubts_to_the_ringing_call_and_the_saved_p
 
     state = app_state(client)
     assert state["stage"] == "agreed"
-    assert state["messages"][-1]["text"] == "Your medicine plan is saved. Thank you."
+    # plan 03.1-02 adds the plan and the invitation after the saved line
+    assert state["messages"][-3]["text"] == "Your medicine plan is saved. Thank you."
+    assert [m["kind"] for m in state["messages"][-2:]] == ["plan", "invite"]
     assert state["quick_replies"] == []
 
 
