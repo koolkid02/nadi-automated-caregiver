@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Chat + Call Setup
 status: executing
-stopped_at: Completed 02.1-04-PLAN.md
-last_updated: "2026-11-29T04:51:52.069Z"
+stopped_at: Completed 02.1-05-PLAN.md
+last_updated: "2026-11-29T05:01:36.815Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 02.1 execution started
-state_head: 2009ef7ec0f8ebaf9c8ec098372d3ec5a8c8d848
+state_head: ae7e158b550a765473094a84e6af7a40cf6adb1d
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 27
-  completed_plans: 24
+  completed_plans: 25
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02.1 (Chat + Call Setup) — EXECUTING
-Plan: 5 of 7
+Plan: 6 of 7
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 02.1 execution started
 
@@ -89,6 +89,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 2.1 P02 | 70min | 2 tasks | 7 files |
 | Phase 02.1 P03 | 35min | 2 tasks | 11 files |
 | Phase 02.1 P04 | 25min | 3 tasks | 11 files |
+| Phase 02.1 P05 | ~1h | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -156,6 +157,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: Refusal flag, alert, call end and abandoned prescription are one transaction; photo deleted after commit and before events
 - [Phase 02.1]: Setup call card is shown without the caregiver-view consent; only demo Reset clears a No
 - [Phase 02.1]: 02.1-04: typed medicines are the sender's own (caregiver_text, origin caregiver); near or sound-alike typed names are still asked; the last medicine cannot be removed through the chat; a typed prescription's agreed line says nothing about a photo
+- [Phase 02.1]: 02.1-05: a read photo is converted to chat mode on the first extraction poll that sees it done; the Phase 2 upload and extraction run unchanged and the old /api/rx/{id}/confirm refuses chat prescriptions (409), so the setup call's Yes is the only save
 
 ### Pending Todos
 
@@ -184,6 +186,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T04:51:51.898Z
-Stopped at: Completed 02.1-04-PLAN.md
+Last session: 2026-11-29T05:01:36.617Z
+Stopped at: Completed 02.1-05-PLAN.md
 Resume file: None
