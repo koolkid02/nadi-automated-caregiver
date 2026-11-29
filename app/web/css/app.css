@@ -514,3 +514,10 @@ form { display: flex; flex-direction: column; gap: 12px; }
   background: #F1ECE4;
 }
 .demo-controls__note { margin: 0 0 8px; color: var(--muted); font-size: 1rem; }
+
+/* Caregiver alerts (plan 03-03): a warning sign stands out; an acknowledged alert stays listed but quiet. */
+.alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.alert-row { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; background: var(--surface); }
+.alert-row .btn { justify-self: start; min-height: 44px; }
+.alert--warning { border-left-color: var(--danger); background: #FCE9E7; }
+.alert--acknowledged { color: var(--muted); background: transparent; }

@@ -19,12 +19,17 @@ from typing import Any
 from app.calls import dose
 from app.calls.slots import ACTIVE_TIMEOUT, DEFAULT_MEAL_TIMES, MEAL_LABELS, RING_TIMEOUT, SLOT_GRACE, Slot
 from app.calls.turns import TurnOut
-from app.db.repo import calls_stopped, get_patient
-from app.refdata.loader import ReferenceData
+from app.db.repo import add_alert, calls_stopped, get_patient
+from app.refdata.loader import ReferenceData, phrase
 from app.rx import store
+from app.rx.readback import fill
 from app.schedule.engine import RingGroup, group_rings, rings_between
 
 RECALL_AFTER = timedelta(minutes=15)
+
+# app_state key of the open missed-dose incident: {"alert_id", "at"}. Present from the alert until the next Taken (D-03).
+MISSED_INCIDENT_KEY = "missed_incident"
+MISSED_STREAK = 2
 
 # Events are (type, data) pairs for the caller to publish after its commit.
 Event = tuple[str, dict[str, Any]]
@@ -146,7 +151,7 @@ def _finish(conn: sqlite3.Connection, slot: sqlite3.Row, status: str, now: datet
     """The single place a slot reaches a final status: a guarded UPDATE that only one writer can win.
 
     Returns the events only when this call made the change (rowcount 1), so a repeated settle changes nothing and
-    emits nothing. Plan 03-03 adds the caregiver escalation here.
+    emits nothing. Only the winner of that guarded UPDATE closes or escalates the missed-dose incident (D-03, ESC-02).
     """
     cur = conn.execute(
         "UPDATE dose_slots SET status = ?, settled_at = ? WHERE id = ? AND status IN ('calling', 'waiting')",
@@ -154,7 +159,50 @@ def _finish(conn: sqlite3.Connection, slot: sqlite3.Row, status: str, now: datet
     )
     if cur.rowcount != 1:
         return []
-    return [("dose.changed", {"slot_id": slot["id"], "status": status})]
+    events: list[Event] = [("dose.changed", {"slot_id": slot["id"], "status": status})]
+    if status == "taken":
+        conn.execute("DELETE FROM app_state WHERE key = ?", (MISSED_INCIDENT_KEY,))  # the incident resets after a Taken
+    elif status in ("missed", "no_response"):
+        events += _escalate(conn, now, ref)
+    return events
+
+
+def _escalate(conn: sqlite3.Connection, now: datetime, ref: ReferenceData) -> list[Event]:
+    """Two consecutive misses raise ONE caregiver alert per incident (ESC-02, D-03).
+
+    The streak counts finished slots that were called, newest ring first, up to the first Taken. A stopped slot is
+    ignored, and a ring group that was never called has no dose_slots row, so it never enters the streak (03-CONTEXT,
+    uncalled ring groups). The incident key is claimed with INSERT OR IGNORE, so a re-run, a third miss or a restart
+    adds nothing; acknowledging an alert never touches it.
+    """
+    streak = 0
+    for row in conn.execute(
+        "SELECT status FROM dose_slots WHERE status IN ('taken', 'missed', 'no_response') ORDER BY ring_at DESC, id DESC"
+    ):
+        if row["status"] == "taken":
+            break
+        streak += 1
+    if streak < MISSED_STREAK:
+        return []
+    patient = get_patient(conn)
+    if patient is None:
+        return []
+    claimed = conn.execute(
+        "INSERT OR IGNORE INTO app_state (key, value) VALUES (?, ?)",
+        (MISSED_INCIDENT_KEY, json.dumps({"alert_id": None, "at": _iso(now)})),
+    )
+    if claimed.rowcount != 1:
+        return []
+    message = fill(phrase(ref, patient["language"], "alert_missed_doses"), patient=patient["name"])
+    alert_id = add_alert(conn, "missed_doses", message, _iso(now))
+    conn.execute(
+        "UPDATE app_state SET value = ? WHERE key = ?",
+        (json.dumps({"alert_id": alert_id, "at": _iso(now)}), MISSED_INCIDENT_KEY),
+    )
+    data: dict[str, Any] = {"id": alert_id, "kind": "missed_doses"}
+    if patient["consent_caregiver_view"]:
+        data["message"] = message  # without the caregiver-view consent the toast carries no text (T-03-15)
+    return [("alert.created", data)]
 
 
 def _newest_call(conn: sqlite3.Connection, slot_id: int) -> sqlite3.Row | None:
@@ -276,5 +324,6 @@ def next_event(conn: sqlite3.Connection, now: datetime) -> Slot | None:
 
 
 def clear(conn: sqlite3.Connection) -> None:
-    """Demo reset: forget every dose slot (the profile and the saved medicines stay)."""
+    """Demo reset: forget every dose slot and the open missed-dose incident (the profile and the saved medicines stay)."""
     conn.execute("DELETE FROM dose_slots")
+    conn.execute("DELETE FROM app_state WHERE key = ?", (MISSED_INCIDENT_KEY,))

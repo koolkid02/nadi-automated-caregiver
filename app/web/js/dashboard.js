@@ -178,6 +178,70 @@ function setupCard() {
   return card("Setup call", box);
 }
 
+const ALERTS_HIDDEN_TEXT =
+  "Caregiver view is off, so missed-dose alerts are hidden. Warning signs and stop requests are always shown.";
+
+function alertRow(alert, box) {
+  const classes = ["alert-row"];
+  if (alert.kind === "warning") classes.push("alert--warning");
+  if (alert.acknowledged) classes.push("alert--acknowledged");
+  const row = node("li", classes.join(" "));
+  row.append(node("strong", "alert-kind", alert.kind_label));
+  row.append(node("span", "alert-message", alert.message));
+  row.append(node("span", "muted alert-when", alert.created_label));
+  if (alert.acknowledged) {
+    row.append(node("span", "muted", "Acknowledged " + alert.acknowledged_label));
+  } else {
+    const button = node("button", "btn btn--ghost", "Acknowledge");
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const res = await fetch("/api/alerts/" + alert.id + "/acknowledge", { method: "POST" });
+        if (!res.ok) throw new Error("acknowledge " + res.status);
+      } catch (err) {
+        console.error(err);
+      }
+      loadAlerts(box);
+    });
+    row.append(button);
+  }
+  return row;
+}
+
+async function loadAlerts(box) {
+  try {
+    const res = await fetch("/api/alerts");
+    if (!res.ok) throw new Error("alerts " + res.status);
+    const { alerts, hidden_by_consent } = await res.json();
+    box.textContent = "";
+    if (hidden_by_consent) box.append(node("p", "notice", ALERTS_HIDDEN_TEXT));
+    if (!alerts.length) {
+      box.append(node("p", "muted", "No alerts"));
+      return;
+    }
+    const list = node("ul", "alert-list");
+    for (const alert of alerts) list.append(alertRow(alert, box));
+    box.append(list);
+  } catch (err) {
+    console.error(err);
+    box.textContent = "";
+    box.append(node("p", "notice", "Could not load alerts."));
+  }
+}
+
+function alertsCard() {
+  const box = node("div", "");
+  box.id = "alerts";
+  loadAlerts(box);
+  for (const type of ["alert.created", "alert.acknowledged", "dose.changed", "calls.reset"]) {
+    onEvent(type, () => {
+      if (box.isConnected) loadAlerts(box);
+    });
+  }
+  return card("Alerts", box);
+}
+
 function upcomingCard() {
   const box = node("div", "");
   box.id = "upcoming-doses";
@@ -198,6 +262,7 @@ function renderDashboard(body, data) {
   }
 
   body.append(
+    alertsCard(),
     setupCard(),
     upcomingCard(),
     card(
