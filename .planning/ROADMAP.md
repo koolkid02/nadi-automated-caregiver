@@ -140,13 +140,13 @@ Decimal phases appear between their surrounding integers in numeric order.
   5. The dashboard shows today's doses as "confirmed by patient on call", pending, missed or no response, with alerts that can be acknowledged; after a container restart nothing is lost and no call rings twice
 **Deferred to v2 (2026-11-28)**: all of Ask Nadi (ASK-01..10). *(2026-11-29: the scripted meal conversation CALL-04..06 and "which one? / repeat" CALL-09 were brought back into Phase 3.)*
 **Workflow**: `/gsd-plan-phase 3` (research on, plan check on); interactive mode
-**Plans**: 2/8 plans executed in 4 waves (revision 1 adds D-P5 conversation, D-P6 setup No = Not now, D-P7 hands-free voice loop)
+**Plans**: 3/8 plans executed in 4 waves (revision 1 adds D-P5 conversation, D-P6 setup No = Not now, D-P7 hands-free voice loop)
 **Wave 1**
 - [x] 03-01-PLAN.md — Tracer: Next slot rings a dose call that names the medicines and Taken by tap is recorded; Not yet gets one re-call; missed / no response; no double ring across restarts (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 03-02-PLAN.md — Voice Taken / Not yet on the dose call with unclear asked again; warning words (108 line + alert) and "stop calling me" on the dose call (wave 2)
-- [ ] 03-03-PLAN.md — Two missed slots raise one caregiver alert per incident; Today's doses card; Alerts card with Acknowledge; warnings and stop requests never hidden by consent (wave 2)
+- [x] 03-03-PLAN.md — Two missed slots raise one caregiver alert per incident; Today's doses card; Alerts card with Acknowledge; warnings and stop requests never hidden by consent (wave 2)
 - [ ] 03-04-PLAN.md — D-P6: a No or "stop calling me" on the setup call is Not now; setup-refusal stop, alert and card removed; 02.1 tests rewritten (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
@@ -182,7 +182,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 | 1. Skeleton + Demo Mode | 7/7 | In Progress | - |
 | 2. Setup Flow | 13/13 | In Progress | - |
 | 2.1. Chat + Call Setup (INSERTED) | 7/7 | In Progress | - |
-| 3. Reminder Calls & Alerts | 2/8 | In Progress | - |
+| 3. Reminder Calls & Alerts | 3/8 | In Progress | - |
 | 4. Ship | 0/TBD | Not started | - |
 
 **Coverage:** 63/63 v1 requirements mapped (see REQUIREMENTS.md Traceability)

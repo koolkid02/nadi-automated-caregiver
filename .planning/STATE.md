@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Reminder Calls & Alerts
 status: executing
-stopped_at: Completed 03-02-PLAN.md
-last_updated: "2026-11-29T14:53:25.044Z"
+stopped_at: Completed 03-03-PLAN.md
+last_updated: "2026-11-29T18:37:10.284Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: 75da1a91e3a4dc14146cc440776b90d4117172c6
+state_head: 437f0b6efd1d4d45d8bf8aaa15880ddd2aadd65f
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 35
-  completed_plans: 29
+  completed_plans: 30
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 03 (Reminder Calls & Alerts) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 03 execution started
 
@@ -94,6 +94,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02.1 P07 | ~25min | 3 tasks | 9 files |
 | Phase 03 P01 | 11 min | 2 tasks | 13 files |
 | Phase 03 P02 | 22 min | 2 tasks | 9 files |
+| Phase 03 P03 | interrupted, 3 sessions | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -170,6 +171,8 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-01: RING_TIMEOUT/SLOT_GRACE/ACTIVE_TIMEOUT moved to app/calls/slots.py, re-exported by orchestrator (import cycle with dose_store); values unchanged
 - [Phase 03]: 03-01: Next slot lands on dose ring timeout (+31 s) and then on the re-call; a declined dose call settles in its own transaction; WR-03 fixed for every call kind
 - [Phase 03]: A reply with a warning word and a stop phrase has one 'stopped' call outcome with both alerts; a stop is cleared only by demo reset (D-P3)
+- [Phase 03]: 03-03: warnings and stop_calls alerts always visible and acknowledgeable without caregiver-view consent; missed_doses, its toast text and old setup_refused rows need the consent (D-P1, D-P6)
+- [Phase 03]: 03-03: uncalled ring groups never count toward the missed streak (miss, Not called, miss raises one alert; miss then Not called raises none)
 
 ### Pending Todos
 
@@ -198,6 +201,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T14:53:24.861Z
-Stopped at: Completed 03-02-PLAN.md
+Last session: 2026-11-29T18:37:10.018Z
+Stopped at: Completed 03-03-PLAN.md
 Resume file: None

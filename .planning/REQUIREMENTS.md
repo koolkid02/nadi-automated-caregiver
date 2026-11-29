@@ -75,7 +75,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 ### Escalation
 
 - [ ] **ESC-01**: A dose slot counts as missed when the dose call and its re-call both end without "taken"; a "not eaten yet" answer on the first call does not count as a miss (its 30-minute call-back is the slot's one re-call)
-- [ ] **ESC-02**: Two consecutive missed slots raise one caregiver alert per incident (dashboard alert plus a simulated caregiver notification)
+- [x] **ESC-02**: Two consecutive missed slots raise one caregiver alert per incident (dashboard alert plus a simulated caregiver notification)
 
 ### Safety & Privacy
 
@@ -90,9 +90,9 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 ### Caregiver Dashboard
 
-- [ ] **DASH-01**: Caregiver sees today's doses for the patient as "confirmed by patient on call", pending, missed or no response (never "verified")
+- [x] **DASH-01**: Caregiver sees today's doses for the patient as "confirmed by patient on call", pending, missed or no response (never "verified")
 - [ ] **DASH-02**: Caregiver sees upcoming doses
-- [ ] **DASH-03**: Caregiver sees alerts (missed doses, warning symptoms, opt-out, refused consent) and can acknowledge them *(2026-11-29, D-P6: the setup "refused consent" alert is removed; a setup No is "Not now". Opt-out = "stop calling me" on a dose or test call)*
+- [x] **DASH-03**: Caregiver sees alerts (missed doses, warning symptoms, opt-out, refused consent) and can acknowledge them *(2026-11-29, D-P6: the setup "refused consent" alert is removed; a setup No is "Not now". Opt-out = "stop calling me" on a dose or test call)*
 
 ### Evaluation & Ship
 
@@ -211,7 +211,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CALL-10 | Phase 3 | Complete |
 | CALL-11 | Phase 3 | Complete |
 | ESC-01 | Phase 3 | Pending |
-| ESC-02 | Phase 3 | Pending |
+| ESC-02 | Phase 3 | Complete |
 | ASK-01 | v2 (deferred) | Deferred |
 | ASK-02 | v2 (deferred) | Deferred |
 | ASK-03 | v2 (deferred) | Deferred |
@@ -227,9 +227,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VOICE-01 | Phase 2 | Complete |
 | VOICE-02 | Phase 2 | Pending |
 | VOICE-03 | Phase 2 | Pending |
-| DASH-01 | Phase 3 | Pending |
+| DASH-01 | Phase 3 | Complete |
 | DASH-02 | Phase 2 | Pending |
-| DASH-03 | Phase 3 | Pending |
+| DASH-03 | Phase 3 | Complete |
 | EVAL-01 | Phase 4 | Pending |
 | EVAL-02 | Phase 4 | Pending |
 | EVAL-03 | Phase 4 | Pending |
