@@ -111,11 +111,12 @@ DOUBTS = [
     ("Glucomet 500 1-0-1 after food 5 days", [("m1", "brand")]),  # near Glycomet: a closed choice
     ("Pan 40 BD 1 tablet 14 days", [("m1", "brand")]),  # Pan-D is a sound-alike: always confirmed
     ("Telma 40 ongoing", [("m1", "brand"), ("m1", "pattern")]),  # Telma H is a sound-alike; no timing typed
-    ("Dolo 650 1-0-1 after food", [("m1", "duration_days")]),
+    ("Dolo 650 1-0-1 after food", [("m1", "duration")]),
     ("Dolo 650 after food 5 days", [("m1", "pattern")]),
     ("Dolo 650 OD 5 days", [("m1", "dose_count")]),  # OD does not say how many tablets
     ("Ascoril LS syrup 2 tsp TDS", [("m1", "confirm")]),  # Nadi will not schedule a syrup
-    ("Vitamin D weekly", [("m1", "brand_free"), ("m1", "confirm")]),  # not on the list, and weekly is not scheduled
+    ("Vitamin D weekly", [("m1", "confirm")]),  # weekly is not scheduled: kept without reminders or removed, nothing more to ask
+    ("Zorbex 1-0-1 5 days", [("m1", "brand_free"), ("m1", "form")]),  # an unlisted name is never guessed: kept as written, then its form is asked
     ("Dolo 650 BD 5 days, Pan 40 OD before food 14 days", [("m1", "dose_count"), ("m2", "brand"), ("m2", "dose_count")]),
 ]
 
@@ -150,7 +151,7 @@ def settle(text, ctx):
         if aw.kind == "summary":
             return session, asked
         ids = [o.id for o in aw.options]
-        asked.append((aw.medicine_id, aw.field or aw.kind))
+        asked.append((aw.medicine_id, aw.field if aw.kind == "field" else aw.kind))
         pick = "keep" if "keep" in ids else ("correct" if "correct" in ids else ids[0])
         session, turn = apply_input(session, Input(type="choice", value=pick, medicine_id=aw.medicine_id, source="tap"), ctx)
     raise AssertionError("did not reach the summary")
@@ -180,10 +181,14 @@ def test_a_near_name_is_not_settled_by_typing_it(ctx):
 
 
 def test_a_field_that_fails_its_check_is_dropped_and_asked_not_guessed(ctx):
-    med = typed_medicine(1, {"brand": "Dolo", "strength": "999", "pattern": "whenever", "duration": "5"}, ctx)
+    med = typed_medicine(1, {"brand": "Dolo", "strength": "999", "duration": "soon", "food": "whenever", "pattern": "1-0-1"}, ctx)
     assert med.fields["strength"].value is None  # not a Dolo strength
-    assert med.fields["pattern"].value is None  # not a timing Nadi knows
-    assert med.fields["duration_days"].value == 5
+    assert med.fields["duration_days"].value is None  # not a number of days
+    assert med.fields["food"].value is None  # not AC, PC or none
+    assert med.fields["pattern"].value == "1-0-1"
+    # A timing Nadi cannot read is kept as typed and sent to the unsupported turn: never turned into a daily schedule.
+    unreadable = typed_medicine(1, {"brand": "Dolo", "pattern": "whenever"}, ctx)
+    assert unreadable.unsupported_reason == "pattern_unreadable"
     with pytest.raises(InvalidInput):
         typed_medicine(1, {"pattern": "OD"}, ctx)  # no name, no medicine
 
