@@ -63,18 +63,18 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [ ] **CALL-01**: Patient receives calls on a simulated phone in the browser: it rings, patient taps Answer, Nadi speaks, patient replies by voice or tap
 - [x] **CALL-02**: Welcome call: Nadi says it is an automated assistant set up by the family and asks the patient to agree before naming any medicine; "no" stops all calls and notifies the caregiver *(2026-11-29, 03-CONTEXT D-P6: for the demo a setup "no" is treated like "Not now" — nothing saved, "Call again" offered, no stop or alert)*
 - [x] **CALL-03**: After the patient agrees, the welcome call lists each medicine with plain timing and a safe purpose ("as advised by your doctor" for sensitive or multi-use medicines), and explains dose calls and that the patient can ask Nadi any time *(2026-11-28: the "can ask Nadi any time" clause is deferred to v2 with ASK-01; the setup call does not mention Ask Nadi.)*
-- [ ] **CALL-04**: Meal check-in is conversational: "Did you have your lunch?", then "What did you have?", then a warm scripted reply (prewritten templates, never LLM-generated) *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only)*
-- [ ] **CALL-05**: If the patient has not eaten, Nadi reads out any before-food medicines to take now, says "Have your lunch, I'll call you again in 30 minutes", and calls back once 30 minutes later *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only. Adapted to the D-05 ring times, see 03-CONTEXT D-P5: before-food medicines are read on their own meal −30 call; "not eaten yet" on the after-food call gets "Have your lunch, I'll call you again in 30 minutes" and one call-back 30 minutes later)*
-- [ ] **CALL-06**: If the patient has eaten, Nadi says to take the after-food medicines in 30 minutes and calls 30 minutes later to remind them and collect "taken" *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only. Adapted to the D-05 ring times, see 03-CONTEXT D-P5: the after-food call already rings at meal +30, so "eaten" leads straight to the after-food medicines and "taken")*
+- [x] **CALL-04**: Meal check-in is conversational: "Did you have your lunch?", then "What did you have?", then a warm scripted reply (prewritten templates, never LLM-generated) *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only)*
+- [x] **CALL-05**: If the patient has not eaten, Nadi reads out any before-food medicines to take now, says "Have your lunch, I'll call you again in 30 minutes", and calls back once 30 minutes later *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only. Adapted to the D-05 ring times, see 03-CONTEXT D-P5: before-food medicines are read on their own meal −30 call; "not eaten yet" on the after-food call gets "Have your lunch, I'll call you again in 30 minutes" and one call-back 30 minutes later)*
+- [x] **CALL-06**: If the patient has eaten, Nadi says to take the after-food medicines in 30 minutes and calls 30 minutes later to remind them and collect "taken" *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only. Adapted to the D-05 ring times, see 03-CONTEXT D-P5: the after-food call already rings at meal +30, so "eaten" leads straight to the after-food medicines and "taken")*
 - [ ] **CALL-07**: A dose call names each medicine due, how many to take, and the food relation; "taken" gets "Thank you" and is recorded
 - [x] **CALL-08**: "Not yet" during a dose call gets one re-call after 15 minutes
-- [ ] **CALL-09**: "Which one?" gets a description (brand and generic); "repeat" repeats the last message *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only)*
+- [x] **CALL-09**: "Which one?" gets a description (brand and generic); "repeat" repeats the last message *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only)*
 - [x] **CALL-10**: Silence or an unclear reply is never recorded as taken; after 2 unclear replies Nadi offers tap buttons
 - [x] **CALL-11**: Patient can say "stop calling me" / "band karo" to stop all calls, and the caregiver is notified *(2026-11-29, D-P6: on dose and test calls; on the setup call it means "Not now", since no schedule exists yet)*
 
 ### Escalation
 
-- [ ] **ESC-01**: A dose slot counts as missed when the dose call and its re-call both end without "taken"; a "not eaten yet" answer on the first call does not count as a miss (its 30-minute call-back is the slot's one re-call)
+- [x] **ESC-01**: A dose slot counts as missed when the dose call and its re-call both end without "taken"; a "not eaten yet" answer on the first call does not count as a miss (its 30-minute call-back is the slot's one re-call)
 - [x] **ESC-02**: Two consecutive missed slots raise one caregiver alert per incident (dashboard alert plus a simulated caregiver notification)
 
 ### Safety & Privacy
@@ -210,15 +210,15 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CALL-01 | Phase 1 | Pending |
 | CALL-02 | Phase 2.1 | Complete |
 | CALL-03 | Phase 2.1 | Complete |
-| CALL-04 | Phase 3 | Pending |
-| CALL-05 | Phase 3 | Pending |
-| CALL-06 | Phase 3 | Pending |
+| CALL-04 | Phase 3 | Complete |
+| CALL-05 | Phase 3 | Complete |
+| CALL-06 | Phase 3 | Complete |
 | CALL-07 | Phase 3 | Pending |
 | CALL-08 | Phase 3 | Complete |
-| CALL-09 | Phase 3 | Pending |
+| CALL-09 | Phase 3 | Complete |
 | CALL-10 | Phase 3 | Complete |
 | CALL-11 | Phase 3 | Complete |
-| ESC-01 | Phase 3 | Pending |
+| ESC-01 | Phase 3 | Complete |
 | ESC-02 | Phase 3 | Complete |
 | ASK-01 | v2 (deferred) | Deferred |
 | ASK-02 | v2 (deferred) | Deferred |
