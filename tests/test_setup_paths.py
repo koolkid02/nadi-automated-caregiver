@@ -468,3 +468,29 @@ def test_the_new_alert_and_chat_lines_claim_nothing_has_started_or_is_set():
     hi = json.loads((ROOT / "data" / "phrases_hi.json").read_text(encoding="utf-8"))
     for key in ("alert_setup_refused", "chat_refused", "chat_not_now", "chat_no_answer", "chat_calls_stopped", "chat_agreed_pending"):
         assert re.findall(r"\{(\w+)\}", en[key]) == re.findall(r"\{(\w+)\}", hi[key]) == ["patient"], key
+
+
+def test_every_dashboard_string_and_status_label_is_honest(rx_open):
+    js = (ROOT / "app" / "web" / "js" / "dashboard.js").read_text(encoding="utf-8")
+    for literal in re.findall(r'"([^"\n]*)"', js):
+        assert not HONEST_BAD_EN.search(literal), literal
+    for word in ("Setup agreed", "Said no on the setup call", "Asked to be called later"):
+        assert f'"{word}"' in js
+
+    client = open_chat_client(rx_open)
+    seen = [status(client)["label"]]
+    chat = client.post("/api/chat/sample/printed").json()
+    seen.append(status(client)["label"])
+    chat = tap(client, tap(client, chat, "strength:650"))
+    seen.append(status(client)["label"])
+    jump(client, seconds=31)
+    seen.append(status(client)["label"])
+    call_id, _ = answer_call(client, call_again(client, client.get("/api/chat/state").json()))
+    reply(client, call_id, "not_now", 0)
+    seen.append(status(client)["label"])
+    call_id, _ = answer_call(client, call_again(client, client.get("/api/chat/state").json()))
+    reply(client, call_id, "no", 0)
+    seen.append(status(client)["label"])
+    assert len(set(seen)) == 6
+    for label in seen:
+        assert not HONEST_BAD_EN.search(label), label

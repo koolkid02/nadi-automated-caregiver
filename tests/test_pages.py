@@ -153,3 +153,22 @@ def test_phone_mounts_the_chat_and_answers_a_setup_call_through_setup_reply(clie
     # The mic is not drawn for the setup call yet (plan 02.1-06): its own renderer has no wireMic.
     setup = js[js.index("async function renderActiveSetup") : js.index("async function onSetupReply")]
     assert "wireMic" not in setup and "canRecord" not in setup
+
+
+# ---- the refusal and Call again (plan 02.1-03): pins on the served source --------------------------------------
+
+
+def test_dashboard_shows_the_setup_call_card_and_the_refusal_toast(client):
+    js = client.get("/static/js/dashboard.js").text
+    assert "/api/setup/status" in js and "Setup call" in js
+    assert "setup.changed" in js and "alert.created" in js
+    assert '"Nadi: " + data.message' in js  # the simulated caregiver notification
+    assert "innerHTML" not in js and "outerHTML" not in js and "insertAdjacentHTML" not in js
+    for words in ("Setup agreed", "Said no on the setup call", "Asked to be called later"):
+        assert words in js
+
+
+def test_chat_offers_call_again_through_the_call_route_and_redraws_when_a_call_ends(client):
+    js = client.get("/static/js/chat.js").text
+    assert '"/call"' in js and 'reply.kind === "call"' in js
+    assert "call.ended" in js
