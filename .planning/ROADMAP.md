@@ -100,7 +100,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Success Criteria** (what must be TRUE):
   1. On the phone, a chat lets the patient or caregiver send a prescription photo or type the medicines; demo mode sends one of the 3 samples with one tap
   2. Only doubtful items are asked in the chat, one at a time, as one-tap quick replies; a bare "yes" never passes a doubt; confident items are never read out one by one
-  3. Nadi then calls the patient: discloses it is an automated assistant set up by the family and asks agreement before naming any medicine ("no" stops all calls and notifies the caregiver), then asks breakfast, lunch, dinner and bedtime by voice or tap
+  3. Nadi then calls the patient: discloses it is an automated assistant set up by the family and asks agreement before naming any medicine ("no" stops all calls and notifies the caregiver; *2026-11-29, D-P6: now treated as "Not now"*), then asks breakfast, lunch, dinner and bedtime by voice or tap
   4. On the call Nadi explains each medicine in plain words and tells the plan grouped by call time (e.g. "I'll call you at 7:30 for Pan 40, before breakfast, and at 8:30 for Dolo 650, after breakfast"); the same plan appears in the chat as one message
   5. The patient's "yes" saves the schedule, deletes the photo and shows upcoming doses; nothing is guessed or defaulted to daily; time travel lives only in a labelled "Demo controls" panel; the no-key fresh clone runs chat → setup call → schedule end to end
 **Plans**: 7/7 plans executed in 7 waves (sequential on main; every plan after 01 touches the chat)
