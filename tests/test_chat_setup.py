@@ -349,6 +349,24 @@ def test_nothing_names_a_medicine_before_the_agreement_yes(ctx, sample, lang):
     assert [s.phrase_id for s in after_yes.say] == ["setup_ask_breakfast"]
 
 
+@pytest.mark.parametrize("lang", ["en", "hi"])
+@pytest.mark.parametrize("step", ["consent", "plan"])
+def test_a_no_ends_the_call_exactly_like_not_now(ctx, lang, step):
+    """D-P6: the No tap is Not now: same outcome, same closing line, no refusal outcome is ever written."""
+    session = settle(ctx, SAMPLES[0], lang)
+    state = new_state(session, lang)
+    if step == "plan":
+        state = state.model_copy(update={"step": "plan", "meals": dict(setup.D06_DEFAULTS)})
+    ended = {}
+    for option in ("no", "not_now"):
+        new, turn = apply_choice(state, option, session, ctx)
+        assert new.outcome == "not_now" and new.step == "done"
+        assert turn.ended is True and turn.outcome == "not_now"
+        assert [s.phrase_id for s in turn.say] == ["setup_not_now"]
+        ended[option] = (new, turn)
+    assert ended["no"] == ended["not_now"]
+
+
 def test_the_opening_says_it_is_an_automated_assistant_and_asks_for_agreement(ctx):
     session = settle(ctx)
     turn = opening(new_state(session), ctx)

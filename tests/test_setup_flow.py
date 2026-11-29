@@ -235,7 +235,7 @@ def test_a_reply_to_an_ended_setup_call_is_refused(rx_open):
     assert no.status_code == 200 and no.json()["ended"] is True
     assert reply(client, call_id, "yes", 1).status_code == 409
     row = next(c for c in calls_rows(client) if c["id"] == call_id)
-    assert (row["state"], row["outcome"]) == ("ended", "refused")
+    assert (row["state"], row["outcome"]) == ("ended", "not_now")  # a No is Not now (D-P6)
 
 
 def test_setup_reply_on_a_phase_1_test_call_is_refused(rx_open):

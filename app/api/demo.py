@@ -13,7 +13,7 @@ from app.db.repo import clear_calls_stopped
 router = APIRouter()
 
 NO_CALLS_HINT = "Save a patient profile with call consent to get calls."
-CALLS_STOPPED_HINT = "Calls are stopped: the patient said no on the setup call."
+CALLS_STOPPED_HINT = "Calls are stopped: the patient asked Nadi to stop calling."
 
 
 def clock_payload(clock) -> dict:
@@ -80,7 +80,7 @@ async def reset_demo(request: Request) -> dict:
         conn.execute("DELETE FROM calls")
         conn.execute("DELETE FROM alerts")
         dose_store.clear(conn)
-        clear_calls_stopped(conn)  # the demo can be rerun after a No; the profile and saved schedules are kept
+        clear_calls_stopped(conn)  # the demo can be rerun after a stop the patient asked for; the profile and saved schedules are kept
         conn.commit()
     finally:
         conn.close()

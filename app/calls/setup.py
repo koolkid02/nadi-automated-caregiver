@@ -59,6 +59,7 @@ _STEP_OFFSETS = (-30, 0, 30)  # suggested times around the profile time, in minu
 _FALLBACK_OFFSETS = (30, 60, 90)  # when nothing after the previous meal is left
 _LAST_MINUTE = 23 * 60 + 59
 
+# "refused" stays in the Literal only so a SetupState stored before D-P6 still loads; nothing writes it any more.
 Outcome = Literal["agreed", "refused", "not_now"]
 
 
@@ -289,7 +290,9 @@ def current_turn(state: SetupState, session: Session, ctx: Ctx) -> SetupTurn:
 
 _OUTCOME_LINES: dict[str, tuple[Outcome, str]] = {
     "yes": ("agreed", "setup_agreed"),
-    "no": ("refused", "setup_refused"),
+    # D-P6: a No is Not now. The patient has no schedule yet, so no answer on this call may stop every call or alert the
+    # caregiver; the "no" tap, a typed or spoken plain refusal and "stop calling me" all end the call as "not_now".
+    "no": ("not_now", "setup_not_now"),
     "not_now": ("not_now", "setup_not_now"),
 }
 
@@ -303,8 +306,8 @@ def _finish(state: SetupState, option_id: str, ctx: Ctx) -> tuple[SetupState, Se
 def apply_choice(state: SetupState, option_id: str, session: Session, ctx: Ctx) -> tuple[SetupState, SetupTurn]:
     """Apply one tapped (or spoken-and-understood) option. Raises InvalidInput for an id this step did not offer.
 
-    The agreement question only moves on with an explicit yes; no and not now end the call with their own outcome
-    (their effects are plan 02.1-03's). The plan question saves only on yes.
+    The agreement question only moves on with an explicit yes; no and not now both end the call as not now (D-P6: a
+    No is "call me another time", it never stops calls). The plan question saves only on yes.
     """
     if state.step == "done":
         raise InvalidInput("the setup call has ended")
@@ -340,7 +343,8 @@ def _set_meal(state: SetupState, hhmm: str, session: Session, ctx: Ctx) -> tuple
 
 # A reply is a plain refusal only when every word is a refusal word or a courtesy word and at least one is a refusal
 # word: "no", "nahi", "no thanks", "mat karo". Any other reply that merely holds a negation ("no problem", "pata nahi",
-# "I can't hear you", "nahi samjha") is unclear: a No stops every call for good, so it is never guessed (CR-01, D-09).
+# "I can't hear you", "nahi samjha") is unclear: a No ends the call without a schedule, so it is never guessed (CR-01, D-09).
+# Since D-P6 a plain refusal selects Not now, not a stop.
 _REFUSAL_WORDS = frozenset({"no", "nope", "nahi", "nahin", "nhi", "na", "mat", "नहीं", "नही", "ना", "मत"})
 _REFUSAL_COURTESY = frozenset(
     {"thanks", "thank", "you", "please", "ji", "jee", "karo", "chahiye", "mujhe", "जी", "करो", "चाहिए", "मुझे"}

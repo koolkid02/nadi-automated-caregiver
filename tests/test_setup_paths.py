@@ -1,5 +1,6 @@
-"""The refusal half of the setup call (plan 02.1-03): No stops all calls and tells the caregiver; Not now and a call nobody
-took save nothing and offer Call again; the demo Reset clears the stop.
+"""The not-agreed half of the setup call: a No (D-P6, plan 03-04), Not now and a call nobody took save nothing, stop
+nothing, raise no alert and offer Call again; a stop the patient asked for on a dose call is what stops calls, and the
+demo Reset clears it.
 
 Same harness as the tracer (tests/test_setup_flow.py): demo mode, the app clock at Sat 28 Nov 2026 15:00 IST, a saved
 profile with call consent, everything tapped, no provider called.
@@ -28,7 +29,9 @@ from tests.test_setup_flow import calls_rows, open_chat_client, reply, tap, to_s
 from tests.test_tick import LUNCH, _patient
 
 NAME = "Test Patient"
-ALERT = f"{NAME} said no on the setup call. Nadi will not call."
+STOP_ALERT = f"{NAME} asked Nadi to stop calling. Nadi will not call until the demo is reset."
+STOPPED_LINE = f"{NAME} asked Nadi to stop calling, so Nadi will not call. Nothing is saved."
+STOPPED_HINT = "Calls are stopped: the patient asked Nadi to stop calling."
 TIMES = ("time:08:00", "time:13:30", "time:20:30", "time:22:00")
 
 
@@ -95,34 +98,40 @@ def photo_file(rx_env, rx_id) -> Path:
     return rx_env.nadi_runtime_dir / "uploads" / f"{rx_id}.jpg"
 
 
-# -- No -------------------------------------------------------------------------------------------
+# -- No (D-P6: the same as Not now) -------------------------------------------------------------
 
 
-def assert_refusal_effects(client, rx_env, rx_id, call_id, queue, meals_before):
-    assert calls_rows(client) == [{"id": call_id, "kind": "setup", "state": "ended", "outcome": "refused"}]
-    assert scalar(client, "SELECT outcome FROM setup_calls WHERE call_id = ?", call_id) == "refused"
-
+def patient_stops(client):
+    """What a "stop calling me" on a dose call writes (plan 03-02): the stop flag and the caregiver's alert."""
     conn = db(client)
     try:
-        stopped = calls_stopped(conn)
-        alerts = recent_alerts(conn, 10)
+        now_iso = client.app.state.clock.now().isoformat(timespec="microseconds")
+        stop_calls(conn, "patient_stop", None, now_iso)
+        add_alert(conn, "stop_calls", STOP_ALERT, now_iso)
+        conn.commit()
     finally:
         conn.close()
-    assert stopped["reason"] == "setup_refused" and stopped["prescription_id"] == rx_id and stopped["at"]
-    assert [(a["kind"], a["message"], a["acknowledged_at"]) for a in alerts] == [("setup_refused", ALERT, None)]
 
+
+def assert_not_now_effects(client, rx_env, rx_id, call_id, queue, meals_before):
+    assert calls_rows(client) == [{"id": call_id, "kind": "setup", "state": "ended", "outcome": "not_now"}]
+    assert scalar(client, "SELECT outcome FROM setup_calls WHERE call_id = ?", call_id) == "not_now"
+    # No stop flag, no alert, the prescription still confirming with its photo, nothing saved (D-P6).
+    assert_nothing_saved(client, rx_env, rx_id, meals_before)
     types = [e["type"] for e in drain(queue)]
-    assert {"alert.created", "setup.changed", "call.ended"} <= set(types)
-
-    # Nothing is saved and the photo copy is gone (RX-05): no confirmation will follow.
-    assert scalar(client, "SELECT status FROM prescriptions WHERE id = ?", rx_id) == "abandoned"
-    assert scalar(client, "SELECT photo_deleted_at FROM prescriptions WHERE id = ?", rx_id) is not None
-    assert scalar(client, "SELECT COUNT(*) FROM medicines") == 0
-    assert patient_meals(client) == meals_before
-    assert not photo_file(rx_env, rx_id).exists()
+    assert {"setup.changed", "call.ended"} <= set(types) and "alert.created" not in types
 
 
-def test_a_no_at_the_agreement_question_stops_all_calls_and_tells_the_caregiver(rx_open, rx_env):
+def assert_calls_not_stopped(client):
+    conn = db(client)
+    try:
+        assert calls_stopped(conn) is None and recent_alerts(conn, 5) == []
+    finally:
+        conn.close()
+    assert status(client)["calls_stopped"] is False and status(client)["alert"] is None
+
+
+def test_a_no_at_the_agreement_question_is_not_now(rx_open, rx_env):
     client = open_chat_client(rx_open)
     queue = client.app.state.bus.subscribe()
     meals_before = patient_meals(client)
@@ -133,16 +142,23 @@ def test_a_no_at_the_agreement_question_stops_all_calls_and_tells_the_caregiver(
 
     res = reply(client, call_id, "no", 0)
     assert res.status_code == 200 and res.json()["ended"] is True
-    assert [s["phrase_id"] for s in res.json()["say"]] == ["setup_refused"]
-    assert_refusal_effects(client, rx_env, rx_id, call_id, queue, meals_before)
+    assert [s["phrase_id"] for s in res.json()["say"]] == ["setup_not_now"]
+    assert res.json()["say"][0]["text"] == "Okay, I'll call you another time. Goodbye."
+    assert_not_now_effects(client, rx_env, rx_id, call_id, queue, meals_before)
+    assert_calls_not_stopped(client)
 
     state = client.get("/api/chat/state").json()
-    assert state["stage"] == "refused" and state["quick_replies"] == []
-    assert state["messages"][-1]["text"] == f"{NAME} said no on the call. Nadi will not call, and nothing is saved."
+    assert state["stage"] == "not_now"
+    assert [(r["kind"], r["label"]) for r in state["quick_replies"]] == [("call", "Call again")]
+    assert state["messages"][-1]["text"] == f"{NAME} asked to be called another time. Nothing is saved."
     assert client.get("/api/phone/state").json() == {"call": None}
 
+    # Next slot still rings what it rang before: nothing is stopped.
+    travel = client.post("/api/demo/time-travel").json()
+    assert travel["rang"] is True and travel["hint"] is None
 
-def test_a_no_at_the_plan_stops_all_calls_too(rx_open, rx_env):
+
+def test_a_no_at_the_plan_is_not_now(rx_open, rx_env):
     client = open_chat_client(rx_open)
     queue = client.app.state.bus.subscribe()
     meals_before = patient_meals(client)
@@ -153,31 +169,46 @@ def test_a_no_at_the_plan_stops_all_calls_too(rx_open, rx_env):
     assert client.get(f"/api/rx/{rx_id}/photo").status_code == 200  # nothing saved before the answer
     drain(queue)
 
-    assert reply(client, call_id, "no", turn["version"]).status_code == 200
-    assert_refusal_effects(client, rx_env, rx_id, call_id, queue, meals_before)
-    assert client.get("/api/chat/state").json()["stage"] == "refused"
+    res = reply(client, call_id, "no", turn["version"])
+    assert res.status_code == 200 and [s["phrase_id"] for s in res.json()["say"]] == ["setup_not_now"]
+    assert_not_now_effects(client, rx_env, rx_id, call_id, queue, meals_before)
+    assert_calls_not_stopped(client)
+    assert client.get("/api/chat/state").json()["stage"] == "not_now"
+    assert client.get(f"/api/rx/{rx_id}/photo").status_code == 200  # the photo is kept for the next call
 
 
-def test_while_calls_are_stopped_nothing_can_be_placed_and_nothing_rings(rx_open):
+def test_after_a_no_the_next_setup_call_can_be_placed_and_agreed(rx_open):
     client = open_chat_client(rx_open)
     chat = to_summary(client)
     call_id, _ = answer_call(client, chat)
     assert reply(client, call_id, "no", 0).status_code == 200
+    placed = call_again(client, client.get("/api/chat/state").json())
+    assert placed["call"]["placed"] is True
+    second, turn = answer_call(client, placed)
+    turn = walk_to_plan(client, second, turn)
+    done = reply(client, second, "yes", turn["version"])
+    assert done.status_code == 200 and done.json()["ended"] is True
+    assert status(client)["status"] == "agreed"
+
+
+def test_while_calls_are_stopped_nothing_can_be_placed_and_nothing_rings(rx_open):
+    client = open_chat_client(rx_open)
+    patient_stops(client)  # the patient said "stop calling me" on a dose call
 
     # A new prescription in the chat reaches the summary but no call is placed.
     again = to_summary(client)
     assert again["call"] == {"placed": False, "call_id": None, "reason": "calls_stopped"}
     assert again["stage"] == "stopped" and again["quick_replies"] == []
-    assert again["messages"][-1]["text"].startswith(f"{NAME} said no on the setup call, so Nadi will not call")
+    assert again["messages"][-1]["text"] == STOPPED_LINE
     asked = client.post(f"/api/chat/{again['prescription_id']}/call").json()
     assert asked["call"]["placed"] is False and asked["call"]["reason"] == "calls_stopped" and asked["stage"] == "stopped"
-    assert len(calls_rows(client)) == 1
+    assert calls_rows(client) == []
 
     # Time travel runs the real tick at the next slot with consent on: no ring, no row, and it says why.
     travel = client.post("/api/demo/time-travel").json()
     assert travel["rang"] is False and travel["call_id"] is None
-    assert travel["hint"] == "Calls are stopped: the patient said no on the setup call."
-    assert len(calls_rows(client)) == 1 and client.get("/api/phone/state").json() == {"call": None}
+    assert travel["hint"] == STOPPED_HINT
+    assert calls_rows(client) == [] and client.get("/api/phone/state").json() == {"call": None}
 
 
 @pytest.fixture
@@ -195,7 +226,7 @@ def tick_db(tmp_path):
 def test_tick_returns_calls_stopped_before_any_slot_logic_at_a_due_slot(tick_db):
     conn = connect(tick_db)
     try:
-        stop_calls(conn, "setup_refused", None, "2026-11-28T00:00:00+00:00")
+        stop_calls(conn, "patient_stop", None, "2026-11-28T00:00:00+00:00")
         conn.commit()
     finally:
         conn.close()
@@ -227,8 +258,8 @@ def test_an_unreadable_stop_flag_still_means_stopped(tick_db):
 def test_stop_calls_and_alerts_do_not_commit_for_the_caller(tick_db):
     conn = connect(tick_db)
     try:
-        stop_calls(conn, "setup_refused", "abc", "2026-11-28T00:00:00+00:00")
-        add_alert(conn, "setup_refused", "m", "2026-11-28T00:00:00+00:00")
+        stop_calls(conn, "patient_stop", "abc", "2026-11-28T00:00:00+00:00")
+        add_alert(conn, "stop_calls", "m", "2026-11-28T00:00:00+00:00")
         conn.rollback()
         assert calls_stopped(conn) is None and recent_alerts(conn, 5) == []
     finally:
@@ -378,10 +409,16 @@ def test_setup_status_follows_the_whole_story(rx_open):
     placed = call_again(client, client.get("/api/chat/state").json())
     call_id, _ = answer_call(client, placed)
     assert reply(client, call_id, "no", 0).status_code == 200
-    refused = status(client)
-    assert refused["status"] == "refused" and refused["calls_stopped"] is True
-    assert refused["label"] == f"{NAME} said no. Nadi will not call."
-    assert refused["alert"]["message"] == ALERT and refused["alert"]["at_label"].endswith("IST")
+    said_no = status(client)
+    assert said_no["status"] == "not_now" and said_no["calls_stopped"] is False and said_no["alert"] is None
+    assert said_no["label"] == f"{NAME} asked to be called another time. Nothing is saved."
+
+    # A stop the patient asked for on a dose call shows its alert on the card; the card never says the patient said no.
+    patient_stops(client)
+    stopped = status(client)
+    assert stopped["calls_stopped"] is True and stopped["status"] == "not_now"
+    assert stopped["alert"]["message"] == STOP_ALERT and stopped["alert"]["at_label"].endswith("IST")
+    assert "said no" not in json.dumps(stopped)
 
 
 def test_setup_status_says_agreed_with_the_time(rx_open):
@@ -401,9 +438,7 @@ def test_reset_clears_the_stop_and_the_alerts_so_the_demo_can_be_rerun(rx_open):
     kept = scalar(client, "SELECT COUNT(*) FROM medicines")
     assert kept > 0
 
-    chat = to_summary(client)
-    call_id, _ = answer_call(client, chat)
-    assert reply(client, call_id, "no", 0).status_code == 200
+    patient_stops(client)
     assert scalar(client, "SELECT COUNT(*) FROM alerts") == 1
     assert status(client)["calls_stopped"] is True
 
@@ -457,7 +492,7 @@ ROOT = Path(__file__).resolve().parent.parent
 def test_the_new_alert_and_chat_lines_claim_nothing_has_started_or_is_set():
     for lang in ("en", "hi"):
         entries = json.loads((ROOT / "data" / f"phrases_{lang}.json").read_text(encoding="utf-8"))
-        for key in ("alert_setup_refused", "chat_refused", "chat_not_now", "chat_no_answer", "chat_calls_stopped", "chat_agreed_pending"):
+        for key in ("chat_not_now", "chat_no_answer", "chat_calls_stopped_asked", "alert_stop_calls", "chat_agreed_pending"):
             assert key in entries, (lang, key)
             text = entries[key]
             if lang == "en":
@@ -466,7 +501,7 @@ def test_the_new_alert_and_chat_lines_claim_nothing_has_started_or_is_set():
                 assert "शुरू हो" not in text, (key, text)
     en = json.loads((ROOT / "data" / "phrases_en.json").read_text(encoding="utf-8"))
     hi = json.loads((ROOT / "data" / "phrases_hi.json").read_text(encoding="utf-8"))
-    for key in ("alert_setup_refused", "chat_refused", "chat_not_now", "chat_no_answer", "chat_calls_stopped", "chat_agreed_pending"):
+    for key in ("chat_not_now", "chat_no_answer", "chat_calls_stopped_asked", "alert_stop_calls", "chat_agreed_pending"):
         assert re.findall(r"\{(\w+)\}", en[key]) == re.findall(r"\{(\w+)\}", hi[key]) == ["patient"], key
 
 
@@ -491,6 +526,7 @@ def test_every_dashboard_string_and_status_label_is_honest(rx_open):
     call_id, _ = answer_call(client, call_again(client, client.get("/api/chat/state").json()))
     reply(client, call_id, "no", 0)
     seen.append(status(client)["label"])
-    assert len(set(seen)) == 6
+    assert len(set(seen)) == 5  # a No and a Not now read the same (D-P6)
+    assert not any("said no" in label for label in seen)
     for label in seen:
         assert not HONEST_BAD_EN.search(label), label
