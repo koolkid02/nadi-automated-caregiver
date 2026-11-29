@@ -5,7 +5,8 @@ Single process, single event loop: publish() is only ever called from async code
 queue; when it is full the oldest item is dropped so a stuck browser tab cannot
 grow memory.
 
-Event types: call.incoming, call.ended, clock.changed, calls.reset.
+Event types: call.incoming, call.ended, clock.changed, calls.reset, setup.changed, dose.changed ({slot_id, status}: a
+dose slot moved), alert.created ({id, kind} plus message when the caregiver may see it), alert.acknowledged ({id}).
 """
 
 import asyncio

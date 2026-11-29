@@ -13,16 +13,17 @@ that changes a slot's status after placement, and _finish() the only place a slo
 import json
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from typing import Any
 
 from app.calls import dose
 from app.calls.slots import ACTIVE_TIMEOUT, DEFAULT_MEAL_TIMES, MEAL_LABELS, RING_TIMEOUT, SLOT_GRACE, Slot
 from app.calls.turns import TurnOut
+from app.clock import IST
 from app.db.repo import add_alert, calls_stopped, get_patient
 from app.refdata.loader import ReferenceData, phrase
 from app.rx import store
-from app.rx.readback import fill
+from app.rx.readback import fill, short_date, when_label
 from app.schedule.engine import RingGroup, group_rings, rings_between
 
 RECALL_AFTER = timedelta(minutes=15)
@@ -327,3 +328,85 @@ def clear(conn: sqlite3.Connection) -> None:
     """Demo reset: forget every dose slot and the open missed-dose incident (the profile and the saved medicines stay)."""
     conn.execute("DELETE FROM dose_slots")
     conn.execute("DELETE FROM app_state WHERE key = ?", (MISSED_INCIDENT_KEY,))
+
+
+# -- Today's doses (DASH-01, D-08) ------------------------------------------------------------------
+
+NO_DOSES_TODAY = "No doses are due today"
+CONFIRMED_LABEL = "Confirmed by patient on call"  # the only positive wording: the patient said Taken; nothing was checked
+_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_STATUS_LABELS = {
+    "taken": CONFIRMED_LABEL,
+    "pending": "Pending",
+    "missed": "Missed",
+    "no_response": "No response",
+    "stopped": "Calls stopped",
+    "not_called": "Not called",
+}
+
+
+def _count_label(count: float, form: str | None) -> str:
+    """"1 tablet", "½ tablet", "2 tablets", "1½ tablets" (the same four lines as /api/schedule/upcoming)."""
+    unit = form if form in ("tablet", "capsule") else "dose"
+    whole, half = divmod(count, 1)
+    number = (str(int(whole)) if whole else "") + ("½" if half else "") or "0"
+    return f"{number} {unit}" if count <= 1 else f"{number} {unit}s"
+
+
+def _today_entry(key: str, at: datetime, meal: str, phase: str, items: list[dose.DoseItem], status: str) -> dict[str, Any]:
+    return {
+        "group_key": key,
+        "time_label": f"{at.astimezone(IST):%H:%M}",
+        "when_label": when_label(meal, phase),
+        "medicines": [{"name": item.name, "count_label": _count_label(item.count, item.form)} for item in items],
+        "status": status,
+        "status_label": _STATUS_LABELS[status],
+    }
+
+
+def today_view(conn: sqlite3.Connection, now: datetime) -> dict[str, Any]:
+    """Each of today's (IST) ring groups with an honest status; the server does all the time maths.
+
+    A group with a dose_slots row reads that row (calling and waiting are Pending). A group without one is Calls stopped
+    while calls are stopped, Pending until SLOT_GRACE after its ring time (the tick may still ring it), then Not called.
+    A group before the saved schedule came into being is never listed (Pitfall 8). Read-only.
+    """
+    today = now.astimezone(IST).date()
+    day_start = datetime.combine(today, time(0, 0), tzinfo=IST)
+    day_end = day_start + timedelta(days=1)
+    stopped = calls_stopped(conn) is not None
+    entries: list[tuple[datetime, dict[str, Any]]] = []
+    known: set[str] = set()
+    for slot in conn.execute("SELECT * FROM dose_slots ORDER BY ring_at, id").fetchall():
+        known.add(slot["group_key"])
+        at = _parse(slot["ring_at"])
+        if not day_start <= at < day_end:
+            continue
+        status = "pending" if slot["status"] in ("calling", "waiting") else slot["status"]
+        items = [dose.DoseItem(**entry) for entry in json.loads(slot["items_json"])]
+        entries.append((at, _today_entry(slot["group_key"], at, slot["meal"], slot["phase"], items, status)))
+    rows = store.active_medicines(conn, 1)
+    specs = store.med_specs(rows)
+    start = schedule_start(rows)
+    if specs and start is not None:
+        rows_by_id = {str(row["id"]): row for row in rows}
+        meals = meal_times(get_patient(conn))
+        for group in group_rings(rings_between(specs, meals, day_start, day_end)):
+            key = group_key(group)
+            if group.at < start or key in known:
+                continue
+            if stopped:
+                status = "stopped"
+            elif now - group.at <= SLOT_GRACE:
+                status = "pending"
+            else:
+                status = "not_called"
+            items = dose.items_for_group(group, rows_by_id)
+            entries.append((group.at, _today_entry(key, group.at, group.meal, group.phase, items, status)))
+    entries.sort(key=lambda pair: pair[0])
+    doses = [entry for _, entry in entries]
+    return {
+        "day_label": f"{_WEEKDAYS[today.weekday()]} {short_date(today)}",
+        "doses": doses,
+        "empty_reason": None if doses else NO_DOSES_TODAY,
+    }

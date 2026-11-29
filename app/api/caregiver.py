@@ -12,9 +12,11 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
+from app.calls import dose_store
 from app.clock import format_ist
 from app.db.connection import connect
 from app.db.repo import get_patient
+from app.refdata.loader import ReferenceData, get_reference_data
 
 router = APIRouter()
 
@@ -107,3 +109,31 @@ async def acknowledge_alert(alert_id: int, request: Request) -> dict[str, Any]:
     if changed:
         state.bus.publish("alert.acknowledged", {"id": alert_id})
     return out
+
+
+def _ref(request: Request) -> ReferenceData:
+    state = request.app.state
+    ref = getattr(state, "ref", None)
+    return ref if ref is not None else get_reference_data(state.settings.nadi_data_dir)
+
+
+@router.get("/api/doses/today")
+async def doses_today(request: Request) -> dict[str, Any]:
+    """Today's ring groups and what became of each, only with the caregiver-view consent (DASH-01, T-03-04)."""
+    state = request.app.state
+    conn = _open(request)
+    try:
+        patient = get_patient(conn)
+        if patient is None:
+            raise HTTPException(status_code=404, detail=NO_PROFILE)
+        if not patient["consent_caregiver_view"]:
+            raise HTTPException(status_code=403, detail=CONSENT_OFF)
+        now = state.clock.now()
+        events = dose_store.settle(conn, now, _ref(request))  # a slot whose time ran out is finished before it is read
+        conn.commit()
+        view = dose_store.today_view(conn, now)
+    finally:
+        conn.close()
+    for event_type, data in events:
+        state.bus.publish(event_type, data)
+    return view

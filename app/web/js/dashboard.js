@@ -78,8 +78,7 @@ function capitalize(text) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-// Outcome wording is limited to what happened on the phone: no claim that anything
-// was checked by anyone.
+// Outcome wording is limited to what happened on the phone: what the patient said, and nothing more.
 function outcomeText(call) {
   switch (call.outcome) {
     case "replied":
@@ -96,6 +95,16 @@ function outcomeText(call) {
       return "Said no on the setup call";
     case "not_now":
       return "Asked to be called later";
+    case "taken":
+      return "Said taken on the call";
+    case "not_yet":
+      return "Said not yet";
+    case "not_eaten":
+      return "Said not eaten yet";
+    case "warning":
+      return "Mentioned a warning sign";
+    case "stopped":
+      return "Asked Nadi to stop calling";
     default:
       return "In progress";
   }
@@ -242,6 +251,50 @@ function alertsCard() {
   return card("Alerts", box);
 }
 
+// One line per ring group of today, laid out by the server: "21:00 · after dinner: Dolo 650 (1 tablet) — Pending".
+function todayLine(dose) {
+  const medicines = dose.medicines.map((m) => m.name + " (" + m.count_label + ")").join(", ");
+  return node("li", "today-dose", dose.time_label + " · " + dose.when_label + ": " + medicines + " — " + dose.status_label);
+}
+
+async function loadToday(box) {
+  try {
+    const res = await fetch("/api/doses/today");
+    if (res.status === 403 || res.status === 404) {
+      box.textContent = "";
+      box.append(node("p", "notice", CALLS_OFF_TEXT));
+      return;
+    }
+    if (!res.ok) throw new Error("today " + res.status);
+    const view = await res.json();
+    box.textContent = "";
+    box.append(node("p", "muted", view.day_label));
+    if (!view.doses.length) {
+      box.append(node("p", "muted", view.empty_reason));
+      return;
+    }
+    const list = node("ul", "call-log");
+    for (const dose of view.doses) list.append(todayLine(dose));
+    box.append(list);
+  } catch (err) {
+    console.error(err);
+    box.textContent = "";
+    box.append(node("p", "notice", "Could not load today's doses."));
+  }
+}
+
+function todayCard() {
+  const box = node("div", "");
+  box.id = "today-doses";
+  loadToday(box);
+  for (const type of ["dose.changed", "call.ended", "call.incoming", "calls.reset", "clock.changed"]) {
+    onEvent(type, () => {
+      if (box.isConnected) loadToday(box);
+    });
+  }
+  return card("Today's doses", box);
+}
+
 function upcomingCard() {
   const box = node("div", "");
   box.id = "upcoming-doses";
@@ -265,6 +318,7 @@ function renderDashboard(body, data) {
     alertsCard(),
     setupCard(),
     upcomingCard(),
+    todayCard(),
     card(
       "Patient",
       kv([

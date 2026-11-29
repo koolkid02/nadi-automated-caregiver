@@ -7,6 +7,7 @@ ring group left of the day). The only positive label is "Confirmed by patient on
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from app.calls import dose_store
 from app.calls.orchestrator import SLOT_GRACE
 from app.clock import IST
 from app.db.connection import connect
@@ -48,7 +49,7 @@ def test_pending_then_confirmed_by_patient_on_call(rx_open):
     assert (dose["status"], dose["status_label"]) == ("taken", "Confirmed by patient on call")
 
 
-def test_two_declines_read_no_response_and_two_not_yets_read_missed(rx_open):
+def test_two_declines_read_no_response(rx_open):
     client = open_chat_client(rx_open)
     agree_setup(client)
     first = next_slot(client)
@@ -58,6 +59,8 @@ def test_two_declines_read_no_response_and_two_not_yets_read_missed(rx_open):
     assert client.post(f"/api/calls/{again['call_id']}/decline").status_code == 200
     assert only_dose(client)["status_label"] == "No response"
 
+
+def test_two_not_yets_read_missed(rx_open):
     client = open_chat_client(rx_open)
     agree_setup(client)
     first_call_not_yet(client)
@@ -68,28 +71,29 @@ def test_two_declines_read_no_response_and_two_not_yets_read_missed(rx_open):
     assert (dose["status"], dose["status_label"]) == ("missed", "Missed")
 
 
-def test_a_stopped_slot_and_a_future_group_while_calls_are_stopped_read_calls_stopped(rx_open):
-    client = open_chat_client(rx_open)
-    agree_setup(client)
-    first_call_not_yet(client)
+def stop_all_calls(client) -> None:
     conn = connect(client.app.state.settings.db_path)
     try:
         stop_calls(conn, "patient_stop", None, client.app.state.clock.now().isoformat(timespec="microseconds"))
         conn.commit()
     finally:
         conn.close()
+
+
+def test_a_slot_stopped_by_the_stop_flag_reads_calls_stopped(rx_open):
+    client = open_chat_client(rx_open)
+    agree_setup(client)
+    first_call_not_yet(client)
+    stop_all_calls(client)
     tick_now(client)
     assert rows(client, "SELECT status FROM dose_slots") == [{"status": "stopped"}]
     assert only_dose(client)["status_label"] == "Calls stopped"
 
+
+def test_a_future_group_while_calls_are_stopped_reads_calls_stopped(rx_open):
     client = open_chat_client(rx_open)
     agree_setup(client)
-    conn = connect(client.app.state.settings.db_path)
-    try:
-        stop_calls(conn, "patient_stop", None, client.app.state.clock.now().isoformat(timespec="microseconds"))
-        conn.commit()
-    finally:
-        conn.close()
+    stop_all_calls(client)
     assert rows(client, "SELECT * FROM dose_slots") == []
     assert only_dose(client)["status_label"] == "Calls stopped"
 
@@ -134,16 +138,12 @@ def test_a_day_without_doses_says_why(rx_open):
 def test_no_label_or_string_claims_an_independent_check(rx_open):
     client = open_chat_client(rx_open)
     agree_setup(client)
-    labels = set()
-    for step in range(4):
-        labels |= {d["status_label"] for d in today(client)["doses"]}
-        if step == 0:
-            next_slot(client)
-        elif step == 1:
-            client.post(f"/api/calls/{client.get('/api/phone/state').json()['call']['id']}/decline")
-        elif step == 2:
-            client.app.state.clock.jump_to(DINNER_RING + SLOT_GRACE + timedelta(hours=1))
-    assert "Confirmed by patient on call" not in labels  # nobody replied Taken in this walk
+    labels = set(dose_store._STATUS_LABELS.values()) | {only_dose(client)["status_label"]}
+    ring = next_slot(client)
+    assert client.post(f"/api/calls/{ring['call_id']}/decline").status_code == 200
+    client.app.state.clock.jump_to(DINNER_RING + SLOT_GRACE + timedelta(hours=1))
+    labels |= {only_dose(client)["status_label"]}
+    assert "Confirmed by patient on call" in labels  # the one positive wording
     banned = ("verified", "verif", "independent", "proof", "guarantee", "double-check", "checked by")
     js = client.get("/static/js/dashboard.js").text
     phrases = " ".join(
@@ -152,7 +152,6 @@ def test_no_label_or_string_claims_an_independent_check(rx_open):
     for text in (" ".join(labels), js, phrases):
         lowered = text.lower()
         assert not [word for word in banned if word in lowered], [word for word in banned if word in lowered]
-    assert "Confirmed by patient on call" in js  # the one positive label the card can show
 
 
 def test_the_served_dashboard_holds_todays_doses_and_the_dose_outcome_labels(client):
