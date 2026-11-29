@@ -55,14 +55,14 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [ ] **SETUP-02**: Only doubtful items (low confidence, unmatched, sound-alike, missing duration, unsupported) are asked to the sender in the chat, one at a time, as one-tap quick replies a bare "yes" cannot pass; confident items are not read out
 - [ ] **SETUP-03**: Nadi then calls the patient for setup: it says it is an automated assistant set up by the family, asks for agreement before naming any medicine, and asks the patient's meal times (voice, or tap a suggested time)
 - [ ] **SETUP-04**: On the setup call Nadi explains each medicine in plain words (when, how many, before/after food, a safe purpose) and tells the call plan grouped by call time; the same plan is sent to the chat as one message
-- [ ] **SETUP-05**: The patient's "yes" on the setup call (or a tap) confirms the plan, saves the schedule, deletes the photo and starts the reminder calls; "no" stops all calls and notifies the caregiver
+- [ ] **SETUP-05**: The patient's "yes" on the setup call (or a tap) confirms the plan, saves the schedule as active and deletes the photo; "no" stops all calls and notifies the caregiver. *(The dose calls that ring from this schedule are Phase 3, CALL-07; until then Nadi must not say reminders have started.)*
 - [ ] **SETUP-06**: Time travel is shown only inside a clearly labelled "Demo controls" panel, never as a product control
 
 ### Calls
 
 - [ ] **CALL-01**: Patient receives calls on a simulated phone in the browser: it rings, patient taps Answer, Nadi speaks, patient replies by voice or tap
 - [ ] **CALL-02**: Welcome call: Nadi says it is an automated assistant set up by the family and asks the patient to agree before naming any medicine; "no" stops all calls and notifies the caregiver
-- [ ] **CALL-03**: After the patient agrees, the welcome call lists each medicine with plain timing and a safe purpose ("as advised by your doctor" for sensitive or multi-use medicines), and explains dose calls and that the patient can ask Nadi any time
+- [ ] **CALL-03**: After the patient agrees, the welcome call lists each medicine with plain timing and a safe purpose ("as advised by your doctor" for sensitive or multi-use medicines), and explains dose calls and that the patient can ask Nadi any time *(2026-11-28: the "can ask Nadi any time" clause is deferred to v2 with ASK-01; the setup call does not mention Ask Nadi.)*
 - [ ] **CALL-07**: A dose call names each medicine due, how many to take, and the food relation; "taken" gets "Thank you" and is recorded
 - [ ] **CALL-08**: "Not yet" during a dose call gets one re-call after 15 minutes
 - [ ] **CALL-10**: Silence or an unclear reply is never recorded as taken; after 2 unclear replies Nadi offers tap buttons
