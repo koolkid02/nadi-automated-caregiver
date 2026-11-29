@@ -1,11 +1,16 @@
 // The patient's one thread (Phase 3.1): Nadi on the left, the patient on the right, big buttons in the dock. The page
 // draws only what GET /api/app/state says, after every action and every SSE doorbell. Every string from the server is
-// untrusted: DOM is built with createElement/textContent only. Messages carry stable ids, so a line that arrives twice
-// is drawn once.
+// untrusted: DOM is built with createElement/textContent only; the photo bubble is the sender's own file through an
+// object URL. Messages carry stable ids, so a line that arrives twice is drawn once.
 import { onEvent, onReconnect } from "./sse.js";
+import { unlockAudio, speak, stopSpeaking } from "./voice_io.js";
 
 const REFRESH_EVENTS = ["setup.changed", "call.ended", "schedule.changed", "calls.reset"];
-const SAMPLE_STAGES = ["empty", "agreed"];
+const START_STAGES = ["empty", "agreed"]; // where a new prescription can be sent
+const UPLOAD_URL = "/api/chat/upload";
+const POLL_MS = 2500; // the photo is read in the background: ask every 2-3 s
+const WORKING_LABEL = "Reading your prescription…";
+const SPEAKABLE_KINDS = ["text"];
 
 function node(tag, className, text) {
   const n = document.createElement(tag);
@@ -23,9 +28,95 @@ export function mountPatientApp() {
   const thread = document.getElementById("pa-thread");
   const dock = document.getElementById("pa-dock");
   let current = null; // the last state drawn
+  let threadRx = null; // the prescription the thread shows
   const seen = new Set(); // message ids already in the thread
   let busy = false;
   let samples = [];
+  let pickerOpen = false;
+  let greeting = null;
+  let localCount = 0;
+
+  // The photo being read, or one that could not be read: local to this page, never stored.
+  let reading = null; // {rxId, status}
+  let failed = false;
+  let photoUrl = null;
+  let pollTimer = null;
+  let pollToken = 0;
+
+  // Speech: nothing is spoken before the first tap (browsers refuse it).
+  let unlocked = false;
+  let pendingNewest = null;
+  let queue = [];
+  let pumping = false;
+  let speechToken = 0;
+  const detached = node("div", ""); // speak() writes its captions here; the bubble already shows the words
+
+  const photoInput = node("input");
+  photoInput.type = "file";
+  photoInput.accept = "image/*";
+  photoInput.setAttribute("capture", "environment");
+  photoInput.hidden = true;
+  photoInput.setAttribute("aria-label", "Prescription photo");
+  document.body.append(photoInput);
+
+  // ---- speech -------------------------------------------------------------
+
+  function silence() {
+    speechToken += 1;
+    queue = [];
+    pendingNewest = null;
+    stopSpeaking();
+  }
+
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    try {
+      while (queue.length) {
+        const mine = speechToken;
+        const message = queue.shift();
+        const spoken = await speak([{ text: message.text, lang: message.lang, audio_url: message.audio_url }], detached);
+        if (mine !== speechToken) break; // a Hear tap or a ringing call took over
+        if (!spoken) {
+          queue = []; // no voice here: the words are on screen, do not wait on every line
+          break;
+        }
+      }
+    } finally {
+      pumping = false;
+    }
+  }
+
+  function enqueue(message) {
+    queue.push(message);
+    pump();
+  }
+
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      unlockAudio();
+      unlocked = true;
+      if (pendingNewest) {
+        const message = pendingNewest;
+        pendingNewest = null;
+        enqueue(message);
+      }
+    },
+    { capture: true, once: true },
+  );
+
+  async function hear(message, row) {
+    silence();
+    for (const old of row.querySelectorAll(".pa-novoice")) old.remove();
+    const mine = speechToken;
+    const spoken = await speak([{ text: message.text, lang: message.lang, audio_url: message.audio_url }], detached);
+    if (!spoken && mine === speechToken) {
+      row.append(node("p", "hint pa-novoice", "No voice on this device. Read the words above."));
+    }
+  }
+
+  // ---- the thread ---------------------------------------------------------
 
   function bubble(message) {
     const row = node("div", "pa-msg " + (message.who === "nadi" ? "pa-msg--nadi" : "pa-msg--me"));
@@ -33,8 +124,94 @@ export function mountPatientApp() {
     if (message.lang) text.lang = message.lang;
     row.append(text);
     if (message.label) row.append(node("p", "hint", message.label));
+    if (message.who === "nadi" && SPEAKABLE_KINDS.includes(message.kind)) {
+      const button = node("button", "pa-hear", "Hear");
+      button.type = "button";
+      button.setAttribute("aria-label", "Hear this message");
+      button.addEventListener("click", () => hear(message, row));
+      row.append(button);
+    }
     return row;
   }
+
+  function addMessage(message) {
+    if (seen.has(message.id)) return;
+    seen.add(message.id);
+    thread.append(bubble(message));
+    if (message.who === "nadi" && SPEAKABLE_KINDS.includes(message.kind)) {
+      if (unlocked) enqueue(message);
+      else pendingNewest = message;
+    }
+  }
+
+  function addLocalNadi(text, lang) {
+    localCount += 1;
+    addMessage({
+      id: "local:" + localCount,
+      who: "nadi",
+      kind: "text",
+      text,
+      lang: lang || (current && current.patient ? current.patient.language : "en"),
+      label: null,
+      audio_url: null,
+    });
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function addLocalLine(line) {
+    // A Nadi line the server sent in an upload or poll answer: drawn once, by its own id.
+    addMessage({ ...line, who: "nadi", kind: "text", audio_url: line.audio_url || null });
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function clearThread() {
+    thread.textContent = "";
+    seen.clear();
+    if (photoUrl) {
+      URL.revokeObjectURL(photoUrl);
+      photoUrl = null;
+    }
+    removeStatus();
+  }
+
+  // The status line of a photo being read: local only, aria-live polite.
+  let statusRow = null;
+  function showStatus(elapsed) {
+    if (!statusRow) {
+      statusRow = node("div", "pa-msg pa-msg--nadi pa-status");
+      statusRow.setAttribute("aria-live", "polite");
+      statusRow.append(node("p", "pa-text", ""));
+      thread.append(statusRow);
+    }
+    statusRow.firstChild.textContent = WORKING_LABEL + " " + Math.round(elapsed || 0) + " s";
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function removeStatus() {
+    if (statusRow) statusRow.remove();
+    statusRow = null;
+  }
+
+  // The sender's own photo as their bubble. It takes the id of the server's "Prescription sent" bubble, so the patient
+  // is not shown two sender bubbles.
+  function addPhotoBubble(file, rxId) {
+    const row = node("div", "pa-msg pa-msg--me");
+    const img = node("img", "pa-photo");
+    img.alt = "The prescription photo you sent";
+    photoUrl = URL.createObjectURL(file);
+    img.src = photoUrl;
+    row.append(img);
+    seen.add(rxId + ":sent");
+    thread.append(row);
+  }
+
+  function startThread(rxId) {
+    clearThread();
+    threadRx = rxId;
+    if (greeting) addMessage(greeting);
+  }
+
+  // ---- the dock -----------------------------------------------------------
 
   function dockButton(label, className, onClick) {
     const b = node("button", "pa-btn " + className, label);
@@ -44,10 +221,14 @@ export function mountPatientApp() {
     return b;
   }
 
+  function setBusy(value) {
+    busy = value;
+    for (const b of dock.querySelectorAll("button")) b.disabled = busy;
+  }
+
   async function post(url, body) {
     if (busy) return;
-    busy = true;
-    for (const b of dock.querySelectorAll("button")) b.disabled = true;
+    setBusy(true);
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -58,16 +239,23 @@ export function mountPatientApp() {
     } catch (err) {
       console.error(err);
     } finally {
-      busy = false;
+      setBusy(false);
       await refresh(); // a 409 means the page was stale: the refresh is the whole answer
     }
   }
 
-  function drawDock(state) {
+  function canStart(state) {
+    return !reading && (START_STAGES.includes(state.stage) || failed);
+  }
+
+  function drawDock() {
+    const state = current;
     dock.textContent = "";
+    if (!state || state.stage === "no_profile") return;
     for (const reply of state.quick_replies) {
       dock.append(
         dockButton(reply.label, "pa-btn--primary", () => {
+          pickerOpen = false;
           if (reply.kind === "call") post("/api/chat/" + state.prescription_id + "/call");
           else
             post("/api/chat/" + state.prescription_id + "/answer", {
@@ -79,51 +267,159 @@ export function mountPatientApp() {
         }),
       );
     }
-    if (SAMPLE_STAGES.includes(state.stage)) {
-      for (const tile of samples) {
-        if (!tile.has_fixture) continue;
-        dock.append(
-          dockButton("Use sample: " + tile.label, "pa-btn--primary", () =>
-            post("/api/chat/sample/" + encodeURIComponent(tile.id)),
-          ),
-        );
-      }
+    if (!canStart(state)) return;
+    dock.append(
+      dockButton(failed ? "Send another photo" : "Send a photo", "pa-btn--primary", () => photoInput.click()),
+    );
+    const tiles = samples.filter((tile) => tile.has_fixture);
+    if (tiles.length === 0) return;
+    dock.append(
+      dockButton("Use a sample prescription", "", () => {
+        pickerOpen = !pickerOpen;
+        drawDock();
+      }),
+    );
+    if (!pickerOpen) return;
+    for (const tile of tiles) {
+      dock.append(
+        dockButton("Use sample: " + tile.label, "pa-btn--sample", () => {
+          pickerOpen = false;
+          failed = false;
+          post("/api/chat/sample/" + encodeURIComponent(tile.id));
+        }),
+      );
     }
   }
 
-  function clearThread() {
-    thread.textContent = "";
-    seen.clear();
-  }
+  // ---- drawing the state --------------------------------------------------
 
   function draw(state) {
     if (state.stage === "no_profile") {
       clearThread();
-      dock.textContent = "";
+      threadRx = null;
       thread.append(node("p", "pa-note", "Nadi is not set up yet. Please ask your family to register you first."));
       const link = node("a", "pa-link", "Family: open setup");
       link.href = "/setup";
       thread.append(link);
       current = state;
+      drawDock();
       return;
     }
     document.documentElement.lang = state.patient.language;
-    if (current === null || current.stage === "no_profile" || state.prescription_id !== current.prescription_id) {
-      clearThread();
+    greeting = state.messages.find((m) => m.id === "greeting") || greeting;
+    const wasNoProfile = current === null || current.stage === "no_profile";
+    // A photo being read, or one that could not be read, is not a saved chat yet: a refresh that still shows the
+    // older prescription (or none) must not wipe the thread.
+    const localOwns = (reading || failed) && state.prescription_id !== threadRx;
+    if (!localOwns) {
+      if (wasNoProfile || state.prescription_id !== threadRx) startThread(state.prescription_id);
+      for (const message of state.messages) addMessage(message);
+      if (!reading) removeStatus();
+      thread.scrollTop = thread.scrollHeight;
     }
-    for (const message of state.messages) {
-      if (seen.has(message.id)) continue;
-      seen.add(message.id);
-      thread.append(bubble(message));
-    }
-    thread.scrollTop = thread.scrollHeight;
     current = state;
-    drawDock(state);
+    drawDock();
   }
 
   async function refresh() {
     try {
       draw(await readJson(await fetch("/api/app/state")));
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // ---- a photo ------------------------------------------------------------
+
+  function poll(rxId, token) {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(async () => {
+      if (token !== pollToken) return;
+      try {
+        const res = await fetch("/api/chat/" + encodeURIComponent(rxId) + "/extraction");
+        if (token !== pollToken) return;
+        const body = await readJson(res);
+        if (body.state === "running") {
+          showStatus(body.elapsed_s);
+          poll(rxId, token);
+          return;
+        }
+        pollToken += 1; // settled: nothing left to poll
+        reading = null;
+        removeStatus();
+        if (body.chat && body.chat.stage === "failed") {
+          failed = true;
+          for (const line of body.chat.messages) addLocalLine(line);
+          drawDock();
+          return;
+        }
+        failed = false;
+        await refresh();
+      } catch (err) {
+        console.error(err);
+        poll(rxId, token);
+      }
+    }, POLL_MS);
+  }
+
+  function beginReading(rxId) {
+    failed = false;
+    pickerOpen = false;
+    reading = { rxId };
+    pollToken += 1;
+    showStatus(0);
+    poll(rxId, pollToken);
+    drawDock();
+  }
+
+  async function sendPhoto(file) {
+    if (busy || !file) return;
+    setBusy(true);
+    pollToken += 1;
+    try {
+      const form = new FormData();
+      form.append("photo", file, file.name || "prescription.jpg");
+      const res = await fetch(UPLOAD_URL, { method: "POST", body: form });
+      if (!res.ok) {
+        const problem = await res.json().catch(() => null);
+        addLocalNadi(
+          problem && typeof problem.detail === "string" ? problem.detail : "I could not send that photo. Please try again.",
+        );
+        return;
+      }
+      const chat = await res.json();
+      if (chat.stage === "reading") {
+        startThread(chat.prescription_id);
+        addPhotoBubble(file, chat.prescription_id);
+        beginReading(chat.prescription_id);
+      } else if (chat.stage === "empty" && chat.prescription_id === null) {
+        for (const line of chat.messages) addLocalLine(line); // no key: Nadi says so and the dock stays as it is
+      } else {
+        await refresh(); // an exact recorded sample opened in the chat
+      }
+    } catch (err) {
+      console.error(err);
+      addLocalNadi("I could not send that photo. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  photoInput.addEventListener("change", () => {
+    const file = photoInput.files && photoInput.files[0];
+    photoInput.value = ""; // choosing the same photo again must still fire
+    sendPhoto(file);
+  });
+
+  // After a reload the reading may still be running (or have failed): pick it up where it is.
+  async function resume() {
+    try {
+      const res = await fetch("/api/rx/active");
+      if (res.status !== 200) return;
+      const active = await res.json();
+      if (active && (active.status === "extracting" || active.status === "failed") && active.prescription_id) {
+        beginReading(active.prescription_id);
+      }
     } catch (err) {
       console.error(err);
     }
@@ -140,8 +436,12 @@ export function mountPatientApp() {
 
   for (const type of REFRESH_EVENTS) onEvent(type, refresh);
   onReconnect(refresh);
-  loadSamples().then(refresh);
-  return { refresh };
+  loadSamples()
+    .then(refresh)
+    .then(() => {
+      if (current && current.stage === "empty") resume();
+    });
+  return { refresh, silence };
 }
 
 mountPatientApp();

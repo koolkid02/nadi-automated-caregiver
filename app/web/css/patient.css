@@ -118,6 +118,8 @@ body.pa-body {
   color: var(--ink);
 }
 
+.pa-btn--sample { font-weight: 600; }
+
 .pa-btn:disabled { opacity: 0.6; cursor: default; }
 
 @media (min-width: 900px) {
