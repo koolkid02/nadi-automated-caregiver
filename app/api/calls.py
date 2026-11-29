@@ -14,16 +14,17 @@ from starlette.datastructures import UploadFile
 from app.api.chat import setup_turn
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.calls import dose_store
-from app.calls.dose import DOSE_KIND
-from app.calls.orchestrator import end_call, expire_ringing
+from app.calls.dose import DOSE_KIND, find_warning, wants_stop
+from app.calls.orchestrator import TEST_KIND, end_call, expire_ringing
+from app.calls.safety import raise_warning, stop_all
 from app.calls.setup import SETUP_KIND
-from app.calls.turns import TEST_CALL_QUICK_REPLIES, Received, TurnOut, closing_turn, opening_turn
+from app.calls.turns import TEST_CALL_QUICK_REPLIES, Received, Say, TurnOut, closing_turn, opening_turn
 from app.clock import format_ist
 from app.db.connection import connect
 from app.db.repo import get_patient
 from app.providers.base import ProviderUnavailable
 from app.providers.sarvam.client import SarvamError
-from app.refdata.loader import ReferenceData, get_reference_data
+from app.refdata.loader import ReferenceData, get_reference_data, phrase
 from app.voice import LANG_CODES
 
 log = logging.getLogger("nadi")
@@ -31,6 +32,7 @@ log = logging.getLogger("nadi")
 router = APIRouter()
 
 KEEPALIVE_SECONDS = 15
+NOT_A_TEST_CALL = "This call is answered on its own screen"
 
 
 def _ref(request: Request) -> ReferenceData:
@@ -87,6 +89,15 @@ def _call_row(conn: sqlite3.Connection, call_id: int) -> sqlite3.Row:
     if row is None:
         raise HTTPException(status_code=404, detail="call not found")
     return row
+
+
+def _require_test_call(conn: sqlite3.Connection, call_id: int) -> None:
+    """/reply and /reply-voice belong to the Phase 1 test call only. A setup call is answered by setup-reply / setup-voice
+    and a dose call by dose-reply / dose-voice: these routes must never end or write to them (review WR-04).
+    The kind is read on its own, so the check does not depend on which columns the caller's row carries."""
+    kind = conn.execute("SELECT kind FROM calls WHERE id = ?", (call_id,)).fetchone()
+    if kind is None or kind["kind"] != TEST_KIND:
+        raise HTTPException(status_code=409, detail=NOT_A_TEST_CALL)
 
 
 def _expire(request: Request, conn: sqlite3.Connection) -> None:
@@ -182,6 +193,7 @@ async def reply_to_call(call_id: int, body: ReplyIn, request: Request) -> TurnOu
     try:
         _expire(request, conn)
         row = _call_row(conn, call_id)
+        _require_test_call(conn, call_id)
         if row["state"] != "active":
             raise HTTPException(status_code=409, detail="call is not active")
         now = state.clock.now()
@@ -233,6 +245,7 @@ async def reply_voice(call_id: int, request: Request) -> TurnOut:
     try:
         _expire(request, conn)
         row = _call_row(conn, call_id)
+        _require_test_call(conn, call_id)  # before the body is read
         if row["state"] != "active":
             raise HTTPException(status_code=409, detail="call is not active")
         language = row["language"]
@@ -270,32 +283,57 @@ async def reply_voice(call_id: int, request: Request) -> TurnOut:
     try:
         _expire(request, conn)
         row = _call_row(conn, call_id)
+        _require_test_call(conn, call_id)
         if row["state"] != "active":
             raise HTTPException(status_code=409, detail="call is not active")
         now = state.clock.now()
         now_iso = now.isoformat(timespec="microseconds")
+        ref = _ref(request)
+        # One outcome is decided before anything is written (D-04, D-05, SAFE-01, CALL-11): a stop ends the call as
+        # 'stopped', a warning sign gets the 108 line first and its own alert, and a reply with both has one 'stopped'
+        # outcome with both alerts. Neither the transcript nor the symptom words are stored.
+        warned = transcript_text is not None and find_warning(transcript_text, ref) is not None
+        stop = transcript_text is not None and wants_stop(transcript_text, ref)
+        outcome = "stopped" if stop else "replied"
         # Claim the active -> ended transition first: only the request that wins it may
         # write the closing turns and publish call.ended (a double submit gets 409).
-        if not end_call(conn, call_id, "replied", now, ("active",)):
+        if not end_call(conn, call_id, outcome, now, ("active",)):
             conn.rollback()
             raise HTTPException(status_code=409, detail="call is not active")
         received = Received(kind="voice", text=transcript_text, note="Voice reply received")
-        turn = closing_turn(call_id, _ref(request), language, received)
+        turn = closing_turn(call_id, ref, language, received)
+        events: list[tuple[str, dict]] = []
+        patient = get_patient(conn)
+        if (warned or stop) and patient is not None:
+            lead = [_line(ref, language, "call_warning")] if warned else []
+            closing = [_line(ref, language, "setup_refused")] if stop else turn.say
+            turn = turn.model_copy(update={"say": [*lead, *closing]})
+            if warned:
+                events += raise_warning(conn, ref, patient, now_iso)
+            if stop:
+                events += stop_all(conn, ref, patient, now_iso)
+        intent = "stop" if stop else "warning" if warned else "voice"
         conn.execute(
             "INSERT INTO call_turns (call_id, seq, speaker, intent, intent_source, text, created_at) "
-            "VALUES (?, 2, 'patient', 'voice', ?, NULL, ?)",
-            (call_id, "stt" if transcript_text else "none", now_iso),
+            "VALUES (?, 2, 'patient', ?, ?, NULL, ?)",
+            (call_id, intent, "stt" if transcript_text else "none", now_iso),
         )
         conn.execute(
             "INSERT INTO call_turns (call_id, seq, speaker, phrase_id, text, created_at) "
             "VALUES (?, 3, 'nadi', ?, ?, ?)",
-            (call_id, turn.say[0].phrase_id, turn.say[0].text, now_iso),
+            (call_id, turn.say[0].phrase_id, " ".join(s.text for s in turn.say), now_iso),
         )
         conn.commit()
     finally:
         conn.close()
-    state.bus.publish("call.ended", {"call_id": call_id, "outcome": "replied"})
+    state.bus.publish("call.ended", {"call_id": call_id, "outcome": outcome})
+    for event_type, data in events:
+        state.bus.publish(event_type, data)
     return await _voiced(request, turn)
+
+
+def _line(ref: ReferenceData, lang: str, phrase_id: str) -> Say:
+    return Say(text=phrase(ref, lang, phrase_id), lang=lang, phrase_id=phrase_id)
 
 
 @router.post("/api/calls/{call_id}/decline")

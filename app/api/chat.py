@@ -727,6 +727,9 @@ def chat_state(request: Request) -> dict[str, Any]:
 # -- the patient's taps on the setup call ---------------------------------------------------
 
 
+NO_SPEECH_OPTION = "no_speech"  # sent by the phone's hands-free loop after its no-speech timeout (plan 03-07)
+
+
 class SetupReplyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -836,22 +839,19 @@ async def setup_reply(call_id: int, body: SetupReplyIn, request: Request) -> Tur
         old = SetupState.model_validate_json(setup["state_json"])
         session, ctx, patient = _setup_context(request, conn, setup["prescription_id"])
         offered = {option.id: option.label for option in current_turn(old, session, ctx).options}
+        heard = (body.option_id, "tap", offered.get(body.option_id, body.option_id))
         try:
-            new, turn = apply_choice(old, body.option_id, session, ctx)
+            if body.option_id == NO_SPEECH_OPTION:
+                # D-P7: the hands-free loop's no-speech timeout. It is the empty reply, the unclear path: the question is
+                # asked again, the unclear count goes up, and it is never a yes, a time or a Not now.
+                new, turn, _ask = apply_text(old, "", session, ctx)
+                heard = (NO_SPEECH_OPTION, "silence", None)
+            else:
+                new, turn = apply_choice(old, body.option_id, session, ctx)
         except InvalidInput as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
         out = _apply_setup_step(
-            request,
-            conn,
-            call_id,
-            old,
-            new,
-            turn,
-            body.expected_version,
-            (body.option_id, "tap", offered.get(body.option_id, body.option_id)),
-            session,
-            ctx,
-            patient,
+            request, conn, call_id, old, new, turn, body.expected_version, heard, session, ctx, patient
         )
     finally:
         conn.close()
