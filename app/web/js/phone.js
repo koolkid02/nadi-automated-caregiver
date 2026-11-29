@@ -7,6 +7,10 @@ import { canRecord, startRecording } from "./recorder.js";
 import { mountChat } from "./chat.js";
 
 const LANGUAGE_NAMES = { en: "English", hi: "Hindi" };
+const RINGING_TITLE = {
+  setup: "Nadi is calling to set up your medicines…",
+  dose: "Nadi is calling about your medicines…",
+};
 const SPEECH_LANG = { en: "en-IN", hi: "hi-IN" };
 const IDLE_AFTER_MS = 4000;
 const VOICE_WAIT_MS = 1500;
@@ -217,7 +221,7 @@ function renderRinging(call) {
   current = { id: call.id, state: "ringing", kind: call.kind };
   showChat(false);
   const card = setCard("call-card call-card--ringing");
-  card.append(node("h2", "", call.kind === "setup" ? "Nadi is calling to set up your medicines…" : "Nadi is calling…"));
+  card.append(node("h2", "", RINGING_TITLE[call.kind] || "Nadi is calling…"));
   const buttons = node("div", "quick-replies");
   const answer = button("Answer", "btn--primary", () => onAnswer(call, answer, card));
   const decline = button("Decline", "btn--ghost", () => onDecline(call));
@@ -317,8 +321,52 @@ async function onSetupReply(call, turn, option, card, lines, replies) {
   }
 }
 
+// A dose call (Phase 3): the medicine question and one button per option the server offers (Taken, Not yet), each
+// quoting the version it answers. Every tap in this plan ends the call; a turn that goes on is drawn again.
+async function renderActiveDose(call, turn) {
+  current = { id: call.id, state: "active", kind: "dose" };
+  showChat(false);
+  const card = setCard("call-card");
+  card.append(node("h2", "", "In a call with Nadi"));
+  const lines = node("div", "");
+  card.append(lines);
+  const replies = node("div", "quick-replies");
+  for (const option of turn.options || []) {
+    replies.append(button(option.label, "btn--primary", () => onDoseReply(call, turn, option, card, lines, replies)));
+  }
+  card.append(replies);
+  current.turn = turn;
+  await showAndSpeak(lines, turn.say, () => current && current.id === call.id && current.state === "active" && current.turn === turn);
+}
+
+async function onDoseReply(call, turn, option, card, lines, replies) {
+  stopSpeaking(); // a tap while Nadi is talking moves the call on
+  setReplyControls(replies, true);
+  try {
+    const res = await fetch("/api/calls/" + call.id + "/dose-reply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ option_id: option.id, expected_version: turn.version }),
+    });
+    if (!res.ok) throw new Error("dose-reply " + res.status);
+    const next = await res.json();
+    if (next.ended) {
+      lines.textContent = "";
+      await finishCall(call, next, lines, replies);
+    } else {
+      await renderActiveDose(call, next);
+    }
+  } catch (err) {
+    console.error(err);
+    card.append(node("p", "notice", "Could not send that. Showing where the call is."));
+    current = null; // let the next sync redraw the call from the server
+    syncState();
+  }
+}
+
 async function renderActive(call, turn) {
   if (call.kind === "setup") return renderActiveSetup(call, turn);
+  if (call.kind === "dose") return renderActiveDose(call, turn);
   current = { id: call.id, state: "active" };
   showChat(false);
   const card = setCard("call-card");
@@ -385,7 +433,7 @@ async function finishCall(call, turn, lines, replies) {
   if (rec) {
     note = rec.kind === "voice" && rec.text ? "You said: " + rec.text : rec.note + (rec.text ? ": " + rec.text : "");
   }
-  if (call.kind !== "setup") lines.append(node("p", "call-card__status", note));
+  if (call.kind === "test") lines.append(node("p", "call-card__status", note));
   await showAndSpeak(lines, turn.say);
   idleLater();
 }
@@ -538,6 +586,8 @@ function onCallEnded(data) {
   if (current.state === "active" && data.outcome === "replied") return;
   // A setup call's own reply already showed how it ended on this screen.
   if (current.state === "active" && ["agreed", "refused", "not_now", "setup_failed"].includes(data.outcome)) return;
+  // A dose call's own tap already showed how it ended (the SSE call.ended can arrive before the reply is drawn).
+  if (current.state === "active" && ["taken", "not_yet", "not_eaten", "warning", "stopped"].includes(data.outcome)) return;
   renderEnded(data.outcome === "no_answer" ? "Missed call" : "Call ended");
 }
 

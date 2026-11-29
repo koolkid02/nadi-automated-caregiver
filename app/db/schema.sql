@@ -24,9 +24,10 @@ CREATE TABLE IF NOT EXISTS patients (
     updated_at TEXT NOT NULL
 );
 
--- Phone calls (plan 01-04). One row per call; Phase 3 adds dose groups and re-calls.
--- UNIQUE(patient_id, kind, slot_at) is what makes "one call per slot" hold no matter
--- how many ticks run inside the same slot.
+-- Phone calls (plan 01-04). One row per call. UNIQUE(patient_id, kind, slot_at) is what makes "one call per
+-- slot" hold for the test call, no matter how many ticks run inside the same slot. Phase 3 dose calls use
+-- group_id (the dose_slots row) and attempt_no (1 first call, 2 re-call) instead and always store slot_at NULL
+-- (NULLs are distinct in a unique index), so two ring groups at the same instant never collide.
 CREATE TABLE IF NOT EXISTS calls (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
@@ -46,6 +47,8 @@ CREATE TABLE IF NOT EXISTS calls (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_calls_slot ON calls (patient_id, kind, slot_at);
 CREATE INDEX IF NOT EXISTS ix_calls_state_created ON calls (state, created_at);
+-- One dose call per (ring group, attempt): the guard against a repeated tick, time travel or a restart (INFRA-04).
+CREATE UNIQUE INDEX IF NOT EXISTS ux_calls_dose ON calls (group_id, attempt_no) WHERE kind = 'dose';
 
 CREATE TABLE IF NOT EXISTS call_turns (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -140,3 +143,24 @@ CREATE TABLE IF NOT EXISTS alerts (
     acknowledged_at TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_alerts_patient_created ON alerts (patient_id, created_at);
+
+-- Dose slots (plan 03-01). One row per ring group per day: the adherence record. group_key is "{meal day}|{meal}|{phase}|
+-- {ring instant, UTC iso}", so INSERT OR IGNORE on it lets only one tick own a ring group. items_json snapshots what was
+-- said at the first ring ([{name, count, form, food, matched_brand}]), so a schedule change mid-call never changes the
+-- sentence. Final statuses: taken, missed, no_response, stopped. recall_at is set while status is 'waiting'.
+-- A new table needs no migration on an existing volume.
+CREATE TABLE IF NOT EXISTS dose_slots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL,
+    group_key TEXT NOT NULL UNIQUE,
+    day TEXT NOT NULL,
+    meal TEXT NOT NULL,
+    phase TEXT NOT NULL CHECK (phase IN ('before', 'after', 'at')),
+    ring_at TEXT NOT NULL,
+    items_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('calling', 'waiting', 'taken', 'missed', 'no_response', 'stopped')),
+    recall_at TEXT,
+    settled_at TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_dose_slots_status ON dose_slots (status, recall_at);

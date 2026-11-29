@@ -10,6 +10,12 @@ from datetime import date, datetime, time, timedelta
 
 from app.clock import IST
 
+# Call timing shared by the tick (app/calls/orchestrator.py, which re-exports these names) and the dose store.
+RING_TIMEOUT = timedelta(seconds=30)  # a ring nobody answers ends as no_answer
+SLOT_GRACE = timedelta(minutes=10)  # a slot is due only this long after it starts, so a restart never rings an old one
+# A call that was answered but never replied to must not block the next slot forever.
+ACTIVE_TIMEOUT = timedelta(minutes=5)
+
 MEAL_LABELS = ("breakfast", "lunch", "dinner", "bedtime")
 
 # Same defaults as the patient profile form.

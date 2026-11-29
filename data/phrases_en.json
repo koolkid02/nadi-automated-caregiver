@@ -105,5 +105,18 @@
   "chat_calls_stopped": "{patient} said no on the setup call, so Nadi will not call. Nothing is saved.",
   "chat_agreed_typed": "{patient} said yes. The medicine schedule is saved.",
   "chat_typed_none": "I couldn't find a medicine name in that. Type one medicine per line, like: Dolo 650 1-0-1 after food 5 days.",
-  "alert_setup_refused": "{patient} said no on the setup call. Nadi will not call."
+  "alert_setup_refused": "{patient} said no on the setup call. Nadi will not call.",
+  "dose_open": "Hello, this is Nadi. It's time for your medicines: {items}, {when}. Have you taken them?",
+  "dose_recall_open": "This is Nadi again. Have you taken your medicines now: {items}, {when}?",
+  "dose_item": "{name}, {count}",
+  "dose_taken": "Thank you.",
+  "dose_not_yet": "Okay, I'll call you again in 15 minutes.",
+  "dose_not_yet_final": "Okay. Please take them when you can. Goodbye.",
+  "dose_ask_again": "Have you taken your medicines? Please say taken, or not yet.",
+  "dose_tap_hint": "You can also tap Taken or Not yet on the screen.",
+  "call_warning": "Please see a doctor right now. If it is serious, call 108.",
+  "alert_missed_doses": "{patient} has missed two doses in a row. Please check on them.",
+  "alert_warning": "{patient} mentioned a warning sign on a call. Nadi told them to see a doctor right now.",
+  "alert_stop_calls": "{patient} asked Nadi to stop calling. Nadi will not call until the demo is reset.",
+  "chat_calls_stopped_asked": "{patient} asked Nadi to stop calling, so Nadi will not call. Nothing is saved."
 }
