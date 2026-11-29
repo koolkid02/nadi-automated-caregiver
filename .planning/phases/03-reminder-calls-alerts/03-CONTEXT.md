@@ -130,3 +130,21 @@ User answers to the research open questions (03-RESEARCH.md):
 - **D-P3 No resume after stop.** Only demo reset clears the stop flag in this phase. README and deck must say calls stay stopped until reset. No resume button.
 - **D-P4 WR-09 accepted.** The two-transaction Yes save stays as is; add a test pinning current behaviour and record it as a known limit.
 - Phase 3 must make the setup call's plan line true (review WR-08): after setup, dose calls really ring at the times the plan line states.
+
+## D-P5 Scripted conversation on dose calls (29 Nov, user: "like a proper conversation with the person")
+
+Brings CALL-04, CALL-05, CALL-06 and CALL-09 back into Phase 3. Ask Nadi (ASK-01..10) stays v2.
+Everything Nadi says is still a fixed template in `data/phrases_{en,hi}.json`; the LLM never writes patient-facing text; transcripts are never stored.
+
+Ring times do not change (D-05). The conversation lives inside the existing dose call:
+
+- **After-food call (meal +30) for a meal slot (breakfast, lunch, dinner):** opens with "Namaste {name}, did you have your {meal}?"
+  - **Eaten** ("haan", "kha liya", "yes", "had it"): "What did you have?" → any reply (or silence/unclear after one try) → one warm scripted reply (a generic "That sounds good." is fine; optional simple food-keyword variants only if cheap) → then the CALL-07 medicine line: each medicine due by name, how many, the food relation → "Have you taken them?" → normal taken / not yet flow.
+  - **Not eaten yet** ("nahi", "abhi nahi", "not yet"): "Have your {meal}, I'll call you again in 30 minutes." → one call-back 30 minutes later (reuse the re-call mechanism with a 30-minute delay instead of 15). The call-back skips the meal question and goes straight to the medicines and "Have you taken them?". A call-back ending without "taken" is a missed slot as in D-03.
+  - Unclear at the meal question: ask once more, then go on to the medicines (never block the dose on the meal chat).
+- **Before-food call (meal −30):** no meal question; "Before your {meal}, please take {medicines}. Have you taken them?"
+- **Bedtime and food-independent-only calls:** no meal question.
+- **"Repeat"** (repeat, phir se, dobara, "kya bola") at any turn repeats Nadi's last line.
+- **"Which one?" / a medicine name** (kaun si, which one, "Dolo kya hai") at any turn gets brand + generic + the safe purpose from setup (sensitive / multi-use → "as advised by your doctor"), then the current question again. No tablet appearance (not in the data).
+- Order of checks on every patient turn stays safety-first: warning words → stop → repeat / which one → the turn's own meaning.
+- Taps: the call card shows tap buttons for the current question (Eaten / Not yet at the meal question; Taken / Not yet at the medicine question).
