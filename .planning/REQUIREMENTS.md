@@ -67,7 +67,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [ ] **CALL-05**: If the patient has not eaten, Nadi reads out any before-food medicines to take now, says "Have your lunch, I'll call you again in 30 minutes", and calls back once 30 minutes later *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only. Adapted to the D-05 ring times, see 03-CONTEXT D-P5: before-food medicines are read on their own meal −30 call; "not eaten yet" on the after-food call gets "Have your lunch, I'll call you again in 30 minutes" and one call-back 30 minutes later)*
 - [ ] **CALL-06**: If the patient has eaten, Nadi says to take the after-food medicines in 30 minutes and calls 30 minutes later to remind them and collect "taken" *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only. Adapted to the D-05 ring times, see 03-CONTEXT D-P5: the after-food call already rings at meal +30, so "eaten" leads straight to the after-food medicines and "taken")*
 - [ ] **CALL-07**: A dose call names each medicine due, how many to take, and the food relation; "taken" gets "Thank you" and is recorded
-- [ ] **CALL-08**: "Not yet" during a dose call gets one re-call after 15 minutes
+- [x] **CALL-08**: "Not yet" during a dose call gets one re-call after 15 minutes
 - [ ] **CALL-09**: "Which one?" gets a description (brand and generic); "repeat" repeats the last message *(brought back into Phase 3 on 2026-11-29: scripted conversation, templates only)*
 - [ ] **CALL-10**: Silence or an unclear reply is never recorded as taken; after 2 unclear replies Nadi offers tap buttons
 - [ ] **CALL-11**: Patient can say "stop calling me" / "band karo" to stop all calls, and the caregiver is notified *(2026-11-29, D-P6: on dose and test calls; on the setup call it means "Not now", since no schedule exists yet)*
@@ -206,7 +206,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CALL-05 | Phase 3 | Pending |
 | CALL-06 | Phase 3 | Pending |
 | CALL-07 | Phase 3 | Pending |
-| CALL-08 | Phase 3 | Pending |
+| CALL-08 | Phase 3 | Complete |
 | CALL-09 | Phase 3 | Pending |
 | CALL-10 | Phase 3 | Pending |
 | CALL-11 | Phase 3 | Pending |

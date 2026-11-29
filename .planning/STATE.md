@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: "02.1"
-current_phase_name: Chat + Call Setup
-status: verifying
-stopped_at: Completed 02.1-07-PLAN.md
-last_updated: "2026-11-29T09:31:04.420Z"
+current_phase: 03
+current_phase_name: Reminder Calls & Alerts
+status: executing
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-11-29T14:42:11.106Z"
 last_activity: 2026-11-29
-last_activity_desc: Phase 02.1 execution started
-state_head: e372ba8fc52542fbf1d85a475d011747d09b3a5e
+last_activity_desc: Phase 03 execution started
+state_head: bfaf463cfb0402a553708913793205bb88944a98
 progress:
   total_phases: 5
   completed_phases: 0
-  total_plans: 27
-  completed_plans: 27
+  total_plans: 35
+  completed_plans: 28
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** Photo → voice confirmation → schedule. A caregiver photographs an Indian prescription, Nadi reads each medicine back aloud in Hindi or English, the caregiver confirms or corrects by voice, and a correct schedule comes out.
-**Current focus:** Phase 02.1 — Chat + Call Setup
+**Current focus:** Phase 03 — Reminder Calls & Alerts
 
 ## Current Position
 
-Phase: 02.1 (Chat + Call Setup) — EXECUTING
-Plan: 7 of 7
-Status: Phase complete — ready for verification
-Last activity: 2026-11-29 — Phase 02.1 execution started
+Phase: 03 (Reminder Calls & Alerts) — EXECUTING
+Plan: 2 of 8
+Status: Ready to execute
+Last activity: 2026-11-29 — Phase 03 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -92,6 +92,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02.1 P05 | ~1h | 3 tasks | 8 files |
 | Phase 02.1 P06 | ~1h | 3 tasks | 14 files |
 | Phase 02.1 P07 | ~25min | 3 tasks | 9 files |
+| Phase 03 P01 | 11 min | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -164,6 +165,9 @@ Recent decisions affecting current work:
 - [Phase 02.1]: 02.1-06: spoken meal times come from a deterministic table parser keyed to the meal window and are never guessed; the live model may only propose a time that the patient confirms by yes or tap
 - [Phase 02.1]: 02.1-06: Hindi purposes come from data/purposes_hi.json (not native-reviewed) for non-sensitive medicines only; else as advised by the doctor
 - [Phase 02.1]: Chat lines are never voiced; only the scripted setup-call lines go through Bulbul and are committed as mp3s so a no-key judge hears the pinned voice
+- [Phase 03]: 03-01: dose ring ownership is INSERT OR IGNORE on dose_slots.group_key plus partial unique ux_calls_dose (group_id, attempt_no); re-calls by guarded UPDATE; settle()/_finish() are the only status writers
+- [Phase 03]: 03-01: RING_TIMEOUT/SLOT_GRACE/ACTIVE_TIMEOUT moved to app/calls/slots.py, re-exported by orchestrator (import cycle with dose_store); values unchanged
+- [Phase 03]: 03-01: Next slot lands on dose ring timeout (+31 s) and then on the re-call; a declined dose call settles in its own transaction; WR-03 fixed for every call kind
 
 ### Pending Todos
 
@@ -192,6 +196,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T09:31:04.320Z
-Stopped at: Completed 02.1-07-PLAN.md
+Last session: 2026-11-29T14:42:10.921Z
+Stopped at: Completed 03-01-PLAN.md
 Resume file: None
