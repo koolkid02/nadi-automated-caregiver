@@ -24,6 +24,7 @@ from app.rx.machine import (
     Ctx,
     InvalidInput,
     apply_input,
+    edit_medicine,
     finalise_rows,
     new_session,
     next_turn,
@@ -165,3 +166,131 @@ def parse_day(row):
     from datetime import date
 
     return date.fromisoformat(row["start_date"])
+
+
+# -- chat mode: only doubts are asked, a bare yes never passes one, the caution once ------------------------
+
+SAMPLES = ("printed", "neat", "messy")
+CLOSED = ("field", "duration", "brand_free")
+
+
+def walk(session, ctx):
+    """Answer every question with its first option; return (session, asked [(medicine, field or kind)], say phrase ids)."""
+    session, turn = start(session, ctx)
+    asked, said = [], [s.phrase_id for s in turn.say]
+    for _ in range(40):
+        aw = turn.awaiting
+        if aw.kind == "summary":
+            return session, asked, said
+        assert aw.kind in CLOSED, f"chat mode must not read back: {aw.kind}"
+        asked.append((aw.medicine_id, aw.field or aw.kind))
+        session, turn = answer(session, ctx, aw.options[0].id, aw.medicine_id)
+        said += [s.phrase_id for s in turn.say]
+    raise AssertionError("did not reach the summary")
+
+
+def test_printed_in_chat_names_no_doubtful_value_as_fact_and_asks_only_the_strength_first(ctx):
+    _session, turn = start(make_session(ctx, "printed"), ctx)
+    spoken = texts(turn)
+    assert spoken[0] == "I found 3 medicines: Dolo, medicine 2 and Combiflam."
+    assert [s.phrase_id for s in turn.say] == ["chat_found_many", "chat_check", "chat_about", "ask_strength"]
+    assert spoken[2:] == ["About Dolo:", "Which strength: 500 or 650?"]
+    assert all("650" not in t.replace("500 or 650", "") for t in spoken)  # 650 appears only inside the choice
+    assert all("Pan 40" not in t for t in spoken)
+    assert turn.awaiting.kind == "field" and turn.awaiting.field == "strength" and turn.awaiting.medicine_id == "m1"
+    assert not {"rb_sentence", "rb_sentence_ask", "rx_intro"} & {s.phrase_id for s in turn.say}
+
+
+@pytest.mark.parametrize("sample", SAMPLES)
+def test_chat_asks_exactly_the_open_doubts_and_confirms_everything_else_silently(ctx, sample):
+    fresh = make_session(ctx, sample)
+    expected = {}
+    for med in fresh.medicines:
+        fields = {d.field for d in medicine_doubts(med, ctx)}
+        if needs_duration(med, ctx):
+            fields.add("duration_days")
+        if fields:
+            expected[med.id] = fields
+    session, asked, said = walk(fresh, ctx)
+    asked_by_med = {}
+    for med_id, field in asked:
+        asked_by_med.setdefault(med_id, set()).add(field)
+    assert set(asked_by_med) == set(expected), "a medicine with no doubt was asked, or a doubtful one was not"
+    for med_id, fields in expected.items():
+        assert fields <= asked_by_med[med_id]
+    assert [m.status for m in session.medicines] == ["confirmed"] * len(session.medicines)
+    assert [m.confirmed_via for m in session.medicines] == ["chat"] * len(session.medicines)
+    assert not {"rb_sentence", "rb_sentence_ask", "rx_intro", "rx_summary", "sos_explain"} & set(said)
+
+
+def test_combiflam_the_sos_medicine_is_never_asked(ctx):
+    _session, asked, _said = walk(make_session(ctx, "printed"), ctx)
+    assert "m3" not in {med_id for med_id, _field in asked}
+
+
+@pytest.mark.parametrize("lang", ["en", "hi"])
+@pytest.mark.parametrize("sample", SAMPLES)
+def test_a_bare_yes_no_or_unclear_never_passes_a_doubt(ctx, sample, lang):
+    session, turn = start(make_session(ctx, sample, lang), ctx)
+    checked = 0
+    for _ in range(40):
+        aw = turn.awaiting
+        if aw.kind == "summary":
+            break
+        assert aw.kind in CLOSED
+        for value, phrase_id in (("yes", "reask_choice"), ("no", "reask_choice"), ("unclear", "not_caught")):
+            again, reply = answer(session, ctx, value, aw.medicine_id, type="intent")
+            assert again.model_dump() == session.model_dump(), f"{value} changed the session at {aw.kind}/{aw.field}"
+            assert reply.awaiting == aw
+            assert [s.phrase_id for s in reply.say] == [phrase_id]
+            checked += 1
+        session, turn = answer(session, ctx, aw.options[0].id, aw.medicine_id)
+    assert checked >= 3
+
+
+def test_the_paracetamol_caution_is_said_once_when_printed_reaches_the_summary(ctx):
+    session, _asked, said = walk(make_session(ctx, "printed"), ctx)
+    assert said.count("dup_caution") == 1
+    assert session.dup_cautioned is True
+    assert "sos_explain" not in said and "rx_summary" not in said and session.sos_explained is False
+    # the summary view still shows it, and finishing a reopened medicine does not say it again
+    reopened, turn = reopen(session, "m1", ctx)
+    assert turn.awaiting.kind == "confirm"
+    back, turn = answer(reopened, ctx, "correct", "m1")
+    assert turn.awaiting.kind == "summary"
+    assert "dup_caution" not in [s.phrase_id for s in turn.say]
+
+
+def test_a_chat_medicine_with_a_pending_edit_is_read_back_with_correct_change_and_undo(ctx):
+    session, _asked, _said = walk(make_session(ctx, "printed"), ctx)
+    edited, turn = edit_medicine(session, "m1", {"strength": "500"}, ctx)
+    assert turn.awaiting.kind == "confirm" and [o.id for o in turn.awaiting.options] == ["correct", "change", "undo"]
+    assert [s.phrase_id for s in turn.say] == ["rb_sentence_ask"]
+    confirmed, turn = answer(edited, ctx, "correct", "m1")
+    assert confirmed.medicines[0].status == "confirmed" and turn.awaiting.kind == "summary"
+    # Undo goes back to a read-back of the restored medicine; it is not silently confirmed again
+    undone, turn = answer(edited, ctx, "undo", "m1")
+    assert turn.awaiting.kind == "confirm" and [s.phrase_id for s in turn.say] == ["rb_sentence_ask"]
+
+
+def test_a_reopened_chat_medicine_is_read_back_not_silently_confirmed(ctx):
+    session, _asked, _said = walk(make_session(ctx, "printed"), ctx)
+    _again, turn = reopen(session, "m2", ctx)
+    assert turn.awaiting.kind == "confirm" and [s.phrase_id for s in turn.say] == ["rb_sentence_ask"]
+
+
+def test_repeating_a_chat_question_names_the_medicine_again(ctx):
+    session, _turn = start(make_session(ctx, "printed"), ctx)
+    assert [s.phrase_id for s in next_turn(session, ctx).say] == ["chat_about", "ask_strength"]
+
+
+def test_a_session_saved_without_a_mode_key_loads_as_readback_and_walks_as_before(ctx):
+    original = make_session(ctx, "printed", mode="readback")
+    saved = json.loads(original.model_dump_json())
+    del saved["mode"]
+    loaded = Session.model_validate(saved)
+    assert loaded.mode == "readback"
+    _s, turn = start(loaded, ctx)
+    assert texts(turn)[0] == "I'll read each medicine. Please tell me if it is correct."
+    assert turn.say[-1].text == "Which strength: 500 or 650?"
+    assert all(s.phrase_id != "chat_about" for s in turn.say)
