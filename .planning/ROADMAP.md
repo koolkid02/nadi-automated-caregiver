@@ -103,24 +103,27 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Nadi then calls the patient: discloses it is an automated assistant set up by the family and asks agreement before naming any medicine ("no" stops all calls and notifies the caregiver), then asks breakfast, lunch, dinner and bedtime by voice or tap
   4. On the call Nadi explains each medicine in plain words and tells the plan grouped by call time (e.g. "I'll call you at 7:30 for Pan 40, before breakfast, and at 8:30 for Dolo 650, after breakfast"); the same plan appears in the chat as one message
   5. The patient's "yes" saves the schedule, deletes the photo and shows upcoming doses; nothing is guessed or defaulted to daily; time travel lives only in a labelled "Demo controls" panel; the no-key fresh clone runs chat → setup call → schedule end to end
-**Plans**: 6 plans in 6 waves (sequential on main; every plan touches the chat)
+**Plans**: 7 plans in 7 waves (sequential on main; every plan after 01 touches the chat)
 **Wave 1**
-- [ ] 02.1-01-PLAN.md — Tracer: sample in the chat, doubt taps, setup call by tap (agreement, meal times, explanations, plan by call time), Yes saves the schedule and deletes the photo (wave 1)
+- [ ] 02.1-01-PLAN.md — Engine: chat mode in the reducer (only doubts asked), the pure setup-call script (agreement, meal times, explanations, plan by call time), phrases, setup_calls table, honest Yes line (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02.1-02-PLAN.md — No stops all calls and notifies the caregiver (alert, dashboard Setup call card); Not now and no answer offer Call again (wave 2)
+- [ ] 02.1-02-PLAN.md — Tracer: sample in the chat, doubt taps, setup call by tap on the phone, Yes saves the schedule, deletes the photo and posts the plan in the chat (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02.1-03-PLAN.md — Typed medicines in the chat (TDD parser table), typed answers, Change something (edit, remove, add) (wave 3)
+- [ ] 02.1-03-PLAN.md — No stops all calls and notifies the caregiver (alert, dashboard Setup call card); Not now and no answer offer Call again (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02.1-04-PLAN.md — Live photo in the chat, the chat as the only setup path, time travel inside a labelled Demo controls panel (wave 4)
+- [ ] 02.1-04-PLAN.md — Typed medicines in the chat (TDD parser table), typed answers, Change something (edit, remove, add) (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 02.1-05-PLAN.md — Voice replies on the setup call (spoken-time table, never-a-yes rules, live-only meal-time LLM fallback) and the full Hindi call (wave 5)
+- [ ] 02.1-05-PLAN.md — Live photo in the chat, the chat as the only setup path, time travel inside a labelled Demo controls panel (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 02.1-06-PLAN.md — Setup-call demo audio (developer pregen checkpoint), Phase 2.1 smoke and fresh-clone proof (wave 6)
+- [ ] 02.1-06-PLAN.md — Voice replies on the setup call (spoken-time table, never-a-yes rules, live-only meal-time LLM fallback) and the full Hindi call (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 02.1-07-PLAN.md — Setup-call demo audio (developer pregen checkpoint), Phase 2.1 smoke and fresh-clone proof, every end-of-phase human check (wave 7)
 **UI hint**: yes
 
 ### Phase 3: Reminder Calls & Alerts
@@ -163,7 +166,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Skeleton + Demo Mode | 7/7 | In Progress | - |
 | 2. Setup Flow | 13/13 | In Progress | - |
-| 2.1. Chat + Call Setup (INSERTED) | 0/6 | Planned | - |
+| 2.1. Chat + Call Setup (INSERTED) | 0/7 | Planned | - |
 | 3. Reminder Calls & Alerts | 0/TBD | Not started | - |
 | 4. Ship | 0/TBD | Not started | - |
 
