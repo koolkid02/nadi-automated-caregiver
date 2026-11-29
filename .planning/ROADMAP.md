@@ -16,6 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 2: Setup Flow** - Photo to matched medicines to voice read-back and correction to a confirmed, unit-tested schedule (Sat 28 Nov)
 - [ ] **Phase 2.1: Chat + Call Setup** (INSERTED) - Prescription photo or text in a chat, doubts answered by tap, then a setup call that asks meal times, explains each medicine and tells the call plan (Sat 28 – Sun 29 Nov)
 - [ ] **Phase 3: Reminder Calls & Alerts** - Dose calls with taken / not yet and one re-call, missed-dose alert, warning words, today's doses on the dashboard (Sun 29 Nov)
+- [ ] **Phase 03.1: Simple Patient Chat UI**
 - [ ] **Phase 4: Ship** - Eval script, README, claims table and a fresh-clone test before the 2 PM IST code freeze (Mon 30 Nov)
 
 ## Phase Details
@@ -157,6 +158,23 @@ Decimal phases appear between their surrounding integers in numeric order.
 - ~~03-07 hands-free loop~~ — moved out 30 Nov (user decision): the new WhatsApp-style patient UI (Phase 3.1) replaces the old phone screen; plan kept in .planning/backlog/03-07-hands-free-loop-PLAN.md
 - [ ] 03-08-PLAN.md — Smoke across a container restart, plan-line truth (WR-08) and WR-09 pin, dose-call and conversation lines in the pregen set, developer Bulbul pregen checkpoint (wave 4)
 **UI hint**: yes
+
+### Phase 03.1: Simple Patient Chat UI (INSERTED)
+
+**Goal:** An elderly patient uses Nadi on one WhatsApp-style screen: Nadi greets them by name and asks for the prescription, reads it, asks only what is missing, rings them for the setup call and the dose calls as full-screen incoming calls inside the same app, and answers their questions about the plan
+**Mode:** mvp
+**Requirements**: UI-01, UI-02, UI-03, UI-04, UI-05 (defined in 03.1-CONTEXT.md; added to REQUIREMENTS.md at planning)
+**Depends on:** Phase 3
+**Success Criteria** (what must be TRUE):
+  1. Opening the patient app shows one chat thread; Nadi's first message greets the registered patient by name and asks for the prescription (no profile form on this screen)
+  2. The patient sends a photo (or picks a sample) in the chat; Nadi reads it and asks only the doubtful or missing items, as chat bubbles with big tap replies, each Nadi message spoken aloud
+  3. The setup call and every dose call ring as a full-screen WhatsApp-style incoming call in the same app; after a call, a one-line summary bubble appears in the chat
+  4. After the schedule is saved, the chat shows a short plan summary, and the patient can ask questions; Nadi answers only within the saved plan (strongly prompted LLM with checks, fixed fallback line otherwise; no key: fixed answers)
+  5. Large text and buttons, works at 375 px; the caregiver dashboard stays a separate page
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 03.1 to break down)
 
 ### Phase 4: Ship
 **Goal**: A judge can clone the public repo, run it with no keys, and check every claim in the deck against a number or test the code produces, all before the 2 PM IST code freeze on 30 Nov
