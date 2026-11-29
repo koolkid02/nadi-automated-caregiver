@@ -8,14 +8,16 @@ plain spoken taken on an active dose call: not from Not yet, silence, an unclear
 a stale version or a second reply.
 """
 
+import asyncio
 import json
 import logging
 import sqlite3
 from collections.abc import Callable
 from datetime import datetime
+from time import perf_counter
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.datastructures import UploadFile
 
@@ -29,6 +31,7 @@ from app.db.repo import get_patient
 from app.providers.base import ProviderUnavailable
 from app.providers.sarvam.client import SarvamError
 from app.refdata.loader import ReferenceData, phrase
+from app.rx.llm_fallback import LLM_TIMEOUT_SECONDS
 from app.voice import LANG_CODES
 
 log = logging.getLogger("nadi")
@@ -254,8 +257,46 @@ def _heard_intent(heard: str | None, conv: dose.Conv, script: dose.Script, ref: 
     return dose.meal_meaning(heard, ref)
 
 
+async def _understand(
+    request: Request, step: str, script: dose.Script, heard: str, patient: dict[str, Any], ref: ReferenceData
+) -> str | None:
+    """sarvam-105b picks ONE meaning from a closed list for a reply the words could not read (D-P7), or None.
+
+    The route has already ruled out warning words, stops, repeat and which one, so the model is only asked about the
+    meal and medicine questions. providers.llm is the ScrubbedLLM: the patient's and caregiver's names and phone numbers
+    are redacted and a text with digits left is refused. Any problem (timeout, refusal, HTTP error, bad JSON) means "not
+    understood", and nothing logs the words or the answer. A "taken" from the model comes back as taken_check.
+    """
+    try:
+        raw = await asyncio.wait_for(
+            request.app.state.providers.llm.classify_json(
+                system=dose.UNDERSTAND_SYSTEM,
+                text=f"Question: {dose.understand_question(step, script, ref)}. Reply: {heard}",
+                schema=dose.understand_schema(step),
+                redact=[patient.get(key) or "" for key in ("name", "caregiver_name", "phone", "caregiver_phone")],
+            ),
+            LLM_TIMEOUT_SECONDS,
+        )
+    except Exception as exc:  # timeout, refused, HTTP error, non-JSON: all mean "not understood"
+        log.info("dose understanding unavailable: %s", type(exc).__name__)
+        return None
+    return dose.from_model(step, raw)
+
+
 @router.post("/api/calls/{call_id}/dose-voice", response_model=None)
-async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
+async def dose_voice(call_id: int, request: Request, response: Response) -> dict[str, Any]:
+    """The patient held the mic on a dose call (see _dose_voice). Every 200 response carries a Server-Timing header with
+    the speech-to-text and the total time in milliseconds, for the phone's per-turn timing line (D-P7): durations only,
+    never a word."""
+    started = perf_counter()
+    timing = {"stt": 0.0}
+    result = await _dose_voice(call_id, request, timing)
+    total = (perf_counter() - started) * 1000
+    response.headers["Server-Timing"] = f"stt;dur={timing['stt']:.1f}, total;dur={total:.1f}"
+    return result
+
+
+async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) -> dict[str, Any]:
     """The patient held the mic on a dose call. The audio lives in memory only; the transcript is returned once as
     `heard` and is never written anywhere (T-03-10). With no key Nadi says plainly that voice is not available and
     nothing changes; the taps always work. The guards and their order are those of setup-voice (T-03-12)."""
@@ -305,6 +346,7 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
     heard: str | None = None
     unavailable = False
     silent = False  # a transcript came back, with no words in it
+    stt_started = perf_counter()
     try:
         transcript = await state.providers.stt.transcribe(
             audio,
@@ -313,12 +355,14 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
             language_code=LANG_CODES[lang],
             keyterms=keyterms or None,
         )
+        timing["stt"] = (perf_counter() - stt_started) * 1000
         if transcript is None:
             unavailable = True  # no speech-to-text without a key: say so, never invent a transcript
         else:
             heard = transcript.text.strip() or None  # an empty transcript counts as nothing heard
             silent = heard is None
     except (SarvamError, ProviderUnavailable) as exc:
+        timing["stt"] = (perf_counter() - stt_started) * 1000
         log.warning("dose voice not transcribed status=%s", getattr(exc, "status", type(exc).__name__))
     finally:
         del audio  # in memory only; nothing was ever written
@@ -331,9 +375,24 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
     # dropped: its 108 line is said first and its alert is written in the same transaction.
     warning = heard is not None and dose.find_warning(heard, ref) is not None
     stop = heard is not None and dose.wants_stop(heard, ref)
+
+    # D-P7: only when the deterministic reading is unclear at the meal or medicine question and a live key exists, the model
+    # may choose one meaning from a closed list. It is never asked about a warning, a stop, a tap, silence or the food question.
+    llm_intent: str | None = None
+    if heard is not None and not (stop or warning) and state.providers.llm.live:
+        conn = _open(request)
+        try:
+            row = _active_dose_call(request, conn, call_id)
+            script, conv = dose_store.conversation(conn, row, ref)
+            patient_now = get_patient(conn) or {}
+        finally:
+            conn.close()
+        if conv.step in ("meal", "meds") and _heard_intent(heard, conv, script, ref) == "unclear":
+            llm_intent = await _understand(request, conv.step, script, heard, patient_now, ref)
+
     conn = _open(request)
     try:
-        row = _active_dose_call(request, conn, call_id)  # the call may have ended while it was transcribed
+        row = _active_dose_call(request, conn, call_id)  # the call may have ended while it was transcribed or understood
         version = dose_store.patient_turns(conn, call_id)
         if version != expected_version:
             raise HTTPException(status_code=409, detail=MOVED_ON)
@@ -361,8 +420,8 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
             if heard is None and conv.step != "food":
                 no_words = True  # nothing was said: only the food question goes on without words
             else:
-                intent = _heard_intent(heard, conv, script, ref)
-                source = "silence" if heard is None else "stt"
+                intent = llm_intent or _heard_intent(heard, conv, script, ref)
+                source = "silence" if heard is None else "llm" if llm_intent else "stt"
                 turn, events, outcome = _apply_intent(conn, row, script, conv, version, intent, source, None, now, ref)
     finally:
         conn.close()

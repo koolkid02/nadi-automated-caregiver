@@ -195,12 +195,14 @@ def test_the_model_is_never_asked_for_a_tap_or_no_speech_or_a_demo_key(rx_open):
     tap(client, call_id, again, "no_speech")
     assert model.texts == []
 
-    # No key: the null provider is not live, so an unclear spoken reply is the ordinary unclear path.
-    demo = open_chat_client(rx_open)
-    use_stt(demo, ScriptedSTT(ODD))
-    demo_call, demo_turn = ring_dinner(demo)
-    assert demo.app.state.providers.llm.live is False
-    assert phrases(spoke(demo, demo_call, demo_turn)) == ["dose_meal_ask_again"]
+
+def test_with_no_key_an_unclear_spoken_reply_is_the_ordinary_unclear_path(rx_open):
+    # The null provider is not live, so the model is never reached.
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT(ODD))
+    call_id, turn = ring_dinner(client)
+    assert client.app.state.providers.llm.live is False
+    assert phrases(spoke(client, call_id, turn)) == ["dose_meal_ask_again"]
 
 
 # -- what a model answer does at the meal question -------------------------------------------------------------------
@@ -314,8 +316,10 @@ def test_the_model_sees_no_name_or_phone_and_the_route_passes_the_redact_list(rx
     client.app.state.providers = dataclasses.replace(client.app.state.providers, llm=spy)
     call_id, turn = ring_dinner(client)
     spoke(client, call_id, turn)
-    assert spy.redact == [["Test Patient", "Care Giver", "9876543210", "9123456780"]]
+    assert spy.redact == [["Test Patient", "Care Giver", "+919876543210", "+919123456780"]]
 
+
+def test_the_scrubber_removes_the_name_and_the_text_holds_no_medicine_name(rx_open):
     inner = Model({"meaning": "unclear"})
     client = open_chat_client(rx_open)
     use_stt(client, ScriptedSTT(ODD))
@@ -349,10 +353,11 @@ def test_every_voice_response_carries_a_server_timing_header_of_durations_only(r
     second = voice_response(client, call_id, next_turn)
     assert second.status_code == 200 and TIMING.match(second.headers["Server-Timing"])
 
-    # The demo path (no key) too.
-    demo = open_chat_client(rx_open)
-    demo_call, demo_turn = ring_dinner(demo)
-    note = voice_response(demo, demo_call, demo_turn)
+
+def test_the_demo_voice_path_also_reports_timing(rx_open):
+    client = open_chat_client(rx_open)  # no key: no speech-to-text
+    call_id, turn = ring_dinner(client)
+    note = voice_response(client, call_id, turn)
     assert note.status_code == 200 and note.json()["voice"] == "demo" and TIMING.match(note.headers["Server-Timing"])
 
 

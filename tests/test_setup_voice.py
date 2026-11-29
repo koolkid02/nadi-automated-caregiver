@@ -189,7 +189,7 @@ def test_not_now_is_never_a_no_and_saves_nothing(rx_open, said):
     assert client.get("/api/chat/state").json()["stage"] == "not_now"  # waiting, with Call again
 
 
-@pytest.mark.parametrize("said", ["", "   ", "hmm", "achha", "kya bola", "maybe tomorrow I will think", "8 baje"])
+@pytest.mark.parametrize("said", ["", "   ", "hmm", "achha", "arre waah", "maybe tomorrow I will think", "8 baje"])  # "kya bola" is a repeat since plan 03-05
 def test_silence_and_unclear_replies_are_never_a_yes(rx_open, said):
     client, _stt, call_id, turn = at_agreement(rx_open, said)
     out = speak(client, call_id, turn["version"]).json()

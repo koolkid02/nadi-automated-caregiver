@@ -29,6 +29,8 @@ STEP_OPTIONS: dict[str, tuple[str, ...]] = {
 # A reply that means "nothing was said" (D-P7: sent by the phone's hands-free loop after its no-speech timeout). It is
 # accepted at every step, never shown as a tap, and is never Taken.
 NO_SPEECH = "no_speech"
+# What a model's "taken" becomes: a question ("Just to check ..."), never a recorded dose (D-P7 within CALL-10).
+TAKEN_CHECK = "taken_check"
 MEAL_QUESTION_MEALS = ("breakfast", "lunch", "dinner")
 
 # Tap labels as a code constant, like SETUP_LABELS. Hindi is not native-reviewed.
@@ -489,6 +491,11 @@ def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData) -> Adva
         say = closing(intent, script.attempt, lang, ref)
         return Advance(replace(conv, last=tuple(say)), say, intent)
     unclear = conv.unclear + 1
+    if intent == TAKEN_CHECK:  # a model's "taken" is only ever a question: it never ends the call (T-03-25)
+        say = [_say(ref, lang, "dose_confirm_taken")]
+        if unclear >= 2:
+            say.append(_say(ref, lang, "dose_tap_hint"))
+        return Advance(Conv("meds", unclear, tuple(say)), say)
     say = ask_again(unclear, lang, ref)
     return Advance(Conv("meds", unclear, tuple(say)), say)
 
@@ -499,3 +506,58 @@ def replay(script: Script, intents: list[str], ref: ReferenceData) -> Conv:
     for intent in intents:
         conv = advance(conv, intent, script, ref).conv
     return conv
+
+
+# -- understanding an unclear reply with a model (plan 03-05, D-P7) -----------------------------------------------------
+#
+# Only when the deterministic reading is unclear at the meal or medicine question and a live key exists, sarvam-105b is
+# asked to choose ONE meaning from a closed list. It never writes what the patient hears, is never asked about warning
+# words or stops (those stay deterministic, D-04), and a "taken" from it is never recorded (T-03-25). The system prompt is
+# a fixed constant with no user data and no medicine name; the text sent holds the question and the reply only.
+
+UNDERSTAND_SYSTEM = (
+    "You read one short reply to a question in a medicine-reminder phone call. "
+    "Answer only with JSON of the form {\"meaning\": <one value from the allowed list>}. "
+    "Choose the single meaning that the reply clearly expresses. "
+    "Answer \"unclear\" whenever you are unsure; never guess. "
+    "Personal details in the reply are replaced by placeholders such as <NAME>; ignore them."
+)
+
+_UNDERSTAND_MEANINGS = {
+    "meal": ("eaten", "not_eaten", "repeat", "which_one", "unclear"),
+    "meds": ("taken", "not_yet", "repeat", "which_one", "unclear"),
+}
+
+
+def understand_schema(step: str) -> dict[str, Any]:
+    """The JSON schema of the model's answer: one meaning from the step's closed list (no warning, no stop)."""
+    return {
+        "type": "object",
+        "properties": {"meaning": {"type": "string", "enum": list(_UNDERSTAND_MEANINGS[step])}},
+        "required": ["meaning"],
+        "additionalProperties": False,
+    }
+
+
+def understand_question(step: str, script: Script, ref: ReferenceData) -> str:
+    """The question the patient was just asked, in English, for the model: the meal question or the medicine question.
+    It holds a meal word and no medicine name."""
+    if step == "meal":
+        return readback.fill(_ph(ref, "en", "dose_meal_ask"), meal=_ph(ref, "en", f"meal_plain_{script.meal}"))
+    return _ph(ref, "en", "dose_ask_again")
+
+
+def from_model(step: str, answer: object) -> str | None:
+    """The intent a model answer stands for, or None. The answer must be a dict with exactly the key "meaning" and a value
+    in the step's list. "taken" becomes taken_check (a question, never a dose), "which_one" asks about every medicine,
+    "unclear" and anything invalid are None (the ordinary unclear path)."""
+    if step not in _UNDERSTAND_MEANINGS or not isinstance(answer, dict) or set(answer) != {"meaning"}:
+        return None
+    meaning = answer["meaning"]
+    if not isinstance(meaning, str) or meaning not in _UNDERSTAND_MEANINGS[step] or meaning == "unclear":
+        return None
+    if meaning == "taken":
+        return TAKEN_CHECK
+    if meaning == "which_one":
+        return "which_one:all"
+    return meaning
