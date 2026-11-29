@@ -920,6 +920,9 @@ async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
     finally:
         await form.close()
 
+    if setup["version"] != expected_version:  # a stale turn is refused before the audio is sent anywhere
+        del audio
+        raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
     heard: str | None = None
     unavailable = False
     try:
@@ -935,8 +938,6 @@ async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
     finally:
         del audio  # in memory only; nothing was ever written
 
-    if setup["version"] != expected_version:
-        raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
     if unavailable or heard is None or len(heard) > MAX_ANSWER_CHARS:
         # Not transcribed (or not something an answer can be): nothing is acted on.
         return _voice_note_turn(request, call_id, setup, "voice_demo" if unavailable else "voice_failed")

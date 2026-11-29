@@ -96,7 +96,7 @@
     "noon": ["noon", "afternoon", "dopahar", "dopehar", "dupahar", "दोपहर"],
     "pm": ["pm", "p.m", "evening", "shaam", "sham", "शाम"],
     "night": ["night", "raat", "rat", "रात"],
-    "filler": ["around", "about", "approx", "approximately", "roughly", "lagbhag", "almost", "usually", "my", "was", "will", "be", "time", "s", "tak", "ko", "wala", "लगभग"]
+    "filler": ["around", "about", "approx", "approximately", "roughly", "lagbhag", "almost", "usually", "i", "have", "eat", "main", "my", "was", "will", "be", "time", "s", "tak", "ko", "wala", "लगभग"]
   },
   "gap": ["at", "in", "the", "a", "an", "is", "it", "this", "that", "for", "of", "to", "hai", "ka", "ke", "ki", "mein", "में", "है", "का", "के", "की"]
 }
