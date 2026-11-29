@@ -132,6 +132,14 @@ def test_a_spoken_yes_at_the_agreement_moves_to_the_meal_questions(rx_open, said
     assert out["heard"] == said and out["ended"] is False
 
 
+@pytest.mark.parametrize("said", ["okay wait", "haan lekin", "yes maybe", "haan haan ruko"])
+def test_a_hedged_yes_at_the_agreement_is_unclear_and_does_not_start_the_interview(rx_open, said):
+    client, _stt, call_id, turn = at_agreement(rx_open, said)
+    out = speak(client, call_id, turn["version"]).json()
+    assert out["ended"] is False and out["say"][0]["phrase_id"] == "setup_open"  # asked again, nothing decided
+    assert option_ids(out) == ["yes", "no", "not_now"]
+
+
 @pytest.mark.parametrize("said", ["nahi", "no", "mat karo", "no thanks", "nahin", "na", "नहीं"])
 def test_a_spoken_no_ends_the_call_and_stops_all_calls(rx_open, said):
     client, _stt, call_id, turn = at_agreement(rx_open, said)

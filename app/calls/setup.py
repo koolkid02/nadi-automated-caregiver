@@ -352,6 +352,23 @@ def _plain_refusal(spoken: list[str]) -> bool:
     return bool(words & _REFUSAL_WORDS) and words <= (_REFUSAL_WORDS | _REFUSAL_COURTESY)
 
 
+# A yes is plain only when every word is a yes word (from the lexicon and the intents) or a courtesy word: "haan",
+# "haan ji", "theek hai", "yes please". "okay wait", "haan lekin", "yes maybe" and "haan haan ruko" hold a word that is
+# neither, so they are unclear: a yes at the plan question saves the schedule and deletes the photo (WR-01, D-09).
+_YES_COURTESY = frozenset({"hai", "है", "ho", "please", "pls", "sir", "madam"})
+
+
+def _plain_yes(spoken: list[str], ctx: Ctx) -> bool:
+    known = set(_YES_COURTESY)
+    for phrase in ctx.ref.lexicon.get("yes", ()):
+        known.update(normalise(phrase).split())
+    for intents in (ctx.ref.intents or {}).values():
+        for phrase in intents.get("yes", ()):
+            known.update(normalise(phrase).split())
+    words = {word.strip("-./") for word in spoken} - {""}
+    return bool(words) and words <= known
+
+
 def _meaning(text: str, ctx: Ctx) -> str | None:
     """yes, no, not_now or repeat when the words plainly say so, else None. Not now is checked before any no, and the
     parser reads a negation first, so "abhi nahi" and "theek nahi hai" are never a yes (D-09). Only a plain refusal is
@@ -366,7 +383,9 @@ def _meaning(text: str, ctx: Ctx) -> str | None:
     if _plain_refusal(spoken):
         return "no"
     parsed = parse(text, ParseCtx(awaiting="summary", lexicon=ctx.ref.lexicon, intents=ctx.ref.intents))
-    return parsed.intent if parsed.intent in ("yes", "repeat") else None
+    if parsed.intent == "yes":
+        return "yes" if _plain_yes(spoken, ctx) else None  # "okay wait", "haan lekin" are not a yes (WR-01)
+    return "repeat" if parsed.intent == "repeat" else None
 
 
 def _ask_again(state: SetupState, ctx: Ctx) -> SetupTurn:
@@ -394,10 +413,10 @@ def _unclear(state: SetupState, ctx: Ctx, lead: Say | None = None) -> tuple[Setu
 def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tuple[SetupState, SetupTurn, bool]:
     """Apply what the patient said or typed: (new state, what Nadi says, whether the meal-time fallback may be asked).
 
-    At the agreement and the plan question a yes is read from the words (not now first, a negation before any yes) and
-    a no only from a plain refusal; an empty or unclear reply ("no problem" and "pata nahi" included) is never a yes,
-    a no or a not now. At a meal question the spoken time is read by parse_meal_time and must come after the meal
-    before it; nothing else changes anything. The third value is True
+    At the agreement and the plan question a yes is read from the words (not now first, a negation before any yes): a
+    no only from a plain refusal and a yes only from a plain yes. An empty or unclear reply ("no problem", "pata
+    nahi", "okay wait") is never a yes, a no or a not now. At a meal question the spoken time is read by
+    parse_meal_time and must come after the meal before it; nothing else changes anything. The third value is True
     only for a meal answer that is not a yes, no or repeat and whose time the parser could not read (the live-only
     fallback may then propose one; it is never applied without the patient's yes).
     """

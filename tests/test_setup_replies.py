@@ -89,3 +89,24 @@ def test_a_hindi_call_reads_the_same_plain_no_and_the_same_unclear(ctx):
     assert read(ctx, "consent", "पता नहीं", "hi") == "unclear"
     assert read(ctx, "plan", "nahi", "hi") == "refused"
     assert read(ctx, "plan", "pata nahi", "hi") == "unclear"
+
+
+PLAIN_YES = ["yes", "Yes.", "okay", "ok", "yeah", "sure", "yes please", "theek hai", "haan", "haan ji", "ji haan", "ji", "haan, theek hai", "haan haan", "bilkul", "हाँ", "जी हाँ", "ठीक है"]
+HEDGED = ["okay wait", "wait", "haan lekin", "yes maybe", "haan haan ruko", "yes but", "theek hai lekin", "haan par ruko", "okay hold on", "ruko haan", "हाँ लेकिन"]
+
+
+@pytest.mark.parametrize("step", ["consent", "plan"])
+@pytest.mark.parametrize("said", PLAIN_YES)
+def test_a_plain_yes_is_a_yes(ctx, step, said):
+    assert read(ctx, step, said) == "yes"
+
+
+@pytest.mark.parametrize("step", ["consent", "plan"])
+@pytest.mark.parametrize("said", HEDGED)
+def test_a_hedged_reply_is_unclear_not_a_yes(ctx, step, said):
+    assert read(ctx, step, said) == "unclear"
+
+
+def test_a_hedged_yes_at_the_plan_question_saves_nothing(ctx):
+    new, turn, _ask = apply_text(state_at("plan"), "yes maybe", None, ctx)
+    assert new.outcome is None and new.step == "plan" and turn.ended is False
