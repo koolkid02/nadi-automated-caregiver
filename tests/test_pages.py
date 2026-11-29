@@ -172,3 +172,38 @@ def test_chat_offers_call_again_through_the_call_route_and_redraws_when_a_call_e
     js = client.get("/static/js/chat.js").text
     assert '"/call"' in js and 'reply.kind === "call"' in js
     assert "call.ended" in js
+
+
+# ---- a photo in the chat, one setup path, chat styles (plan 02.1-05): pins on the served source ----------------
+
+
+def test_chat_sends_a_photo_through_the_chat_upload_and_polls_the_chat_extraction(client):
+    js = client.get("/static/js/chat.js").text
+    assert "/api/chat/upload" in js and '"/extraction"' in js and "POLL_MS = 2500" in js
+    assert 'photoInput.accept = "image/*"' in js and '"capture", "environment"' in js
+    assert 'form.append("photo"' in js  # the multipart field the Phase 2 upload route reads
+    assert "Reading your prescription" in js
+    assert '"Retake photo"' not in js and 'reply.kind === "retake"' in js and 'reply.kind === "type"' in js
+    assert "innerHTML" not in js and "outerHTML" not in js and "insertAdjacentHTML" not in js
+    assert "img.src = photoUrl" in js  # the photo bubble is the sender's own file, never a server string
+
+
+def test_setup_page_has_one_way_to_set_up_through_the_chat(client):
+    js = client.get("/static/js/setup.js").text
+    assert "mountUpload" not in js and "mountSamples" not in js  # the two Phase 2 mounts are gone from the page
+    assert "upload.js" not in js and "samples.js" not in js
+    assert "Set up the prescription" in js and '"/phone"' in js
+    assert "Nadi also asks these on the setup call" in js
+    assert "Patient profile" in js and "Save profile" in js  # the profile form stays
+    # The files stay in the repo and are still served; they are only not mounted.
+    for name in ("samples.js", "upload.js", "confirm.js"):
+        assert client.get(f"/static/js/{name}").status_code == 200
+
+
+def test_css_styles_the_chat_as_bubbles_with_big_text_and_tap_targets(client):
+    css = client.get("/static/css/app.css").text
+    for selector in (".chat-msg", ".chat-msg--nadi", ".chat-msg--me", ".chat-photo", ".chat-actions", ".chat-thread"):
+        assert selector in css
+    block = css[css.index(".chat-msg {") : css.index(".chat-msg--nadi")]
+    assert "font-size: 18px" in block
+    assert "min-height: 48px" in css[css.index(".chat-actions .btn") :].split("}")[0]

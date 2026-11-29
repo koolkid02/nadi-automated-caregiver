@@ -460,3 +460,35 @@ form { display: flex; flex-direction: column; gap: 12px; }
 .chat-change { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
 .chat-change-row { border: 2px solid var(--line); border-radius: 12px; padding: 8px 12px; }
 .chat-change-row .caption { margin: 0 0 8px; }
+
+/* ---------- The chat on the patient's phone (02.1-05): a scrolling column of bubbles ---------- */
+
+.chat { display: flex; flex-direction: column; }
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+/* A bubble: Nadi's on the left in cream, the sender's on the right in a tint of the accent. Body text stays 18px or more. */
+.chat-msg {
+  max-width: 88%;
+  padding: 8px 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.chat-msg .hint { margin: 0; }
+.chat-msg .caption { margin: 4px 0; font-size: 18px; line-height: 1.5; }
+.chat-msg--nadi { align-self: flex-start; background: var(--bg); border-top-left-radius: 4px; }
+.chat-msg--me { align-self: flex-end; background: var(--accent-soft); border-color: var(--accent); border-top-right-radius: 4px; }
+/* The photo the sender sent, as a thumbnail inside their bubble. */
+.chat-photo { display: block; width: 100%; max-width: 220px; max-height: 220px; height: auto; object-fit: cover; border-radius: 12px; margin: 4px 0; }
+/* Quick replies and the Send a photo / sample buttons: every tap target is at least 44px (48px with .btn). */
+.chat-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.chat-actions:empty { display: none; }
+.chat-actions .btn { min-height: 48px; }
+.chat-reading { margin: 12px 0 0; font-weight: 600; }

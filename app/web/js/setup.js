@@ -1,7 +1,4 @@
 // Patient profile form. DOM is built with createElement/textContent/input.value only.
-import { mountSamples } from "./samples.js";
-import { mountUpload } from "./upload.js";
-
 const DEFAULT_TIMES = { breakfast: "08:00", lunch: "13:30", dinner: "20:30", bedtime: "22:00" };
 
 function field(labelText, input, name) {
@@ -74,6 +71,12 @@ export function mountSetup(el) {
     field("Dinner", times.dinner, "dinner"),
     field("Bedtime", times.bedtime, "bedtime"),
   );
+  // D-06: the times need not be entered first. Nadi asks them on the setup call; the fields stay so a profile save never
+  // resets the times that call collected.
+  const mealHint = document.createElement("p");
+  mealHint.className = "hint";
+  mealHint.textContent = "Nadi also asks these on the setup call";
+  form.append(mealHint);
 
   // Model-level meal-time errors (wrong order) arrive with loc "meal_times".
   const mealError = document.createElement("div");
@@ -97,22 +100,28 @@ export function mountSetup(el) {
   status.setAttribute("aria-live", "polite");
   form.append(save, status);
 
-  // Profile form lives in a card; the upload card mounts in #upload-section and the sample viewer in #samples-section.
+  // The profile form lives in a card. There is one way to set up a prescription: the chat on the patient's phone. The
+  // second card points to it (nothing here reads a photo or confirms a medicine).
   const card = document.createElement("section");
   card.className = "card";
   const heading = document.createElement("h2");
   heading.textContent = "Patient profile";
   card.append(heading, form);
-  const upload = document.createElement("section");
-  upload.id = "upload-section";
-  const samples = document.createElement("section");
-  samples.id = "samples-section";
+  const setupCard = document.createElement("section");
+  setupCard.className = "card";
+  const setupHeading = document.createElement("h2");
+  setupHeading.textContent = "Set up the prescription";
+  const setupHint = document.createElement("p");
+  setupHint.textContent = "Send the prescription in the chat on the patient's phone (right). On a phone, open the Phone page.";
+  const phoneLink = document.createElement("a");
+  phoneLink.className = "btn btn--primary";
+  phoneLink.href = "/phone";
+  phoneLink.textContent = "Open the Phone page";
+  setupCard.append(setupHeading, setupHint, phoneLink);
   const stack = document.createElement("div");
   stack.className = "stack";
-  stack.append(card, upload, samples);
+  stack.append(card, setupCard);
   el.append(stack);
-  mountUpload(upload);
-  mountSamples(samples);
 
   function clearErrors() {
     for (const e of form.querySelectorAll(".field-error")) e.textContent = "";
