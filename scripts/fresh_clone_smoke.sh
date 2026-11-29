@@ -295,4 +295,94 @@ assert status == 200 and chat["stage"] == "agreed" and chat["plan_message"], cha
 print(f"  agreed on the call; saved {len(upcoming['groups'])} dose group(s); labels: {'; '.join(notes)}; photo is gone (404); chat stage agreed")
 PY
 
+echo "check: Phase 3 dose call, meal question, Taken (committed audio when pregenerated)"
+# The same dose block as scripts/smoke.sh (no restart here), with the audio argument: the dose_meal_ask line has a
+# committed file once scripts/pregen_audio.py was run; the greeting holds the patient's name and never has one.
+python3 - "$BASE" audio <<'PY'
+import json, sys, urllib.error, urllib.request
+
+base = sys.argv[1]
+handoff = next((a[len("handoff="):] for a in sys.argv[2:] if a.startswith("handoff=")), None)
+check_audio = "audio" in sys.argv[2:]
+
+
+def call(method, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status, json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as err:
+        return err.code, None
+
+
+def ids(turn):
+    return [o["id"] for o in turn["options"]]
+
+
+def phrase_ids(turn):
+    return [s["phrase_id"] for s in turn["say"]]
+
+
+def reply(call_id, turn, option_id):
+    status, nxt = call("POST", f"/api/calls/{call_id}/dose-reply", {"option_id": option_id, "expected_version": turn["version"]})
+    assert status == 200, f"dose-reply {option_id} answered {status}"
+    return nxt
+
+
+status, patient = call("GET", "/api/patient")
+assert status == 200 and patient["patient"]["consent_calls"] and patient["patient"]["consent_caregiver_view"], patient
+
+call_id = turn = None
+for _ in range(4):  # at most one before-food ring comes before an after-food one in the printed sample's day
+    status, ring = call("POST", "/api/demo/time-travel")
+    assert status == 200 and ring["rang"] is True, f"Next slot did not ring: {status} {ring}"
+    status, phone = call("GET", "/api/phone/state")
+    assert status == 200 and phone["call"] and phone["call"]["id"] == ring["call_id"], phone
+    assert phone["call"]["kind"] == "dose" and phone["call"]["state"] == "ringing", phone["call"]
+    call_id = ring["call_id"]
+    status, turn = call("POST", f"/api/calls/{call_id}/answer")
+    assert status == 200, f"answer answered {status}"
+    if ids(turn) == ["eaten", "not_eaten"]:
+        break
+    assert ids(turn) == ["taken", "not_yet"], ids(turn)  # a before-food ring: answer it and take the next slot
+    turn = reply(call_id, turn, "taken")
+    assert turn["ended"] is True, turn
+else:
+    raise AssertionError("no after-food dose call with the meal question rang")
+
+assert phrase_ids(turn) == ["dose_greet", "dose_meal_ask"], phrase_ids(turn)
+meal_ask = turn["say"][1]
+turn = reply(call_id, turn, "eaten")
+assert phrase_ids(turn) == ["dose_food_ask"] and ids(turn) == ["skip"], (phrase_ids(turn), ids(turn))
+turn = reply(call_id, turn, "skip")
+assert phrase_ids(turn) == ["dose_meds"] and "Dolo 650" in turn["say"][0]["text"], turn["say"]
+assert ids(turn) == ["taken", "not_yet"], ids(turn)
+turn = reply(call_id, turn, "taken")
+assert turn["ended"] is True and turn["say"][0]["text"] == "Thank you.", turn
+
+status, today = call("GET", "/api/doses/today")
+assert status == 200, f"/api/doses/today answered {status}"
+labels = [d["status_label"] for d in today["doses"]]
+assert "Confirmed by patient on call" in labels, labels
+
+if check_audio:
+    audio_url = meal_ask.get("audio_url") or ""
+    if audio_url.startswith("/audio/"):
+        with urllib.request.urlopen(base + audio_url, timeout=30) as resp:
+            assert resp.status == 200 and resp.headers.get_content_type() == "audio/mpeg", resp.headers
+        print("  dose meal question is committed Bulbul audio (audio/mpeg)")
+    else:
+        print("  dose audio not committed yet (the call falls back to the browser voice with captions)")
+
+status, recent = call("GET", "/api/calls/recent")
+assert status == 200, f"/api/calls/recent answered {status}"
+seen = [c["id"] for c in recent["calls"]]
+assert call_id in seen, seen
+if handoff:
+    with open(handoff, "w", encoding="utf-8") as out:
+        json.dump({"call_id": call_id, "recent": seen, "labels": labels}, out)
+print(f"  dose call {call_id} rang, Answer, meal question, Eaten, Skip, medicine line, Taken: Today's doses says Confirmed by patient on call")
+PY
+
 echo "FRESH CLONE OK"

@@ -9,7 +9,9 @@ export APP_PORT=8765
 PROJECT=nadi-smoke
 BASE="http://127.0.0.1:${APP_PORT}"
 
+HANDOFF=$(mktemp)
 cleanup() {
+  rm -f "$HANDOFF"
   docker compose -p "$PROJECT" down -v >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -243,6 +245,145 @@ assert status == 404, f"the photo answered {status} after the call, expected 404
 status, chat = call("GET", "/api/chat/state")
 assert status == 200 and chat["stage"] == "agreed" and chat["plan_message"], chat["stage"]
 print(f"  agreed on the call; saved {len(upcoming['groups'])} dose group(s); labels: {'; '.join(notes)}; photo is gone (404); chat stage agreed")
+PY
+
+echo "check: Phase 3 dose call, Taken, restart, no double ring"
+# Block A (stdlib only, urllib): Next slot rings a dose call, Answer, the meal question (a before-food call has none: it
+# is answered Taken and the next ring is taken instead, so the check holds at any time of day), Eaten, Skip, the medicine
+# line, Taken, and Today's doses says "Confirmed by patient on call". Each reply quotes the version of the turn it answers.
+# It writes the call ids it saw to $HANDOFF for block B. The restart goes between the two blocks.
+python3 - "$BASE" "handoff=$HANDOFF" <<'PY'
+import json, sys, urllib.error, urllib.request
+
+base = sys.argv[1]
+handoff = next((a[len("handoff="):] for a in sys.argv[2:] if a.startswith("handoff=")), None)
+check_audio = "audio" in sys.argv[2:]
+
+
+def call(method, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status, json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as err:
+        return err.code, None
+
+
+def ids(turn):
+    return [o["id"] for o in turn["options"]]
+
+
+def phrase_ids(turn):
+    return [s["phrase_id"] for s in turn["say"]]
+
+
+def reply(call_id, turn, option_id):
+    status, nxt = call("POST", f"/api/calls/{call_id}/dose-reply", {"option_id": option_id, "expected_version": turn["version"]})
+    assert status == 200, f"dose-reply {option_id} answered {status}"
+    return nxt
+
+
+status, patient = call("GET", "/api/patient")
+assert status == 200 and patient["patient"]["consent_calls"] and patient["patient"]["consent_caregiver_view"], patient
+
+call_id = turn = None
+for _ in range(4):  # at most one before-food ring comes before an after-food one in the printed sample's day
+    status, ring = call("POST", "/api/demo/time-travel")
+    assert status == 200 and ring["rang"] is True, f"Next slot did not ring: {status} {ring}"
+    status, phone = call("GET", "/api/phone/state")
+    assert status == 200 and phone["call"] and phone["call"]["id"] == ring["call_id"], phone
+    assert phone["call"]["kind"] == "dose" and phone["call"]["state"] == "ringing", phone["call"]
+    call_id = ring["call_id"]
+    status, turn = call("POST", f"/api/calls/{call_id}/answer")
+    assert status == 200, f"answer answered {status}"
+    if ids(turn) == ["eaten", "not_eaten"]:
+        break
+    assert ids(turn) == ["taken", "not_yet"], ids(turn)  # a before-food ring: answer it and take the next slot
+    turn = reply(call_id, turn, "taken")
+    assert turn["ended"] is True, turn
+else:
+    raise AssertionError("no after-food dose call with the meal question rang")
+
+assert phrase_ids(turn) == ["dose_greet", "dose_meal_ask"], phrase_ids(turn)
+meal_ask = turn["say"][1]
+turn = reply(call_id, turn, "eaten")
+assert phrase_ids(turn) == ["dose_food_ask"] and ids(turn) == ["skip"], (phrase_ids(turn), ids(turn))
+turn = reply(call_id, turn, "skip")
+assert phrase_ids(turn) == ["dose_meds"] and "Dolo 650" in turn["say"][0]["text"], turn["say"]
+assert ids(turn) == ["taken", "not_yet"], ids(turn)
+turn = reply(call_id, turn, "taken")
+assert turn["ended"] is True and turn["say"][0]["text"] == "Thank you.", turn
+
+status, today = call("GET", "/api/doses/today")
+assert status == 200, f"/api/doses/today answered {status}"
+labels = [d["status_label"] for d in today["doses"]]
+assert "Confirmed by patient on call" in labels, labels
+
+if check_audio:
+    audio_url = meal_ask.get("audio_url") or ""
+    if audio_url.startswith("/audio/"):
+        with urllib.request.urlopen(base + audio_url, timeout=30) as resp:
+            assert resp.status == 200 and resp.headers.get_content_type() == "audio/mpeg", resp.headers
+        print("  dose meal question is committed Bulbul audio (audio/mpeg)")
+    else:
+        print("  dose audio not committed yet (the call falls back to the browser voice with captions)")
+
+status, recent = call("GET", "/api/calls/recent")
+assert status == 200, f"/api/calls/recent answered {status}"
+seen = [c["id"] for c in recent["calls"]]
+assert call_id in seen, seen
+if handoff:
+    with open(handoff, "w", encoding="utf-8") as out:
+        json.dump({"call_id": call_id, "recent": seen, "labels": labels}, out)
+print(f"  dose call {call_id} rang, Answer, meal question, Eaten, Skip, medicine line, Taken: Today's doses says Confirmed by patient on call")
+PY
+
+echo "restart the container (dose call confirmed, nothing waiting)"
+docker compose -p "$PROJECT" restart nadi
+docker compose -p "$PROJECT" up -d --wait
+
+python3 - "$BASE" "handoff=$HANDOFF" <<'PY'
+import json, sys, time, urllib.error, urllib.request
+
+base = sys.argv[1]
+handoff = next(a[len("handoff="):] for a in sys.argv[2:] if a.startswith("handoff="))
+before = json.load(open(handoff, encoding="utf-8"))
+
+
+def call(method, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status, json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as err:
+        return err.code, None
+
+
+status, today = call("GET", "/api/doses/today")
+assert status == 200, f"/api/doses/today answered {status}"
+labels = [d["status_label"] for d in today["doses"]]
+assert "Confirmed by patient on call" in labels, f"the confirmed dose was lost across the restart: {labels}"
+assert labels == before["labels"], f"Today's doses changed across the restart: {before['labels']} -> {labels}"
+
+status, phone = call("GET", "/api/phone/state")
+assert status == 200 and phone == {"call": None}, f"a call is ringing after the restart: {phone}"
+
+time.sleep(7)  # at least one 5 s scheduler tick
+status, recent = call("GET", "/api/calls/recent")
+assert status == 200, f"/api/calls/recent answered {status}"
+after = [c["id"] for c in recent["calls"]]
+assert after == before["recent"], f"a scheduler tick added a call after the restart: {before['recent']} -> {after}"
+
+status, ring = call("POST", "/api/demo/time-travel")
+assert status == 200 and ring["rang"] is True, f"Next slot did not ring after the restart: {status} {ring}"
+assert ring["call_id"] != before["call_id"] and ring["call_id"] not in before["recent"], (ring["call_id"], before)
+status, phone = call("GET", "/api/phone/state")
+assert status == 200 and phone["call"] and phone["call"]["id"] == ring["call_id"] and phone["call"]["state"] == "ringing", phone
+status, _ = call("POST", f"/api/calls/{ring['call_id']}/decline")
+assert status == 200, f"decline answered {status}"
+print(f"  after the restart: Today's doses unchanged, nothing rang, a tick added no call; Next slot rang call {ring['call_id']} (not {before['call_id']}); declined")
 PY
 
 echo "SMOKE OK"
