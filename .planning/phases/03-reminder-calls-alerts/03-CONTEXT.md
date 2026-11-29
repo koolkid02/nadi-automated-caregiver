@@ -1,0 +1,122 @@
+# Phase 3: Reminder Calls & Alerts - Context
+
+**Gathered:** 2026-11-29
+**Status:** Ready for planning
+**User instruction:** keep it **basic**. This phase gets the smallest build that makes the reminders real. Research is skipped.
+
+<domain>
+## Phase Boundary
+
+Once the Phase 2.1 setup call has saved the schedule, the patient never misses a dose without someone knowing:
+- At each saved dose time the simulated phone rings with a **dose call**.
+- "Taken" is recorded.
+- "Not yet" gets **one re-call after 15 min**.
+- A dose call and its re-call both ending without "taken" is a **missed slot**.
+- **Two missed slots in a row** raise **one** caregiver alert.
+- Warning words on any call get the **108 line** plus an alert.
+- "Stop calling me" stops all calls.
+- The dashboard shows **today's doses** and the **alerts**, which the caregiver can acknowledge.
+- Nothing is lost on restart, and no call rings twice.
+
+Requirements: CALL-07, CALL-08, CALL-10, CALL-11, ESC-01, ESC-02, SAFE-01, DASH-01, DASH-03, INFRA-04.
+
+Not in this phase:
+- Meal small-talk check-in, "which one? / repeat", and all of Ask Nadi. These are deferred to v2.
+- Real telephony.
+- The welcome or consent call. That is the Phase 2.1 setup call.
+- The deck and eval (Phase 4).
+
+</domain>
+
+<decisions>
+## Implementation Decisions
+
+### Dose calls
+- **D-01:** **One dose call per ring group.** A ring group is the saved schedule's (day, meal, phase) group: before-food rings at meal −30, after-food and food-independent ones at meal +30, bedtime at bedtime (02-CONTEXT D-05..D-08, D-17).
+  - The call names each medicine due, how many and the food relation, then asks "Have you taken them?"
+  - The wording is a fixed template in `data/phrases_{en,hi}.json`. The LLM never writes what the patient hears.
+- **D-02:** **Answers are kept basic.** "Taken" ("haan", "le li", "le liya", "yes", "done") is recorded as taken for every medicine in that call, and Nadi replies "Thank you."
+  - "Not yet" ("abhi nahi", "later") schedules one re-call 15 min later.
+  - Silence, no answer, decline or an unclear reply is **never** recorded as taken.
+  - After 2 unclear replies, tap buttons are offered: Taken / Not yet.
+  - Tap buttons are always available alongside the mic.
+  - Reuse the existing utterance parser and phrase lists. The LLM fallback stays off for dose calls (deterministic only) to keep this basic and safe.
+- **D-03:** **Missed slots and escalation.**
+  - A slot is missed when its dose call and its one re-call both end without "taken". A declined or unanswered dose call counts like "not yet": it gets the single re-call.
+  - Two consecutive missed slots produce exactly one alert per incident, reusing the `alerts` table from 02.1-03. The alert goes to the dashboard plus a simulated caregiver notification (the existing toast).
+  - The incident resets after the next "taken".
+- **D-04:** **Safety first on every reply.**
+  - Warning words (`data/warning_words.json`: breathing trouble, chest pain, swelling, bleeding, fainting, in en and hi) are checked **before** any other parsing on every dose-call reply and every setup-call reply.
+  - A match gets "Please see a doctor right now. If it is serious, call 108.", a caregiver alert and a dashboard flag.
+  - The dose is not recorded as taken because of it.
+- **D-05:** **"Stop calling me" / "band karo"** on any call stops all calls, notifies the caregiver, and ends the call. It reuses the 02.1-03 stop flag.
+
+### Scheduler and restart safety
+- **D-06:** **The existing single in-process 5 s tick places dose calls and re-calls.** Rings are computed from the saved schedule by `app/schedule/engine.py`, and nothing is persisted as an APScheduler job.
+  - A UNIQUE key per (patient, ring group, slot time, attempt) makes each call ring at most once, so restarts and time travel are idempotent (INFRA-04).
+  - `coalesce` and `misfire_grace_time` behave as in Phase 1.
+  - One uvicorn worker only.
+- **D-07:** **Time travel lands on the next dose or re-call** (Phase 1 D-10: "next event"), from the Demo controls panel built in 02.1-05.
+  - Reset clears call, adherence and alert records and keeps the profile and saved schedule (Phase 1 D-11, 02-CONTEXT discretion).
+
+### Dashboard
+- **D-08:** **"Today's doses" card.** Each saved ring group for today shows "confirmed by patient on call", pending, missed or no response. It never says "verified". It refreshes over SSE.
+- **D-09:** **"Alerts" card.** It lists missed-dose incidents, warning symptoms, opt-out and setup refusal (02.1-03), each with an **Acknowledge** button. An acknowledged alert stays listed as acknowledged.
+  - Gated by the caregiver-view consent the same way as Phase 1 PROF-03, except that the setup-refusal card stays as 02.1-03 built it.
+
+### Claude's Discretion
+- How the dose-call state is modelled: a call row of kind `dose` versus `recall`, and an adherence table.
+- Exact en and hi wording. Hindi is labelled "not native-reviewed". New fixed lines need Bulbul mp3s via `scripts/pregen_audio.py`; the developer approves this at the last plan's checkpoint.
+- Whether the Phase 1 "test call" at meal slots is retired once dose calls exist. Default: retire it from the tick once a confirmed schedule exists, keep it only when none exists.
+
+</decisions>
+
+<canonical_refs>
+## Canonical References
+
+**Downstream agents MUST read these before planning or implementing.**
+
+- `.planning/ROADMAP.md` § Phase 3: goal and 5 success criteria
+- `.planning/REQUIREMENTS.md`: CALL-07, CALL-08, CALL-10, CALL-11, ESC-01, ESC-02, SAFE-01, DASH-01, DASH-03, INFRA-04
+- `.planning/PROJECT.md`: core value "never miss a dose"; no free-form LLM output to patients; one worker
+- `.claude/CLAUDE.md`: APScheduler and SQLite rules
+- `.planning/phases/02.1-chat-setup/02.1-CONTEXT.md` and `02.1-0*-PLAN.md` / `-SUMMARY.md`: setup call, `setup_calls`, stop flag, `alerts` table, Demo controls, phone pane. Phase 3 builds on these. Plans 02.1-05..07 may still be executing, so read their PLAN files for the interfaces they will add.
+- `.planning/phases/02-setup-flow/02-CONTEXT.md`, `02-01-SUMMARY.md`, `02-06/02-07-SUMMARY.md`: schedule engine rings and groups, `active_medicines`, upcoming doses
+- `.planning/phases/01-skeleton-demo-mode/01-04-SUMMARY.md` and `01-07-SUMMARY.md`: tick, call orchestrator, turns, SSE bus, phone.js, provider registry
+
+</canonical_refs>
+
+<code_context>
+## Existing Code Insights
+
+- `app/calls/orchestrator.py` (tick, placement, `ACTIVE_TIMEOUT`, unique slot index), `turns.py`, `bus.py`; `app/calls/setup.py` (setup-call script pattern to mirror)
+- `app/schedule/engine.py` (`upcoming`, `ring_at`, groups); `app/rx/store.py` (`active_medicines`, `med_specs`)
+- `app/rx/utterance.py`, `data/lexicon.json`, `data/warning_words.json` (Phase 1 stub; check coverage)
+- `app/web/js/phone.js` (call card; its hold-to-talk guards are pinned by tests), `dashboard.js`, `upcoming.js`
+- Tests: `bash scripts/test.sh`, `scripts/smoke.sh`, `scripts/fresh_clone_smoke.sh`
+
+</code_context>
+
+<specifics>
+## Specific Ideas
+
+- Dose call: "It's time for your medicines: Dolo 650, one tablet, after breakfast. Have you taken them?"
+- Taken: "Thank you."
+- Not yet: "Okay, I'll call you again in 15 minutes."
+- Warning: "Please see a doctor right now. If it is serious, call 108."
+
+</specifics>
+
+<deferred>
+## Deferred Ideas
+
+- Meal small-talk, "which one? / repeat", Ask Nadi (v2)
+- LLM fallback on dose calls (kept deterministic for now)
+- Real telephony and SMS (v2)
+
+</deferred>
+
+---
+
+*Phase: 03-reminder-calls-alerts*
+*Context gathered: 2026-11-29*
