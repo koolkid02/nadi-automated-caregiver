@@ -23,9 +23,10 @@ import logging
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+from time import perf_counter
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.datastructures import UploadFile
@@ -33,9 +34,12 @@ from starlette.datastructures import UploadFile
 from app.api import rx, rx_upload
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.api.rx import MAX_ANSWER_CHARS, AnswerIn
+from app.api.rx_voice import keyterms_for
 from app.api.rx_edit import EditIn, VersionIn, add_turn, edit_turn, remove_turn
 from app.api.rx_upload import TYPED_LINE
+from app.calls.dose import find_warning
 from app.calls.orchestrator import end_call, expire_ringing
+from app.calls.safety import raise_warning
 from app.calls.setup import (
     SETUP_KIND,
     MEAL_TIME_SCHEMA,
@@ -49,6 +53,7 @@ from app.calls.setup import (
     current_turn,
     plan_message,
     propose_time_turn,
+    _says_stop,
 )
 from app.calls.turns import Say, TurnOut
 from app.db.connection import connect
@@ -881,10 +886,25 @@ def _voice_note_turn(
 
 
 @router.post("/api/calls/{call_id}/setup-voice", response_model=None)
-async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
+async def setup_voice(call_id: int, request: Request, response: Response) -> dict[str, Any]:
+    """The patient held the mic on the setup call (see _setup_voice). Every 200 response carries a Server-Timing header
+    with the speech-to-text and the total time in milliseconds, like dose-voice (D-P7): durations only, never a word."""
+    started = perf_counter()
+    timing = {"stt": 0.0}
+    result = await _setup_voice(call_id, request, timing)
+    total = (perf_counter() - started) * 1000
+    response.headers["Server-Timing"] = f"stt;dur={timing['stt']:.1f}, total;dur={total:.1f}"
+    return result
+
+
+async def _setup_voice(call_id: int, request: Request, timing: dict[str, float]) -> dict[str, Any]:
     """The patient held the mic on the setup call. The audio lives in memory only; the transcript is returned once as
     `heard` and is never written anywhere (T-02.1-16). With no key Nadi says plainly that voice is not available and
-    nothing changes. The guards and their order are those of the test call's reply-voice (T-02.1-15)."""
+    nothing changes. The guards and their order are those of the test call's reply-voice (T-02.1-15).
+
+    A warning word is checked first on every spoken reply (D-04, SAFE-01): the 108 line is said and the caregiver is
+    alerted, and then either the same question is asked again with nothing changed, or, when the same reply also asks to
+    stop calling, the call ends as Not now with the 108 line in front (D-P6)."""
     state = request.app.state
     if _declared_length(request) > MAX_BODY_BYTES:
         raise HTTPException(status_code=413, detail="Audio is larger than 2 MB.")
@@ -894,6 +914,8 @@ async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
     try:
         call, setup = _active_setup_call(request, conn, call_id)
         language = call["language"]
+        session, ctx, _patient = _setup_context(request, conn, setup["prescription_id"])
+        keyterms = keyterms_for(session, ctx)
         conn.commit()  # an expired ring is saved
     finally:
         conn.close()
@@ -922,9 +944,14 @@ async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
     heard: str | None = None
     unavailable = False
+    stt_started = perf_counter()
     try:
         transcript = await state.providers.stt.transcribe(
-            audio, file_name=f"rec.{ext}", content_type=mime, language_code=LANG_CODES[language]
+            audio,
+            file_name=f"rec.{ext}",
+            content_type=mime,
+            language_code=LANG_CODES[language],
+            keyterms=keyterms or None,
         )
         if transcript is None:
             unavailable = True  # no speech-to-text without a key: say so, never invent a transcript
@@ -933,6 +960,7 @@ async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
     except (SarvamError, ProviderUnavailable) as exc:
         log.warning("setup voice not transcribed status=%s", getattr(exc, "status", type(exc).__name__))
     finally:
+        timing["stt"] = (perf_counter() - stt_started) * 1000
         del audio  # in memory only; nothing was ever written
 
     if unavailable or heard is None or len(heard) > MAX_ANSWER_CHARS:
@@ -946,15 +974,40 @@ async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
             raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
         old = SetupState.model_validate_json(setup["state_json"])
         session, ctx, patient = _setup_context(request, conn, setup["prescription_id"])
+        warned = find_warning(heard, ctx.ref) is not None
+        if warned and not _says_stop(heard, ctx):
+            # A warning sign and nothing to act on: the 108 line, the caregiver's alert, and the same question once
+            # more. The setup state and its version do not change (D-04, SAFE-01).
+            now_iso = state.clock.now().isoformat(timespec="microseconds")
+            turn = current_turn(old, session, ctx)
+            turn = turn.model_copy(update={"say": [line("call_warning", old.lang, ctx), *turn.say]})
+            _call_turn_rows(conn, call_id, turn.say, "warning", None, now_iso, "stt")
+            events = raise_warning(conn, ctx.ref, patient, now_iso)
+            conn.commit()
+            for event_type, data in events:
+                state.bus.publish(event_type, data)
+            state.bus.publish("setup.changed", {"prescription_id": old.prescription_id})
+            out = _turn_out(call_id, turn, setup["version"])
+            await rx._voice(request, out.say)
+            return {**out.model_dump(), "heard": heard, "voice": "ok"}
         new, turn, may_ask_llm = apply_text(old, heard, session, ctx)
         if may_ask_llm and state.providers.llm.live:
             proposal = await _propose_meal_time(request, heard, old, patient, ctx)
             if proposal is not None:
                 new, turn = proposal
+        events = []
+        if warned:
+            # Warning and a stop phrase in one reply: the 108 line first, then the Not now ending (D-04, then D-P6).
+            # The alert is written in the same transaction as the end of the call, which commits it.
+            now_iso = state.clock.now().isoformat(timespec="microseconds")
+            turn = turn.model_copy(update={"say": [line("call_warning", old.lang, ctx), *turn.say]})
+            events = raise_warning(conn, ctx.ref, patient, now_iso)
         out = _apply_setup_step(
             request, conn, call_id, old, new, turn, expected_version, (_meaning_label(old, new), "stt", None),
             session, ctx, patient,
         )
+        for event_type, data in events:
+            state.bus.publish(event_type, data)
     finally:
         conn.close()
     await rx._voice(request, out.say)

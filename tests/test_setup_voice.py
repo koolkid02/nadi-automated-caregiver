@@ -83,7 +83,7 @@ def test_the_tracer_haan_and_four_spoken_times_reach_the_plan(rx_open, rx_env):
     assert option_ids(turn) == ["yes", "no", "not_now"]
     plan = next(text for text in say_texts(turn) if text.startswith("I'll call you"))
     assert "at 8:00 for Pan 40, before breakfast" in plan and "at 9:00 for Dolo 650, after breakfast" in plan
-    assert all(call["language_code"] == "en-IN" and call["keyterms"] is None for call in stt.calls)
+    assert all(call["language_code"] == "en-IN" and "Dolo 650" in call["keyterms"] for call in stt.calls)
 
     stt.texts.append("haan ji")
     done = speak(client, call_id, turn["version"]).json()
