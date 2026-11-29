@@ -27,7 +27,7 @@ def test_every_page_has_header_and_safe_title(client, path):
     assert "/static/js/app.js" in html
 
 
-@pytest.mark.parametrize("name", ["app", "header", "phone", "dashboard", "setup", "confirm", "voice_io", "upcoming", "upload"])
+@pytest.mark.parametrize("name", ["app", "header", "phone", "chat", "dashboard", "setup", "confirm", "voice_io", "upcoming", "upload"])
 def test_js_modules_are_served(client, name):
     res = client.get(f"/static/js/{name}.js")
     assert res.status_code == 200
@@ -128,3 +128,28 @@ def test_samples_module_starts_a_session_and_resumes_one(client):
     assert "/api/rx/sample/" in js and "/api/rx/active" in js
     assert "unlockAudio()" in js
     assert "Escape" in js and "overlay" in js
+
+
+# ---- the chat and the setup call on the phone (plan 02.1-02): pins on the served source ------------------------
+
+
+def test_chat_screen_is_text_only_and_rebuilds_from_the_server(client):
+    js = client.get("/static/js/chat.js").text
+    assert "innerHTML" not in js and "outerHTML" not in js and "insertAdjacentHTML" not in js
+    assert "export function mountChat" in js
+    assert "/api/chat/state" in js and "/api/chat/sample/" in js
+    assert "expected_version: chat.version" in js  # an answer quotes the version it saw
+    for event in ("setup.changed", "call.ended", "schedule.changed"):
+        assert event in js
+    assert "message.label" in js  # the hand-written fixture label stays on the sample
+
+
+def test_phone_mounts_the_chat_and_answers_a_setup_call_through_setup_reply(client):
+    js = client.get("/static/js/phone.js").text
+    assert "mountChat(" in js and "/setup-reply" in js
+    assert "expected_version: turn.version" in js and "option_id: option.id" in js
+    assert "Nadi is calling to set up your medicines" in js
+    assert "innerHTML" not in js
+    # The mic is not drawn for the setup call yet (plan 02.1-06): its own renderer has no wireMic.
+    setup = js[js.index("async function renderActiveSetup") : js.index("async function onSetupReply")]
+    assert "wireMic" not in setup and "canRecord" not in setup
