@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Reminder Calls & Alerts
-status: executing
-stopped_at: Completed 03-08-PLAN.md
-last_updated: "2026-11-29T19:58:05.388Z"
+status: verifying
+stopped_at: Completed 03.1-01-PLAN.md
+last_updated: "2026-11-29T20:10:16.205Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: 4096ee88b8395ff3ea9112db645c99a85e8c63dd
+state_head: 3fb8da213b7100cf91284a7da84b370bee4fe86a
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 37
-  completed_plans: 34
+  completed_plans: 35
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 03 (Reminder Calls & Alerts) — EXECUTING
 Plan: 8 of 8
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-29 — Phase 03 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -99,6 +99,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P05 | one session | 3 tasks | 15 files |
 | Phase 03 P06 | 1 session | 2 tasks | 4 files |
 | Phase 03 P08 | n/a | 3 tasks | 11 files |
+| Phase 03.1 P01 | n/a | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -182,6 +183,7 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-06: setup-call warning re-asks the same question with setup state and version unchanged; with a stop phrase it ends as Not now with the 108 line in front
 - [Phase 03]: 03-06: /reply and /reply-voice refuse non-test calls with 409 (WR-04 fixed); setup-reply no_speech is the unclear path
 - [Phase 03]: 03-08: dose-call Bulbul audio committed (tracked mp3s 206 -> 301); greeting 'Namaste {name}' stays browser-voice/caption only
+- [Phase 03.1]: Patient thread keeps only sender and doubt lines of the 02.1 chat; all else is fixed patient-voiced app_ templates; state reads never call live TTS
 
 ### Pending Todos
 
@@ -210,6 +212,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T19:58:05.023Z
-Stopped at: Completed 03-08-PLAN.md
+Last session: 2026-11-29T20:10:15.890Z
+Stopped at: Completed 03.1-01-PLAN.md
 Resume file: None

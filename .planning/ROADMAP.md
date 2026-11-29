@@ -171,10 +171,10 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. The setup call and every dose call ring as a full-screen WhatsApp-style incoming call in the same app; after a call, a one-line summary bubble appears in the chat
   4. After the schedule is saved, the chat shows a short plan summary, and the patient can ask questions; Nadi answers only within the saved plan (strongly prompted LLM with checks, fixed fallback line otherwise; no key: fixed answers)
   5. Large text and buttons, works at 375 px; the caregiver dashboard stays a separate page
-**Plans:** 3 plans in 3 waves (sequential: every plan after 01 extends the patient screen the one before built)
+**Plans:** 1/3 plans executed in 3 waves (sequential: every plan after 01 extends the patient screen the one before built)
 
 **Wave 1**
-- [ ] 03.1-01-PLAN.md — Tracer: /app opens with Nadi's greeting by name; sample or camera photo; doubts as big taps; each Nadi bubble spoken; the setup call as a full-screen incoming call (wave 1)
+- [x] 03.1-01-PLAN.md — Tracer: /app opens with Nadi's greeting by name; sample or camera photo; doubts as big taps; each Nadi bubble spoken; the setup call as a full-screen incoming call (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 03.1-02-PLAN.md — Dose calls on the same full-screen call, one-line call summaries, plan summary and invite, collapsed Demo menu (wave 2)
