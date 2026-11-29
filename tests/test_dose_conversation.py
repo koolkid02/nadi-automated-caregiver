@@ -15,6 +15,7 @@ from app.refdata.loader import get_reference_data
 from tests.test_dose_flow import agree_setup, dose_reply, next_slot, rows, said
 from tests.test_dose_tick import slot, when
 from tests.test_setup_flow import open_chat_client
+from tests.test_setup_voice import AUDIO, ScriptedSTT, use_stt
 
 
 def answer(client, call_id: int) -> dict:
@@ -366,3 +367,228 @@ def test_every_conversation_phrase_exists_in_both_languages_with_the_same_slots(
     ):
         assert phrase_id in other, phrase_id
         assert set(re.findall(r"\{(\w+)\}", en[phrase_id])) == set(re.findall(r"\{(\w+)\}", other[phrase_id])), phrase_id
+
+
+# -- spoken answers: the meal reading, repeat and which one (Task 2) ---------------------------------------------------
+
+
+def voice(client, call_id: int, turn: dict):
+    return client.post(
+        f"/api/calls/{call_id}/dose-voice", files=AUDIO, data={"expected_version": str(turn["version"])}
+    )
+
+
+def spoke(client, call_id: int, turn: dict) -> dict:
+    res = voice(client, call_id, turn)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def patient_rows(client, call_id: int) -> list[dict]:
+    return rows(client, f"SELECT intent, intent_source, text FROM call_turns WHERE call_id = {call_id} AND speaker = 'patient' ORDER BY seq")
+
+
+EATEN = ["haan", "yes", "kha liya", "kha li", "had it", "I ate", "ho gaya", "हाँ", "खा लिया", "haan ji", "I had it"]
+NOT_EATEN = ["nahi", "abhi nahi", "not yet", "no", "baad mein", "नहीं", "अभी नहीं", "I have not eaten", "nahi khaya"]
+UNCLEAR_MEAL = ["ok", "haan lekin", "le li", "", "   ", "hmm", "theek hai", "what"]
+
+
+@pytest.mark.parametrize("text", EATEN)
+def test_meal_meaning_eaten(text):
+    assert dose.meal_meaning(text, REF) == "eaten"
+
+
+@pytest.mark.parametrize("text", NOT_EATEN)
+def test_meal_meaning_not_eaten(text):
+    assert dose.meal_meaning(text, REF) == "not_eaten"
+
+
+@pytest.mark.parametrize("text", UNCLEAR_MEAL)
+def test_meal_meaning_unclear(text):
+    assert dose.meal_meaning(text, REF) == "unclear"
+
+
+@pytest.mark.parametrize("text", ["repeat", "phir se", "dobara", "kya bola", "what did you say", "say again", "फिर से", "क्या बोला", "haan, phir se"])
+def test_wants_repeat_true(text):
+    assert dose.wants_repeat(text, REF) is True
+
+
+@pytest.mark.parametrize("text", ["call me again later", "abhi nahi, phir se call karna", "haan", "", "Dolo kya hai"])
+def test_wants_repeat_false(text):
+    assert dose.wants_repeat(text, REF) is False
+
+
+def test_which_one_reads_a_question_and_a_medicine_name():
+    two = (item("Dolo 650"), item("Pan 40", food="AC", brand="Pan 40"))
+    assert dose.which_one("Dolo kya hai", list(two), REF) == 0
+    assert dose.which_one("what is pan", list(two), REF) == 1
+    assert dose.which_one("kaun si", list(two), REF) == "all"
+    assert dose.which_one("which one", list(two), REF) == "all"
+    assert dose.which_one("Dolo", list(two), REF) == 0  # only a name and nothing else
+    assert dose.which_one("Pan please", list(two), REF) == 1
+    assert dose.which_one("haan", list(two), REF) is None
+    assert dose.which_one("Dolo le li", list(two), REF) is None  # a name inside a taken reply is not a question
+    assert dose.which_one("", list(two), REF) is None
+
+
+def test_at_the_meal_question_haan_goes_to_the_food_question_and_never_records_taken(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("haan"))
+    call_id, turn = ring_dinner(client)
+    done = spoke(client, call_id, turn)
+    assert done["ended"] is False and phrases(done) == ["dose_food_ask"] and ids(done) == ["skip"] and done["heard"] == "haan"
+    assert slot(client)["status"] == "calling"
+    assert [(p["intent"], p["intent_source"], p["text"]) for p in patient_rows(client, call_id)] == [("eaten", "stt", None)]
+
+
+def test_at_the_meal_question_abhi_nahi_ends_the_call_with_the_call_back_line(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("abhi nahi"))
+    call_id, turn = ring_dinner(client)
+    done = spoke(client, call_id, turn)
+    assert done["ended"] is True and phrases(done) == ["dose_not_eaten"]
+    assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "not_eaten"
+    assert slot(client)["status"] == "waiting"
+
+
+def test_at_the_food_question_any_words_get_the_warm_line_and_then_the_medicines(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("haan", "dal chawal"))
+    call_id, turn = ring_dinner(client)
+    food = spoke(client, call_id, turn)
+    done = spoke(client, call_id, food)
+    assert phrases(done) == ["dose_food_reply", "dose_meds"] and ids(done) == ["taken", "not_yet"]
+    assert [p["intent"] for p in patient_rows(client, call_id)] == ["eaten", "food"]
+    assert all(p["text"] is None for p in patient_rows(client, call_id))
+
+
+def test_an_empty_transcript_at_the_food_question_goes_straight_on_and_is_never_asked_again(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("haan", ""))
+    call_id, turn = ring_dinner(client)
+    food = spoke(client, call_id, turn)
+    done = spoke(client, call_id, food)
+    assert phrases(done) == ["dose_meds"] and ids(done) == ["taken", "not_yet"] and done["heard"] is None
+    assert [(p["intent"], p["intent_source"]) for p in patient_rows(client, call_id)] == [("eaten", "stt"), ("no_speech", "silence")]
+
+
+def test_an_empty_transcript_at_the_meal_and_medicine_questions_keeps_the_voice_failed_line(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("", ""))
+    call_id, turn = ring_dinner(client)
+    first = spoke(client, call_id, turn)
+    assert first["voice"] == "failed" and ids(first) == ["eaten", "not_eaten"] and first["version"] == turn["version"]
+    meds = tap(client, call_id, tap(client, call_id, turn, "eaten"), "skip")
+    second = spoke(client, call_id, meds)
+    assert second["voice"] == "failed" and ids(second) == ["taken", "not_yet"] and second["version"] == meds["version"]
+    assert slot(client)["status"] == "calling"
+
+
+def test_two_unclear_spoken_replies_at_the_meal_question_go_on_to_the_medicines(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("theek hai", "ok"))
+    call_id, turn = ring_dinner(client)
+    first = spoke(client, call_id, turn)
+    assert phrases(first) == ["dose_meal_ask_again"] and ids(first) == ["eaten", "not_eaten"]
+    second = spoke(client, call_id, first)
+    assert phrases(second) == ["dose_meds"] and ids(second) == ["taken", "not_yet"]
+    assert slot(client)["status"] == "calling"
+
+
+def test_phir_se_at_the_medicine_question_says_the_same_lines_and_changes_nothing_else(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("okay wait", "phir se", "phir se"))
+    call_id, turn = ring_dinner(client)
+    meds = tap(client, call_id, tap(client, call_id, turn, "eaten"), "skip")
+    asked = spoke(client, call_id, meds)  # unclear: count 1
+    assert phrases(asked) == ["dose_ask_again"]
+    again = spoke(client, call_id, asked)
+    assert again["version"] == asked["version"] + 1 and again["ended"] is False
+    assert phrases(again) == phrases(asked) and said(again) == said(asked)
+    assert ids(again) == ["taken", "not_yet"]
+    third = spoke(client, call_id, again)
+    assert phrases(third) == phrases(asked)  # the unclear count is still 1: no tap hint appeared
+    assert [p["intent"] for p in patient_rows(client, call_id)][-3:] == ["unclear", "repeat", "repeat"]
+    assert slot(client)["status"] == "calling"
+
+
+def test_repeat_at_the_meal_question_says_the_greeting_and_question_again(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("dobara"))
+    call_id, turn = ring_dinner(client)
+    again = spoke(client, call_id, turn)
+    assert phrases(again) == ["dose_greet", "dose_meal_ask"] and ids(again) == ["eaten", "not_eaten"]
+    assert again["version"] == turn["version"] + 1
+
+
+def test_dolo_kya_hai_names_the_brand_the_generic_and_the_purpose_then_asks_the_question_again(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("Dolo kya hai"))
+    call_id, turn = ring_dinner(client)
+    meds = tap(client, call_id, tap(client, call_id, turn, "eaten"), "skip")
+    use_stt(client, ScriptedSTT("Dolo kya hai"))
+    res = spoke(client, call_id, meds)
+    assert phrases(res) == ["dose_about", "setup_purpose", "dose_ask_again"]
+    assert [line["text"] for line in res["say"]][:2] == ["Dolo 650 is paracetamol 650 mg.", "It is for fever or pain."]
+    assert "tablet" not in said(res).replace("Have you taken your medicines", "")  # no appearance is described
+    last = patient_rows(client, call_id)[-1]
+    assert (last["intent"], last["intent_source"], last["text"]) == ("which_one:0", "stt", None)
+    assert slot(client)["status"] == "calling"
+
+
+def test_kaun_si_with_two_medicines_explains_both_and_stores_which_one_all(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("kaun si"))
+    agree_setup(client)
+    # The printed sample has no group with two medicines, so the call's slot snapshot is rewritten to hold two.
+    call_id = ring_two_item_call(client)
+    turn = answer(client, call_id)
+    res = spoke(client, call_id, turn)
+    assert phrases(res).count("dose_about") == 2 and phrases(res)[-1] == "dose_meal_ask"
+    assert patient_rows(client, call_id)[-1]["intent"] == "which_one:all"
+
+
+def ring_two_item_call(client) -> int:
+    """The 21:00 dinner call whose slot snapshot is rewritten to hold two medicines (Dolo 650 and Pan 40)."""
+    ring = next_slot(client)
+    assert ring["rang"] is True
+    import json
+
+    items = json.loads(rows(client, "SELECT items_json FROM dose_slots")[0]["items_json"])
+    items.append({**items[0], "name": "Pan 40", "matched_brand": "Pan 40", "food": "AC"})
+    from app.db.connection import connect
+
+    conn = connect(client.app.state.settings.db_path)
+    try:
+        conn.execute("UPDATE dose_slots SET items_json = ?", (json.dumps(items),))
+        conn.commit()
+    finally:
+        conn.close()
+    return ring["call_id"]
+
+
+def test_the_order_is_warning_then_stop_then_repeat_and_which_one_then_the_meaning(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("seene mein dard, phir se"))
+    call_id, turn = ring_dinner(client)
+    warned = spoke(client, call_id, turn)
+    assert warned["ended"] is True and phrases(warned) == ["call_warning"]
+    assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "warning"
+
+
+def test_band_karo_kaun_si_is_a_stop_and_haan_phir_se_is_a_repeat(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("band karo, kaun si"))
+    call_id, turn = ring_dinner(client)
+    stopped = spoke(client, call_id, turn)
+    assert stopped["ended"] is True and phrases(stopped) == ["setup_refused"]
+    assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "stopped"
+
+
+def test_haan_phir_se_at_the_meal_question_is_a_repeat_not_eaten(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("haan, phir se"))
+    call_id, turn = ring_dinner(client)
+    res = spoke(client, call_id, turn)
+    assert phrases(res) == ["dose_greet", "dose_meal_ask"] and ids(res) == ["eaten", "not_eaten"]
+    assert patient_rows(client, call_id)[-1]["intent"] == "repeat"

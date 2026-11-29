@@ -41,7 +41,7 @@ def test_real_data_loads():
     assert set(ref.intents) == {"en", "hi"}
     assert set(ref.intents["en"]) == set(ref.intents["hi"]) == {
         "ack", "yes", "no", "taken", "not_yet", "repeat", "which_one", "stop_calls",
-        "remove", "keep", "ongoing", "change",
+        "remove", "keep", "ongoing", "change", "eaten", "not_eaten",
     }
     assert set(ref.warning_words["categories"]) >= {"breathing", "chest_pain"}
 
