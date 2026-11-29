@@ -55,7 +55,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [x] **SETUP-02**: Only doubtful items (low confidence, unmatched, sound-alike, missing duration, unsupported) are asked to the sender in the chat, one at a time, as one-tap quick replies a bare "yes" cannot pass; confident items are not read out
 - [x] **SETUP-03**: Nadi then calls the patient for setup: it says it is an automated assistant set up by the family, asks for agreement before naming any medicine, and asks the patient's meal times (voice, or tap a suggested time)
 - [x] **SETUP-04**: On the setup call Nadi explains each medicine in plain words (when, how many, before/after food, a safe purpose) and tells the call plan grouped by call time; the same plan is sent to the chat as one message
-- [x] **SETUP-05**: The patient's "yes" on the setup call (or a tap) confirms the plan, saves the schedule as active and deletes the photo; "no" stops all calls and notifies the caregiver. *(The dose calls that ring from this schedule are Phase 3, CALL-07; until then Nadi must not say reminders have started.)*
+- [x] **SETUP-05**: The patient's "yes" on the setup call (or a tap) confirms the plan, saves the schedule as active and deletes the photo; "no" stops all calls and notifies the caregiver. *(2026-11-29, 03-CONTEXT D-P6: for the demo a setup "no" is treated like "Not now" — nothing saved, "Call again" offered, no stop flag or refusal alert; stopping calls is by "stop calling me" on dose calls, CALL-11.)* *(The dose calls that ring from this schedule are Phase 3, CALL-07; until then Nadi must not say reminders have started.)*
 - [x] **SETUP-06**: Time travel is shown only inside a clearly labelled "Demo controls" panel, never as a product control
 
 ### Calls

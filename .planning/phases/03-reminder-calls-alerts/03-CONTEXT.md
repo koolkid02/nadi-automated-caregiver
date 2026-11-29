@@ -148,3 +148,11 @@ Ring times do not change (D-05). The conversation lives inside the existing dose
 - **"Which one?" / a medicine name** (kaun si, which one, "Dolo kya hai") at any turn gets brand + generic + the safe purpose from setup (sensitive / multi-use → "as advised by your doctor"), then the current question again. No tablet appearance (not in the data).
 - Order of checks on every patient turn stays safety-first: warning words → stop → repeat / which one → the turn's own meaning.
 - Taps: the call card shows tap buttons for the current question (Eaten / Not yet at the meal question; Taken / Not yet at the medicine question).
+
+## D-P6 Remove the setup refusal for the demo (29 Nov, user decision)
+
+- A plain "No" (spoken, typed or tapped) at the setup call's agreement or plan question is treated exactly like "Not now": the call ends politely, nothing is saved, the prescription stays where it was, and the chat offers "Call again". 
+- Removed: the `setup_refused` stop-all-calls flag set by the setup call, the `setup_refused` caregiver alert, and the dashboard "said no" setup card / "Calls are stopped" notice coming from the setup call. This supersedes the D-09 setup-refusal carve-out (there is no setup-refusal alert left to show), and resolves plan-checker blocker 1.
+- Kept: "stop calling me" / "band karo" on dose and test calls (CALL-11): stops all calls, caregiver notified; its `stop_calls` alert is always visible like warnings (D-P1 extended), so the caregiver always sees a stop.
+- "Stop calling me" said on the setup call also maps to Not now (no stop flag), since the patient has no schedule yet.
+- Existing 02.1 tests that pin the refusal path are rewritten to the Not-now behaviour; the CR-01 plain-refusal parsing stays (it now selects Not now instead of a stop).
