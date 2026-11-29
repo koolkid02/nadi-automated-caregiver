@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Request
 
+from app.calls import dose_store
 from app.calls.orchestrator import next_event_after, tick
 from app.clock import format_ist, format_offset
 from app.db.connection import connect
@@ -69,7 +70,8 @@ async def time_travel(request: Request) -> dict:
 
 @router.post("/api/demo/reset")
 async def reset_demo(request: Request) -> dict:
-    """Clock back to real time, demo call records, alerts and the stopped-calls flag cleared; the profile is kept (D-11)."""
+    """Clock back to real time; call records, dose slots, alerts and the stopped-calls flag cleared. The profile and the saved
+    medicines are kept (D-07, D-11), so the demo can be rerun from the first dose."""
     state = request.app.state
     state.clock.reset()
     conn = connect(state.settings.db_path)
@@ -77,6 +79,7 @@ async def reset_demo(request: Request) -> dict:
         conn.execute("DELETE FROM call_turns")
         conn.execute("DELETE FROM calls")
         conn.execute("DELETE FROM alerts")
+        dose_store.clear(conn)
         clear_calls_stopped(conn)  # the demo can be rerun after a No; the profile and saved schedules are kept
         conn.commit()
     finally:

@@ -80,6 +80,9 @@ def end_call(conn: sqlite3.Connection, call_id: int, outcome: str, now: datetime
 def expire_ringing(conn: sqlite3.Connection, bus: EventBus, now: datetime) -> list[int]:
     """End calls that rang too long (no_answer) or were answered and then abandoned.
 
+    An answered call is abandoned ACTIVE_TIMEOUT after its last turn, not after it was answered (review WR-03), for every
+    call kind: a patient still talking never loses the call, a stuck one still frees the line.
+
     Publishes call.ended for each after the commit. Returns the ended call ids.
     """
     ringing_cutoff = _iso(now - RING_TIMEOUT)
@@ -87,7 +90,8 @@ def expire_ringing(conn: sqlite3.Connection, bus: EventBus, now: datetime) -> li
     ended: list[tuple[int, str]] = []
     rows = conn.execute(
         "SELECT id, state FROM calls WHERE "
-        "(state = 'ringing' AND created_at < ?) OR (state = 'active' AND answered_at < ?)",
+        "(state = 'ringing' AND created_at < ?) OR (state = 'active' AND "
+        "COALESCE((SELECT MAX(created_at) FROM call_turns WHERE call_id = calls.id), answered_at) < ?)",
         (ringing_cutoff, active_cutoff),
     ).fetchall()
     for row in rows:

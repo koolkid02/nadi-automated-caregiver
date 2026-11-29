@@ -305,14 +305,20 @@ async def decline_call(call_id: int, request: Request) -> dict:
     try:
         _expire(request, conn)
         _call_row(conn, call_id)
-        changed = end_call(conn, call_id, "declined", state.clock.now(), ("ringing",))
+        now = state.clock.now()
+        changed = end_call(conn, call_id, "declined", now, ("ringing",))
         if not changed:
             conn.rollback()
             raise HTTPException(status_code=409, detail="call is no longer ringing")
+        # A declined dose call counts like Not yet: its slot moves on in the same transaction (the tick would do it
+        # within 5 s, but the dashboard and the Next slot button should not have to wait for it).
+        events = dose_store.settle(conn, now, _ref(request))
         conn.commit()
     finally:
         conn.close()
     state.bus.publish("call.ended", {"call_id": call_id, "outcome": "declined"})
+    for event_type, data in events:
+        state.bus.publish(event_type, data)
     return {"call_id": call_id, "outcome": "declined"}
 
 

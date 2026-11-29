@@ -17,9 +17,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.calls import dose
-from app.calls.slots import DEFAULT_MEAL_TIMES, MEAL_LABELS, SLOT_GRACE, Slot
+from app.calls.slots import ACTIVE_TIMEOUT, DEFAULT_MEAL_TIMES, MEAL_LABELS, RING_TIMEOUT, SLOT_GRACE, Slot
 from app.calls.turns import TurnOut
-from app.db.repo import get_patient
+from app.db.repo import calls_stopped, get_patient
 from app.refdata.loader import ReferenceData
 from app.rx import store
 from app.schedule.engine import RingGroup, group_rings, rings_between
@@ -81,9 +81,15 @@ def _new_groups(conn, now_from, now_to, rows, specs, meals) -> list[RingGroup]:
 def due(conn: sqlite3.Connection, now: datetime, rows: list[dict[str, Any]], specs, meals: dict[str, str]) -> DueItem | None:
     """The earliest due item, or None.
 
-    A new group is due for SLOT_GRACE after its ring time (so a restart never rings an old one).
+    A new group is due for SLOT_GRACE after its ring time (so a restart never rings an old one), and a waiting slot's
+    re-call for SLOT_GRACE after recall_at. The earliest due instant wins; a re-call wins a tie.
     """
     candidates: list[DueItem] = []
+    # A waiting slot is due for its re-call from recall_at for SLOT_GRACE; after that settle() finishes it (never rung late).
+    for waiting in conn.execute("SELECT id, recall_at FROM dose_slots WHERE status = 'waiting'").fetchall():
+        recall_at = _parse(waiting["recall_at"])
+        if recall_at <= now and now - recall_at <= SLOT_GRACE:
+            candidates.append(DueItem(2, recall_at, slot_id=waiting["id"]))
     rows_by_id = {str(row["id"]): row for row in rows}
     for group in _new_groups(conn, now - SLOT_GRACE, now + timedelta(microseconds=1), rows, specs, meals):
         candidates.append(DueItem(1, group.at, group=group, items=tuple(dose.items_for_group(group, rows_by_id))))
@@ -98,6 +104,13 @@ def place(conn: sqlite3.Connection, item: DueItem, patient: dict[str, Any], now:
     tick, time travel or a restart never ring the same attempt twice. Dose calls store slot_at NULL so two groups at the
     same instant never collide on ux_calls_slot.
     """
+    if item.attempt == 2:
+        # Guarded UPDATE: rowcount 1 means this tick owns the re-call (a second writer finds the slot already 'calling').
+        cur = conn.execute("UPDATE dose_slots SET status = 'calling' WHERE id = ? AND status = 'waiting'", (item.slot_id,))
+        if cur.rowcount != 1:
+            return None
+        slot = conn.execute("SELECT meal, phase FROM dose_slots WHERE id = ?", (item.slot_id,)).fetchone()
+        return _insert_call(conn, item.slot_id, 2, dose.slot_label(slot["meal"], slot["phase"]), patient, now)
     assert item.group is not None
     group = item.group
     cur = conn.execute(
@@ -150,8 +163,25 @@ def _newest_call(conn: sqlite3.Connection, slot_id: int) -> sqlite3.Row | None:
     ).fetchone()
 
 
+def _miss_kind(conn: sqlite3.Connection, slot_id: int) -> str:
+    """no_response when nobody ever replied on either call (no answer, declined, abandoned), else missed."""
+    spoke = conn.execute(
+        "SELECT 1 FROM call_turns t JOIN calls c ON c.id = t.call_id "
+        "WHERE c.kind = 'dose' AND c.group_id = ? AND t.speaker = 'patient' LIMIT 1",
+        (slot_id,),
+    ).fetchone()
+    return "missed" if spoke else "no_response"
+
+
 def settle(conn: sqlite3.Connection, now: datetime, ref: ReferenceData) -> list[Event]:
-    """Move slots forward from what the calls table says. Idempotent; returns events to publish AFTER the caller commits."""
+    """Move slots forward from what the calls table says. Idempotent; returns events to publish AFTER the caller commits.
+
+    (a) A slot whose newest dose call ended: taken -> taken, stopped -> stopped; any other outcome (not_yet, declined,
+    no_answer, abandoned, a future warning) -> waiting with the one re-call RECALL_AFTER after that call ended, or
+    missed / no_response when it was the re-call (D-03, D-P2).
+    (b) A waiting slot whose re-call window passed is finished, never rung late.
+    (c) While calls are stopped, a waiting slot becomes stopped.
+    """
     events: list[Event] = []
     for slot in conn.execute("SELECT * FROM dose_slots WHERE status = 'calling'").fetchall():
         call = _newest_call(conn, slot["id"])
@@ -160,6 +190,22 @@ def settle(conn: sqlite3.Connection, now: datetime, ref: ReferenceData) -> list[
         if call["outcome"] == "taken":
             events += _finish(conn, slot, "taken", now, ref)
         elif call["outcome"] == "stopped":
+            events += _finish(conn, slot, "stopped", now, ref)
+        elif call["attempt_no"] == 1:
+            recall_at = _parse(call["ended_at"]) + RECALL_AFTER
+            cur = conn.execute(
+                "UPDATE dose_slots SET status = 'waiting', recall_at = ? WHERE id = ? AND status = 'calling'",
+                (_iso(recall_at), slot["id"]),
+            )
+            if cur.rowcount == 1:
+                events.append(("dose.changed", {"slot_id": slot["id"], "status": "waiting"}))
+        else:
+            events += _finish(conn, slot, _miss_kind(conn, slot["id"]), now, ref)
+    for slot in conn.execute("SELECT * FROM dose_slots WHERE status = 'waiting'").fetchall():
+        if _parse(slot["recall_at"]) + SLOT_GRACE < now:
+            events += _finish(conn, slot, _miss_kind(conn, slot["id"]), now, ref)
+    if calls_stopped(conn) is not None:
+        for slot in conn.execute("SELECT * FROM dose_slots WHERE status = 'waiting'").fetchall():
             events += _finish(conn, slot, "stopped", now, ref)
     return events
 
@@ -196,17 +242,37 @@ def meal_times(patient: dict[str, Any] | None) -> dict[str, str]:
 
 
 def next_event(conn: sqlite3.Connection, now: datetime) -> Slot | None:
-    """The earliest dose event strictly after `now`, for the Next slot button; None means fall back to the meal slots."""
-    meals = meal_times(get_patient(conn))
+    """The earliest dose event strictly after `now`, for the Next slot button; None means fall back to the meal slots.
+
+    (a) the next ring group of the saved schedule, (b) a waiting slot's re-call (also a slot whose first call has ended but
+    that settle has not moved yet), (c) the timeout of a dose call that is ringing or active. Without (b) and (c) pressing
+    Next slot would jump hours ahead and the re-call would be lost to its window (Pitfall 2).
+    """
+    found: list[Slot] = []
     rows = store.active_medicines(conn, 1)
     specs = store.med_specs(rows)
-    if not specs:
-        return None
-    groups = _new_groups(conn, now + timedelta(microseconds=1), now + timedelta(days=3), rows, specs, meals)
-    if not groups:
-        return None
-    first = groups[0]
-    return Slot(dose.slot_label(first.meal, first.phase), first.at)
+    if specs:
+        meals = meal_times(get_patient(conn))
+        groups = _new_groups(conn, now + timedelta(microseconds=1), now + timedelta(days=3), rows, specs, meals)
+        if groups:
+            found.append(Slot(dose.slot_label(groups[0].meal, groups[0].phase), groups[0].at))
+    for waiting in conn.execute("SELECT recall_at FROM dose_slots WHERE status = 'waiting'").fetchall():
+        found.append(Slot("re-call", _parse(waiting["recall_at"])))
+    for calling in conn.execute("SELECT id FROM dose_slots WHERE status = 'calling'").fetchall():
+        call = _newest_call(conn, calling["id"])
+        if call is not None and call["state"] == "ended" and call["attempt_no"] == 1 and call["outcome"] not in ("taken", "stopped"):
+            found.append(Slot("re-call", _parse(call["ended_at"]) + RECALL_AFTER))
+    for call in conn.execute(
+        "SELECT state, created_at, "
+        "COALESCE((SELECT MAX(created_at) FROM call_turns WHERE call_id = calls.id), answered_at) AS last_activity "
+        "FROM calls WHERE kind = 'dose' AND state IN ('ringing', 'active')"
+    ).fetchall():
+        if call["state"] == "ringing":
+            found.append(Slot("missed call", _parse(call["created_at"]) + RING_TIMEOUT))
+        else:
+            found.append(Slot("call timeout", _parse(call["last_activity"]) + ACTIVE_TIMEOUT))
+    later = [slot for slot in found if slot.at > now]
+    return min(later, key=lambda slot: slot.at) if later else None
 
 
 def clear(conn: sqlite3.Connection) -> None:
