@@ -156,3 +156,16 @@ Ring times do not change (D-05). The conversation lives inside the existing dose
 - Kept: "stop calling me" / "band karo" on dose and test calls (CALL-11): stops all calls, caregiver notified; its `stop_calls` alert is always visible like warnings (D-P1 extended), so the caregiver always sees a stop.
 - "Stop calling me" said on the setup call also maps to Not now (no stop flag), since the patient has no schedule yet.
 - Existing 02.1 tests that pin the refusal path are rewritten to the Not-now behaviour; the CR-01 plain-refusal parsing stays (it now selects Not now instead of a stop).
+
+## D-P7 Hands-free, low-latency voice-agent loop on calls (29 Nov, user decision)
+
+Goal: the simulated call feels like a real voice agent for the demo — quick, hands-free turn-taking. Architecture stays STT → understand → TTS with **the LLM in an understanding role only**:
+
+- **Auto-listen:** when Nadi's line finishes playing, the phone starts recording automatically (no hold). Applies to dose calls (incl. the D-P5 conversation) and the setup call.
+- **End-of-speech detection in the browser:** stop recording after ~0.6–0.8 s of silence (Web Audio energy threshold / simple VAD), plus a hard cap (existing 15 s) and a no-speech timeout (e.g. 6–8 s → treated as silence/unclear per the existing rules, never a yes). Then upload immediately.
+- **STT:** Saaras v4 REST as today (`keyterms` = the patient's brand names). No streaming websocket in this phase.
+- **Understanding:** the deterministic parsers first (dose.py / setup parsers); sarvam-105b fallback only when they return unclear and a key exists, choosing from a closed enum of meanings, reasoning off, behind the PII scrubber. Never generates patient-facing text.
+- **Reply:** a fixed template played from cached / pre-generated Bulbul mp3 (instant); browser voice + captions fallback when no mp3.
+- **Fallbacks stay:** the hold-to-talk mic button and the tap buttons remain; a "Mic off" state if permission is denied; the typed fallback stays.
+- **Latency:** measure and log per-turn timings (end-of-speech → STT done → reply start) in the browser console / a debug line in Demo controls; target ~1–2 s with a key, unverified until measured live. Do not claim a number in the deck unless measured.
+- Real telephony / Sarvam Samvaad stays roadmap (behind `TelephonyProvider`); not in this phase.
