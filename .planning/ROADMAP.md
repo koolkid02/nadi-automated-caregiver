@@ -103,7 +103,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Nadi then calls the patient: discloses it is an automated assistant set up by the family and asks agreement before naming any medicine ("no" stops all calls and notifies the caregiver), then asks breakfast, lunch, dinner and bedtime by voice or tap
   4. On the call Nadi explains each medicine in plain words and tells the plan grouped by call time (e.g. "I'll call you at 7:30 for Pan 40, before breakfast, and at 8:30 for Dolo 650, after breakfast"); the same plan appears in the chat as one message
   5. The patient's "yes" saves the schedule, deletes the photo and shows upcoming doses; nothing is guessed or defaulted to daily; time travel lives only in a labelled "Demo controls" panel; the no-key fresh clone runs chat → setup call → schedule end to end
-**Plans**: 3/7 plans executed in 7 waves (sequential on main; every plan after 01 touches the chat)
+**Plans**: 4/7 plans executed in 7 waves (sequential on main; every plan after 01 touches the chat)
 **Wave 1**
 - [x] 02.1-01-PLAN.md — Engine: chat mode in the reducer (only doubts asked), the pure setup-call script (agreement, meal times, explanations, plan by call time), phrases, setup_calls table, honest Yes line (wave 1)
 
@@ -114,7 +114,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] 02.1-03-PLAN.md — No stops all calls and notifies the caregiver (alert, dashboard Setup call card); Not now and no answer offer Call again (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02.1-04-PLAN.md — Typed medicines in the chat (TDD parser table), typed answers, Change something (edit, remove, add) (wave 4)
+- [x] 02.1-04-PLAN.md — Typed medicines in the chat (TDD parser table), typed answers, Change something (edit, remove, add) (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 02.1-05-PLAN.md — Live photo in the chat, the chat as the only setup path, time travel inside a labelled Demo controls panel (wave 5)
@@ -166,7 +166,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Skeleton + Demo Mode | 7/7 | In Progress | - |
 | 2. Setup Flow | 13/13 | In Progress | - |
-| 2.1. Chat + Call Setup (INSERTED) | 3/7 | In Progress | - |
+| 2.1. Chat + Call Setup (INSERTED) | 4/7 | In Progress | - |
 | 3. Reminder Calls & Alerts | 0/TBD | Not started | - |
 | 4. Ship | 0/TBD | Not started | - |
 

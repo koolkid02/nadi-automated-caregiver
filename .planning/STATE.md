@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Chat + Call Setup
 status: executing
-stopped_at: Completed 02.1-03-PLAN.md
-last_updated: "2026-11-29T04:32:34.302Z"
+stopped_at: Completed 02.1-04-PLAN.md
+last_updated: "2026-11-29T04:51:52.069Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 02.1 execution started
-state_head: 7b7a2e06a6a0d275c5d3d664fd9bd9b5c737d2a2
+state_head: 2009ef7ec0f8ebaf9c8ec098372d3ec5a8c8d848
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 27
-  completed_plans: 23
+  completed_plans: 24
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02.1 (Chat + Call Setup) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 02.1 execution started
 
@@ -88,6 +88,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02.1 P01 | 55min | 3 tasks | 9 files |
 | Phase 2.1 P02 | 70min | 2 tasks | 7 files |
 | Phase 02.1 P03 | 35min | 2 tasks | 11 files |
+| Phase 02.1 P04 | 25min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -154,6 +155,7 @@ Recent decisions affecting current work:
 - [Phase 02.1]: No stops all calls via one app_state flag read by tick and placement; unreadable flag counts as stopped
 - [Phase 02.1]: Refusal flag, alert, call end and abandoned prescription are one transaction; photo deleted after commit and before events
 - [Phase 02.1]: Setup call card is shown without the caregiver-view consent; only demo Reset clears a No
+- [Phase 02.1]: 02.1-04: typed medicines are the sender's own (caregiver_text, origin caregiver); near or sound-alike typed names are still asked; the last medicine cannot be removed through the chat; a typed prescription's agreed line says nothing about a photo
 
 ### Pending Todos
 
@@ -182,6 +184,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T04:32:34.136Z
-Stopped at: Completed 02.1-03-PLAN.md
+Last session: 2026-11-29T04:51:51.898Z
+Stopped at: Completed 02.1-04-PLAN.md
 Resume file: None
