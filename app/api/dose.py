@@ -120,6 +120,45 @@ def _ended_turn(call_id: int, says: list[Say], version: int) -> TurnOut:
     )
 
 
+def _apply_intent(
+    conn: sqlite3.Connection,
+    row: sqlite3.Row,
+    script: dose.Script,
+    conv: dose.Conv,
+    version: int,
+    intent: str,
+    source: str,
+    text: str | None,
+    now: datetime,
+    ref: ReferenceData,
+) -> tuple[TurnOut, Events, str | None]:
+    """The one step shared by dose-reply and dose-voice (D-P5): advance the conversation by what the patient meant.
+
+    Writes the patient's row (the meaning, how it was heard, the tap label or NULL) and Nadi's rows; when the step ends
+    the call it claims the call and settles the slot in the same transaction. One commit; the caller publishes afterwards.
+    Returns the turn to send back, the events, and the call outcome (None while the call goes on).
+    """
+    call_id = row["id"]
+    adv = dose.advance(conv, intent, script, ref)
+    patient = (intent, source, text)
+    if adv.outcome is not None:
+        events = _conclude(conn, call_id, adv.outcome, patient, adv.say, now, ref)
+        return _ended_turn(call_id, adv.say, version + 1), events, adv.outcome
+    _write_turns(conn, call_id, patient, adv.say, now.isoformat(timespec="microseconds"))
+    conn.commit()
+    turn = TurnOut(
+        call_id=call_id,
+        state="active",
+        say=adv.say,
+        expects="reply",
+        quick_replies=[],
+        ended=False,
+        options=dose.step_options(adv.conv.step, row["language"]),
+        version=version + 1,
+    )
+    return turn, [], None
+
+
 @router.post("/api/calls/{call_id}/dose-reply")
 async def dose_reply(call_id: int, body: DoseReplyIn, request: Request) -> TurnOut:
     state = request.app.state
@@ -128,28 +167,33 @@ async def dose_reply(call_id: int, body: DoseReplyIn, request: Request) -> TurnO
     try:
         row = _active_dose_call(request, conn, call_id)
         lang = row["language"]
-        offered = {option.id: option.label for option in dose.options(lang)}
-        if body.option_id not in offered:
+        script, conv = dose_store.conversation(conn, row, ref)
+        offered = {option.id: option.label for option in dose.step_options(conv.step, lang)}
+        silent = body.option_id == dose.NO_SPEECH  # accepted at every question, never shown as a tap, never Taken (D-P7)
+        if body.option_id not in offered and not silent:
             raise HTTPException(status_code=422, detail="reply must be one of: " + ", ".join(offered))
         version = dose_store.patient_turns(conn, call_id)
         if body.expected_version != version:
             raise HTTPException(status_code=409, detail=MOVED_ON)
-        closing = dose.closing(body.option_id, row["attempt_no"], lang, ref)
-        events = _conclude(
+        turn, events, outcome = _apply_intent(
             conn,
-            call_id,
+            row,
+            script,
+            conv,
+            version,
             body.option_id,
-            (body.option_id, "tap", offered[body.option_id]),
-            closing,
+            "silence" if silent else "tap",
+            None if silent else offered[body.option_id],
             state.clock.now(),
             ref,
         )
     finally:
         conn.close()
-    state.bus.publish("call.ended", {"call_id": call_id, "outcome": body.option_id})
+    if outcome is not None:
+        state.bus.publish("call.ended", {"call_id": call_id, "outcome": outcome})
     for event_type, data in events:
         state.bus.publish(event_type, data)
-    return await _voiced(request, _ended_turn(call_id, closing, version + 1))
+    return await _voiced(request, turn)
 
 
 # -- the held mic (plan 03-02) ----------------------------------------------------------------------------------
@@ -176,18 +220,6 @@ def _keyterms(conn: sqlite3.Connection, slot_id: int) -> list[str]:
     return names[:MAX_KEYTERMS]
 
 
-def _unclear_run(conn: sqlite3.Connection, call_id: int) -> int:
-    """The trailing run of this call's patient rows whose intent is 'unclear' (newest first)."""
-    run = 0
-    for row in conn.execute(
-        "SELECT intent FROM call_turns WHERE call_id = ? AND speaker = 'patient' ORDER BY seq DESC", (call_id,)
-    ):
-        if row["intent"] != "unclear":
-            break
-        run += 1
-    return run
-
-
 async def _voice_note(request: Request, call_id: int, phrase_id: str) -> dict[str, Any]:
     """The medicine question as it stands with one voice line in front (no key, or nothing could be heard); nothing is saved."""
     ref = _ref(request)
@@ -201,6 +233,15 @@ async def _voice_note(request: Request, call_id: int, phrase_id: str) -> dict[st
     line = Say(text=phrase(ref, lang, phrase_id), lang=lang, phrase_id=phrase_id)
     turn = await _voiced(request, turn.model_copy(update={"say": [line]}))
     return {**turn.model_dump(), "heard": None, "voice": "demo" if phrase_id == "voice_demo" else "failed"}
+
+
+def _heard_intent(heard: str, conv: dose.Conv, script: dose.Script, ref: ReferenceData) -> str:
+    """What a spoken reply meant at the current question (after the warning and stop checks). Deterministic only."""
+    if conv.step == "food":
+        return "food"  # any words at the food question are the answer
+    if conv.step == "meds":
+        return dose.dose_meaning(heard, ref)
+    return "unclear"  # the meal question's reading arrives with the spoken answers (plan 03-05 task 2)
 
 
 @router.post("/api/calls/{call_id}/dose-voice", response_model=None)
@@ -278,32 +319,19 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
     # dropped: its 108 line is said first and its alert is written in the same transaction.
     warning = dose.find_warning(heard, ref) is not None
     stop = dose.wants_stop(heard, ref)
-    meaning = "stopped" if stop else "warning" if warning else dose.dose_meaning(heard, ref)
     conn = _open(request)
     try:
-        _active_dose_call(request, conn, call_id)  # the call may have ended while it was transcribed
+        row = _active_dose_call(request, conn, call_id)  # the call may have ended while it was transcribed
         version = dose_store.patient_turns(conn, call_id)
         if version != expected_version:
             raise HTTPException(status_code=409, detail=MOVED_ON)
         now = state.clock.now()
         events: Events = []
-        if meaning == "unclear":
-            says = dose.ask_again(_unclear_run(conn, call_id) + 1, lang, ref)
-            _write_turns(conn, call_id, ("unclear", "stt", None), says, now.isoformat(timespec="microseconds"))
-            conn.commit()
-            turn = TurnOut(
-                call_id=call_id,
-                state="active",
-                say=says,
-                expects="reply",
-                quick_replies=[],
-                ended=False,
-                options=dose.options(lang),
-                version=version + 1,
-            )
-        elif meaning in ("stopped", "warning"):
+        outcome: str | None = None
+        if stop or warning:
             patient = get_patient(conn) or {"name": "", "language": lang}
             says = dose.safety_lines(warning, stop, lang, ref)
+            outcome = "stopped" if stop else "warning"
 
             def write_safety(now_iso: str) -> Events:
                 written: Events = []
@@ -313,16 +341,16 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
                     written += safety.stop_all(conn, ref, patient, now_iso)
                 return written
 
-            events = _conclude(conn, call_id, meaning, ("stop" if stop else "warning", "stt", None), says, now, ref, write_safety)
+            events = _conclude(conn, call_id, outcome, ("stop" if stop else "warning", "stt", None), says, now, ref, write_safety)
             turn = _ended_turn(call_id, says, version + 1)
         else:
-            says = dose.closing(meaning, row["attempt_no"], lang, ref)
-            events = _conclude(conn, call_id, meaning, (meaning, "stt", None), says, now, ref)
-            turn = _ended_turn(call_id, says, version + 1)
+            script, conv = dose_store.conversation(conn, row, ref)
+            intent = _heard_intent(heard, conv, script, ref)
+            turn, events, outcome = _apply_intent(conn, row, script, conv, version, intent, "stt", None, now, ref)
     finally:
         conn.close()
-    if turn.ended:
-        state.bus.publish("call.ended", {"call_id": call_id, "outcome": meaning})
+    if outcome is not None:
+        state.bus.publish("call.ended", {"call_id": call_id, "outcome": outcome})
     for event_type, data in events:
         state.bus.publish(event_type, data)
     turn = await _voiced(request, turn)

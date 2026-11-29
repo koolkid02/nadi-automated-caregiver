@@ -49,7 +49,7 @@ def test_holding_the_mic_and_saying_haan_records_taken(rx_open):
 
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "taken"
     assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "taken"
-    patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][0]
+    patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][-1]  # after the meal chat's two taps
     assert (patient_row["intent"], patient_row["intent_source"], patient_row["text"]) == ("taken", "stt", None)
     # The transcript is returned once and is stored nowhere.
     assert not [t for t in turns_of(client, call_id) if t["text"] and "haan" in t["text"].lower()]
@@ -116,7 +116,7 @@ def test_two_unclear_replies_ask_again_and_point_out_the_taps(rx_open):
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "calling"  # nothing was recorded
 
     patients = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"]
-    assert [(t["intent"], t["intent_source"], t["text"]) for t in patients] == [("unclear", "stt", None)] * 2
+    assert [(t["intent"], t["intent_source"], t["text"]) for t in patients[-2:]] == [("unclear", "stt", None)] * 2
 
     done = dose_reply(client, call_id, "taken", second["version"])  # the Taken tap still works afterwards
     assert done.status_code == 200, done.text

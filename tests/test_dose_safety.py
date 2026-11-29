@@ -128,7 +128,7 @@ def test_a_warning_ends_the_call_says_108_and_alerts_the_caregiver(rx_open):
     found = alerts(client, "warning")
     assert len(found) == 1 and found[0]["message"] == WARNING_MESSAGE
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "waiting"  # not taken: the one re-call follows
-    patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][0]
+    patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][-1]
     assert (patient_row["intent"], patient_row["intent_source"], patient_row["text"]) == ("warning", "stt", None)
     types = []
     while not queue.empty():
@@ -185,7 +185,7 @@ def test_band_karo_stops_all_calls_and_tells_the_caregiver(rx_open):
     assert len(found) == 1 and found[0]["message"] == STOP_MESSAGE
     assert alerts(client, "warning") == []
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "stopped"
-    patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][0]
+    patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][-1]
     assert (patient_row["intent"], patient_row["intent_source"], patient_row["text"]) == ("stop", "stt", None)
     assert "band karo" not in every_stored_word(client)
 
@@ -217,9 +217,9 @@ def test_a_warning_and_a_stop_in_one_reply_have_one_outcome_and_both_alerts(rx_o
     assert len(alerts(client, "warning")) == 1 and len(alerts(client, "stop_calls")) == 1
     assert stop_flag(client)["reason"] == "patient_stop"
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "stopped"
-    patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][0]
+    patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][-1]
     assert patient_row["intent"] == "stop" and patient_row["text"] is None
-    assert [t["phrase_id"] for t in turns_of(client, call_id) if t["speaker"] == "nadi"][1:] == ["call_warning", "setup_refused"]
+    assert [t["phrase_id"] for t in turns_of(client, call_id) if t["speaker"] == "nadi"][-2:] == ["call_warning", "setup_refused"]
     types = []
     while not queue.empty():
         types.append(queue.get_nowait()["type"])

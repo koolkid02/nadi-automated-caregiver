@@ -5,7 +5,8 @@ Mirror of app/calls/setup.py. Every line is a fixed template from data/phrases_{
 patient hears. The Hindi tap labels and lines are authored by Claude and not native-reviewed.
 """
 
-from typing import Any
+from dataclasses import dataclass, replace
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -18,10 +19,22 @@ from app.schedule.engine import RingGroup
 DOSE_KIND = "dose"
 DOSE_OPTIONS = ("taken", "not_yet")
 
+# The conversation steps of D-P5 (plan 03-05): the meal question, the one-time food question, the medicine question.
+Step = Literal["meal", "food", "meds"]
+STEP_OPTIONS: dict[str, tuple[str, ...]] = {
+    "meal": ("eaten", "not_eaten"),
+    "food": ("skip",),
+    "meds": ("taken", "not_yet"),
+}
+# A reply that means "nothing was said" (D-P7: sent by the phone's hands-free loop after its no-speech timeout). It is
+# accepted at every step, never shown as a tap, and is never Taken.
+NO_SPEECH = "no_speech"
+MEAL_QUESTION_MEALS = ("breakfast", "lunch", "dinner")
+
 # Tap labels as a code constant, like SETUP_LABELS. Hindi is not native-reviewed.
 DOSE_LABELS = {
-    "en": {"taken": "Taken", "not_yet": "Not yet"},
-    "hi": {"taken": "ले ली", "not_yet": "अभी नहीं"},
+    "en": {"taken": "Taken", "not_yet": "Not yet", "eaten": "Eaten", "not_eaten": "Not yet", "skip": "Skip"},
+    "hi": {"taken": "ले ली", "not_yet": "अभी नहीं", "eaten": "खा लिया", "not_eaten": "अभी नहीं", "skip": "आगे बढ़ें"},
 }
 
 
@@ -52,9 +65,15 @@ def items_for_group(group: RingGroup, rows_by_id: dict[str, dict[str, Any]]) -> 
     return items
 
 
-def options(lang: str) -> list[OptionOut]:
+def step_options(step: str, lang: str) -> list[OptionOut]:
+    """The taps of the current question (D-P5): Eaten / Not yet, Skip, or Taken / Not yet."""
     labels = DOSE_LABELS.get(lang, DOSE_LABELS["en"])
-    return [OptionOut(id=option_id, label=labels[option_id]) for option_id in DOSE_OPTIONS]
+    return [OptionOut(id=option_id, label=labels[option_id]) for option_id in STEP_OPTIONS[step]]
+
+
+def options(lang: str) -> list[OptionOut]:
+    """The medicine question's taps (Taken / Not yet)."""
+    return step_options("meds", lang)
 
 
 def slot_label(meal: str, phase: str) -> str:
@@ -241,3 +260,186 @@ def safety_lines(warning: bool, stop: bool, lang: str, ref: ReferenceData) -> li
     if stop:
         lines.append(_say(ref, lang, "setup_refused"))
     return lines
+
+
+# -- the scripted conversation (plan 03-05, D-P5, CALL-04..06, CALL-09) ----------------------------------------------
+#
+# A dose call is a small state machine over what the patient meant: the after-food meal call asks about the meal first,
+# then the one-time food question, then the medicine question. Nothing is stored but the meaning of each turn
+# (call_turns.intent), so the conversation is rebuilt by replaying those meanings (replay). Pure: no clock, DB or network.
+
+
+@dataclass(frozen=True)
+class Script:
+    """Everything the lines of one dose call are built from (the slot's snapshot and the patient's name)."""
+
+    items: tuple[DoseItem, ...]
+    meal: str
+    phase: str
+    attempt: int
+    lang: str
+    name: str
+
+
+@dataclass(frozen=True)
+class Conv:
+    """Where the conversation stands: the question being asked, how often it came back unclear, and Nadi's last lines."""
+
+    step: Step
+    unclear: int
+    last: tuple[Say, ...]
+
+
+@dataclass(frozen=True)
+class Advance:
+    """What one patient meaning does: the new state, what Nadi says, and the call outcome when the call ends."""
+
+    conv: Conv
+    say: list[Say]
+    outcome: str | None = None
+
+
+# Patient rows that end a call by the safety path (03-02); replaying them changes nothing.
+_SAFETY_INTENTS = frozenset({"stop", "warning"})
+
+
+def first_step(script: Script) -> Step:
+    """"meal" for an after-food first call of breakfast, lunch or dinner that holds an after-food medicine; else "meds"."""
+    asks = (
+        script.attempt == 1
+        and script.phase == "after"
+        and script.meal in MEAL_QUESTION_MEALS
+        and any(item.food == "PC" for item in script.items)
+    )
+    return "meal" if asks else "meds"
+
+
+def _meal_noun(script: Script, ref: ReferenceData) -> str:
+    return _ph(ref, script.lang, f"meal_plain_{script.meal}")
+
+
+def _meal_ask(script: Script, ref: ReferenceData) -> Say:
+    return _say(ref, script.lang, "dose_meal_ask", meal=_meal_noun(script, ref))
+
+
+def _meds_line(script: Script, ref: ReferenceData) -> Say:
+    """The medicine line that follows the meal chat: "It's time for your medicines: ..., after dinner. Have you taken them?"."""
+    return _say(
+        ref,
+        script.lang,
+        "dose_meds",
+        items=items_text(list(script.items), script.lang, ref),
+        when=_when(script.meal, script.phase, script.lang, ref),
+    )
+
+
+def _before_open(script: Script, ref: ReferenceData) -> Say:
+    return _say(
+        ref,
+        script.lang,
+        "dose_before_open",
+        meal=_ph(ref, script.lang, f"meal_{script.meal}"),
+        items=items_text(list(script.items), script.lang, ref),
+    )
+
+
+def start(script: Script, ref: ReferenceData) -> Conv:
+    """The call as it opens: greeting and meal question, or straight to the medicines (before-food, bedtime, re-call)."""
+    step = first_step(script)
+    if step == "meal":
+        last = [_say(ref, script.lang, "dose_greet", name=script.name), _meal_ask(script, ref)]
+    elif script.attempt == 1 and script.phase == "before":
+        last = [_before_open(script, ref)]
+    else:
+        last = opening(list(script.items), script.meal, script.phase, script.attempt, script.lang, ref)
+    return Conv(step=step, unclear=0, last=tuple(last))
+
+
+def _purpose_line(item: DoseItem, lang: str, ref: ReferenceData) -> Say:
+    """A safe purpose from drugs.csv or "as advised by your doctor": the rule of setup._purpose (copied, not imported).
+
+    The purpose is told only for a medicine whose sensitivity is none; Hindi uses data/purposes_hi.json wording, and a
+    purpose with no Hindi wording is told as advised by the doctor. No tablet appearance is ever said (T-03-29).
+    """
+    row = ref.drugs_by_brand.get((item.matched_brand or "").lower())
+    if row is not None and row.sensitivity == "none" and row.patient_purpose:
+        wording = row.patient_purpose if lang == "en" else ref.purposes.get(row.patient_purpose)
+        if wording:
+            return _say(ref, lang, "setup_purpose", purpose=wording)
+    return _say(ref, lang, "setup_advised")
+
+
+def about_lines(items: list[DoseItem], lang: str, ref: ReferenceData) -> list[Say]:
+    """For each item: brand and generic, then the safe purpose; an unmatched medicine only gets "no more details"."""
+    lines: list[Say] = []
+    for item in items:
+        row = ref.drugs_by_brand.get((item.matched_brand or "").lower())
+        if row is None or not row.generic_ingredients:
+            lines.append(_say(ref, lang, "dose_about_unknown", name=item.name))
+            lines.append(_say(ref, lang, "setup_advised"))
+        else:
+            lines.append(_say(ref, lang, "dose_about", name=item.name, generic=row.generic_ingredients))
+            lines.append(_purpose_line(item, lang, ref))
+    return lines
+
+
+def _short_question(conv: Conv, script: Script, ref: ReferenceData) -> Say:
+    """The current question again, short: after an explanation Nadi asks what it was asking."""
+    if conv.step == "meal":
+        return _meal_ask(script, ref)
+    if conv.step == "food":
+        return _say(ref, script.lang, "dose_food_ask")
+    return _say(ref, script.lang, "dose_ask_again")
+
+
+def _which_items(intent: str, script: Script) -> list[DoseItem]:
+    """which_one:<index> names that item, which_one:all (or anything out of range) names every item of the call."""
+    _, _, which = intent.partition(":")
+    if which.isdigit() and int(which) < len(script.items):
+        return [script.items[int(which)]]
+    return list(script.items)
+
+
+def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData) -> Advance:
+    """The whole conversation table (D-P5). `intent` is what the patient meant: eaten, not_eaten, food, skip, taken,
+    not_yet, taken_check, unclear, no_speech, repeat or which_one:<index|all>. An intent the current question does not
+    offer counts as unclear, so no path can record a dose by accident (T-03-25, T-03-27)."""
+    lang = script.lang
+    if intent in _SAFETY_INTENTS or intent == "repeat":
+        return Advance(conv, list(conv.last))
+    if intent.startswith("which_one"):
+        say = [*about_lines(_which_items(intent, script), lang, ref), _short_question(conv, script, ref)]
+        return Advance(replace(conv, last=tuple(say)), say)
+
+    if conv.step == "meal":
+        if intent == "eaten":
+            say = [_say(ref, lang, "dose_food_ask")]
+            return Advance(Conv("food", 0, tuple(say)), say)
+        if intent == "not_eaten":
+            say = [_say(ref, lang, "dose_not_eaten", meal=_meal_noun(script, ref))]
+            return Advance(replace(conv, last=tuple(say)), say, "not_eaten")
+        unclear = conv.unclear + 1
+        if unclear >= 2:  # the meal chat never blocks a dose: a second unclear reply goes on to the medicines
+            say = [_meds_line(script, ref)]
+            return Advance(Conv("meds", 0, tuple(say)), say)
+        say = [_say(ref, lang, "dose_meal_ask_again", meal=_meal_noun(script, ref))]
+        return Advance(Conv("meal", unclear, tuple(say)), say)
+
+    if conv.step == "food":  # asked once, never again: whatever comes next goes on
+        say = [_say(ref, lang, "dose_food_reply"), _meds_line(script, ref)] if intent == "food" else [_meds_line(script, ref)]
+        return Advance(Conv("meds", 0, tuple(say)), say)
+
+    if intent in ("taken", "not_yet"):
+        say = closing(intent, script.attempt, lang, ref)
+        return Advance(replace(conv, last=tuple(say)), say, intent)
+    unclear = conv.unclear + 1
+    say = ask_again(unclear, lang, ref)
+    return Advance(Conv("meds", unclear, tuple(say)), say)
+
+
+def replay(script: Script, intents: list[str], ref: ReferenceData) -> Conv:
+    """The conversation as it stands after the call's earlier patient meanings, in order (the stored call_turns)."""
+    conv = start(script, ref)
+    for intent in intents:
+        conv = advance(conv, intent, script, ref).conv
+    return conv

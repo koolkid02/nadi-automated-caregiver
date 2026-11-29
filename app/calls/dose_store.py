@@ -6,7 +6,7 @@ new offset code. Nothing here commits: the caller owns the transaction and publi
 commit, and nothing is remembered in memory, so a restart or a time jump can neither lose nor repeat a ring.
 
 Slot status moves calling -> taken | stopped (the call ended with that outcome), or calling -> waiting (one re-call
-RECALL_AFTER after the first call ended) -> calling -> taken | missed | no_response | stopped. settle() is the only code
+RECALL_AFTER after the first call ended, CALLBACK_AFTER when it ended "not eaten yet") -> calling -> taken | missed | no_response | stopped. settle() is the only code
 that changes a slot's status after placement, and _finish() the only place a slot reaches a final status.
 """
 
@@ -27,6 +27,7 @@ from app.rx.readback import fill, short_date, when_label
 from app.schedule.engine import RingGroup, group_rings, rings_between
 
 RECALL_AFTER = timedelta(minutes=15)
+CALLBACK_AFTER = timedelta(minutes=30)  # D-P5: a call that ended "not eaten yet" is called back once, after 30 minutes
 
 # app_state key of the open missed-dose incident: {"alert_id", "at"}. Present from the alert until the next Taken (D-03).
 MISSED_INCIDENT_KEY = "missed_incident"
@@ -206,6 +207,11 @@ def _escalate(conn: sqlite3.Connection, now: datetime, ref: ReferenceData) -> li
     return [("alert.created", data)]
 
 
+def _recall_delay(call: sqlite3.Row) -> timedelta:
+    """How long after an attempt-1 call ended its one re-call rings: 30 minutes after "not eaten yet", else 15 (D-P5, D-03)."""
+    return CALLBACK_AFTER if call["outcome"] == "not_eaten" else RECALL_AFTER
+
+
 def _newest_call(conn: sqlite3.Connection, slot_id: int) -> sqlite3.Row | None:
     return conn.execute(
         "SELECT * FROM calls WHERE kind = 'dose' AND group_id = ? ORDER BY attempt_no DESC LIMIT 1", (slot_id,)
@@ -241,7 +247,7 @@ def settle(conn: sqlite3.Connection, now: datetime, ref: ReferenceData) -> list[
         elif call["outcome"] == "stopped":
             events += _finish(conn, slot, "stopped", now, ref)
         elif call["attempt_no"] == 1:
-            recall_at = _parse(call["ended_at"]) + RECALL_AFTER
+            recall_at = _parse(call["ended_at"]) + _recall_delay(call)
             cur = conn.execute(
                 "UPDATE dose_slots SET status = 'waiting', recall_at = ? WHERE id = ? AND status = 'calling'",
                 (_iso(recall_at), slot["id"]),
@@ -265,21 +271,49 @@ def patient_turns(conn: sqlite3.Connection, call_id: int) -> int:
     return int(row["n"])
 
 
-def current_turn(conn: sqlite3.Connection, call_row: sqlite3.Row, ref: ReferenceData) -> TurnOut:
-    """What the dose call says now: the medicine question from the slot's snapshot, with the tap options."""
+def script_for(conn: sqlite3.Connection, call_row: sqlite3.Row) -> dose.Script:
+    """The call's script from its slot snapshot (items, meal, phase), the attempt and the patient's name (D-P5)."""
     slot = conn.execute("SELECT * FROM dose_slots WHERE id = ?", (call_row["group_id"],)).fetchone()
-    lang = call_row["language"]
-    items = [dose.DoseItem(**entry) for entry in json.loads(slot["items_json"])]
-    say = dose.opening(items, slot["meal"], slot["phase"], call_row["attempt_no"], lang, ref)
+    patient = get_patient(conn) or {}
+    return dose.Script(
+        items=tuple(dose.DoseItem(**entry) for entry in json.loads(slot["items_json"])),
+        meal=slot["meal"],
+        phase=slot["phase"],
+        attempt=call_row["attempt_no"],
+        lang=call_row["language"],
+        name=patient.get("name") or "",
+    )
+
+
+def patient_intents(conn: sqlite3.Connection, call_id: int) -> list[str]:
+    """What the patient meant at each of this call's turns, in order (call_turns.intent; the words are never stored)."""
+    return [
+        row["intent"]
+        for row in conn.execute(
+            "SELECT intent FROM call_turns WHERE call_id = ? AND speaker = 'patient' ORDER BY seq", (call_id,)
+        )
+        if row["intent"]
+    ]
+
+
+def conversation(conn: sqlite3.Connection, call_row: sqlite3.Row, ref: ReferenceData) -> tuple[dose.Script, dose.Conv]:
+    """The script and where its conversation stands: the call's earlier patient meanings replayed from the start."""
+    script = script_for(conn, call_row)
+    return script, dose.replay(script, patient_intents(conn, call_row["id"]), ref)
+
+
+def current_turn(conn: sqlite3.Connection, call_row: sqlite3.Row, ref: ReferenceData) -> TurnOut:
+    """What the dose call says now: Nadi's last lines of the replayed conversation, with the current question's taps."""
+    _, conv = conversation(conn, call_row, ref)
     ended = call_row["state"] == "ended"
     return TurnOut(
         call_id=call_row["id"],
         state="ended" if ended else "active",
-        say=say,
+        say=list(conv.last),
         expects="none" if ended else "reply",
         quick_replies=[],
         ended=ended,
-        options=[] if ended else dose.options(lang),
+        options=[] if ended else dose.step_options(conv.step, call_row["language"]),
         version=patient_turns(conn, call_row["id"]),
     )
 
@@ -305,12 +339,17 @@ def next_event(conn: sqlite3.Connection, now: datetime) -> Slot | None:
         groups = _new_groups(conn, now + timedelta(microseconds=1), now + timedelta(days=3), rows, specs, meals)
         if groups:
             found.append(Slot(dose.slot_label(groups[0].meal, groups[0].phase), groups[0].at))
-    for waiting in conn.execute("SELECT recall_at FROM dose_slots WHERE status = 'waiting'").fetchall():
-        found.append(Slot("re-call", _parse(waiting["recall_at"])))
+    for waiting in conn.execute("SELECT id, recall_at FROM dose_slots WHERE status = 'waiting'").fetchall():
+        first = conn.execute(
+            "SELECT outcome FROM calls WHERE kind = 'dose' AND group_id = ? AND attempt_no = 1", (waiting["id"],)
+        ).fetchone()
+        label = "call-back" if first is not None and first["outcome"] == "not_eaten" else "re-call"
+        found.append(Slot(label, _parse(waiting["recall_at"])))
     for calling in conn.execute("SELECT id FROM dose_slots WHERE status = 'calling'").fetchall():
         call = _newest_call(conn, calling["id"])
         if call is not None and call["state"] == "ended" and call["attempt_no"] == 1 and call["outcome"] not in ("taken", "stopped"):
-            found.append(Slot("re-call", _parse(call["ended_at"]) + RECALL_AFTER))
+            label = "call-back" if call["outcome"] == "not_eaten" else "re-call"
+            found.append(Slot(label, _parse(call["ended_at"]) + _recall_delay(call)))
     for call in conn.execute(
         "SELECT state, created_at, "
         "COALESCE((SELECT MAX(created_at) FROM call_turns WHERE call_id = calls.id), answered_at) AS last_activity "

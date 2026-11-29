@@ -47,13 +47,24 @@ def agree_setup(client) -> dict:
 def reach_meds(client, call_id: int) -> dict:
     """Answer the ringing dose call and return the turn that asks "Have you taken them?" (the one offering Taken / Not yet).
 
-    Quote that turn's version as expected_version; never a literal 0.
+    An after-food meal call (plan 03-05, D-P5) first asks "Did you have your dinner?": this helper taps Eaten and then Skip
+    (quoting each turn's version) to get past it. Quote the returned turn's version as expected_version; never a literal 0.
     """
     res = client.post(f"/api/calls/{call_id}/answer")
     assert res.status_code == 200, res.text
     turn = res.json()
+    if [o["id"] for o in turn["options"]] == ["eaten", "not_eaten"]:
+        turn = _tap(client, call_id, "eaten", turn["version"])
+    if [o["id"] for o in turn["options"]] == ["skip"]:
+        turn = _tap(client, call_id, "skip", turn["version"])
     assert [o["id"] for o in turn["options"]] == ["taken", "not_yet"], turn["options"]
     return turn
+
+
+def _tap(client, call_id: int, option_id: str, version: int) -> dict:
+    res = client.post(f"/api/calls/{call_id}/dose-reply", json={"option_id": option_id, "expected_version": version})
+    assert res.status_code == 200, res.text
+    return res.json()
 
 
 def dose_reply(client, call_id: int, option_id: str, version: int):
@@ -94,9 +105,10 @@ def test_next_slot_rings_a_dose_call_that_names_the_medicines_and_taken_is_recor
 
     turn = reach_meds(client, ring["call_id"])
     text = said(turn)
-    assert text == "Hello, this is Nadi. It's time for your medicines: Dolo 650, one tablet, after dinner. Have you taken them?"
-    assert turn["say"][0]["phrase_id"] == "dose_open"
-    assert turn["version"] == 0 and turn["ended"] is False and turn["state"] == "active"
+    # Plan 03-05 (D-P5): an after-food meal call asks about the meal first, so the medicine line is dose_meds.
+    assert text == "It's time for your medicines: Dolo 650, one tablet, after dinner. Have you taken them?"
+    assert turn["say"][0]["phrase_id"] == "dose_meds"
+    assert turn["version"] == 2 and turn["ended"] is False and turn["state"] == "active"  # Eaten, then Skip
 
     queue = client.app.state.bus.subscribe()
     done = dose_reply(client, ring["call_id"], "taken", turn["version"])
@@ -110,8 +122,8 @@ def test_next_slot_rings_a_dose_call_that_names_the_medicines_and_taken_is_recor
     slots = rows(client, "SELECT status, settled_at FROM dose_slots")
     assert len(slots) == 1 and slots[0]["status"] == "taken" and slots[0]["settled_at"]
     turns = rows(client, f"SELECT speaker, intent, intent_source, text FROM call_turns WHERE call_id = {ring['call_id']} ORDER BY seq")
-    assert [t["speaker"] for t in turns] == ["nadi", "patient", "nadi"]
-    assert (turns[1]["intent"], turns[1]["intent_source"], turns[1]["text"]) == ("taken", "tap", "Taken")
+    assert [t["speaker"] for t in turns] == ["nadi", "patient", "nadi", "patient", "nadi", "patient", "nadi"]
+    assert (turns[5]["intent"], turns[5]["intent_source"], turns[5]["text"]) == ("taken", "tap", "Taken")
 
     # Commit first, publish second: the call ends, then the slot change is told.
     types = []
@@ -151,7 +163,7 @@ def test_dose_reply_takes_one_offered_option_at_the_current_version_once(rx_open
     assert dose_reply(client, call_id, "taken", turn["version"] + 1).status_code == 409
     assert rows(client, "SELECT status FROM dose_slots") == [{"status": "taken"}]
     assert rows(client, "SELECT COUNT(*) AS n FROM call_turns WHERE speaker = 'patient'")[0]["n"] >= 1
-    assert rows(client, f"SELECT COUNT(*) AS n FROM call_turns WHERE call_id = {call_id} AND speaker = 'patient'")[0]["n"] == 1
+    assert rows(client, f"SELECT COUNT(*) AS n FROM call_turns WHERE call_id = {call_id} AND speaker = 'patient' AND intent = 'taken'")[0]["n"] == 1
 
 
 def test_dose_reply_on_a_test_call_is_refused(rx_open):

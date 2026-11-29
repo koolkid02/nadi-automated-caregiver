@@ -137,8 +137,8 @@ def test_an_outcome_other_than_taken_or_stopped_follows_the_same_rule(rx_open):
             assert end_call(conn, ring["call_id"], "warning", state.clock.now(), ("active",))
             conn.execute(
                 "INSERT INTO call_turns (call_id, seq, speaker, intent, intent_source, created_at) "
-                "VALUES (?, 2, 'patient', 'warning', 'stt', ?)",
-                (ring["call_id"], state.clock.now().isoformat(timespec="microseconds")),
+                "VALUES (?, (SELECT MAX(seq) + 1 FROM call_turns WHERE call_id = ?), 'patient', 'warning', 'stt', ?)",
+                (ring["call_id"], ring["call_id"], state.clock.now().isoformat(timespec="microseconds")),
             )
             conn.commit()
         finally:
@@ -286,8 +286,8 @@ def test_an_active_call_is_abandoned_five_minutes_after_its_last_turn_not_its_an
     try:
         conn.execute(
             "INSERT INTO call_turns (call_id, seq, speaker, intent, intent_source, created_at) "
-            "VALUES (?, 2, 'patient', 'unclear', 'tap', ?)",
-            (ring["call_id"], last.isoformat(timespec="microseconds")),
+            "VALUES (?, (SELECT MAX(seq) + 1 FROM call_turns WHERE call_id = ?), 'patient', 'unclear', 'tap', ?)",
+            (ring["call_id"], ring["call_id"], last.isoformat(timespec="microseconds")),
         )
         conn.commit()
         assert expire_ringing(conn, bus, answered + timedelta(minutes=6)) == []  # 2 minutes after the last turn
