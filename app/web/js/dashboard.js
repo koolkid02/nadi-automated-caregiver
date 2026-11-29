@@ -90,6 +90,12 @@ function outcomeText(call) {
       return "Declined";
     case "abandoned":
       return "Ended without a reply";
+    case "agreed":
+      return "Setup agreed";
+    case "refused":
+      return "Said no on the setup call";
+    case "not_now":
+      return "Asked to be called later";
     default:
       return "In progress";
   }
@@ -123,6 +129,55 @@ async function loadCalls(box) {
   }
 }
 
+const TOAST_MS = 6000;
+
+// The simulated caregiver notification: what Nadi would send the caregiver, shown as it happens.
+function showToast(text) {
+  for (const old of document.querySelectorAll(".toast")) old.remove();
+  const toast = node("div", "toast", text);
+  toast.setAttribute("role", "status");
+  document.body.append(toast);
+  setTimeout(() => toast.remove(), TOAST_MS);
+}
+
+// The Setup call card reports the patient's answer about calls, not dose adherence, so it is shown without the
+// caregiver-view consent: the caregiver has to be told when the patient says no (D-05).
+async function loadSetup(box) {
+  try {
+    const res = await fetch("/api/setup/status");
+    if (!res.ok) throw new Error("setup " + res.status);
+    const data = await res.json();
+    box.textContent = "";
+    const rows = [["Status", data.label]];
+    if (data.at_label) rows.push(["When", data.at_label]);
+    box.append(kv(rows));
+    if (data.alert) {
+      box.append(node("p", "notice", data.alert.message));
+    } else if (data.calls_stopped) {
+      box.append(node("p", "notice", "Calls are stopped. Nadi will not place any call until the demo is reset."));
+    }
+  } catch (err) {
+    console.error(err);
+    box.textContent = "";
+    box.append(node("p", "notice", "Could not load the setup call."));
+  }
+}
+
+function setupCard() {
+  const box = node("div", "");
+  box.id = "setup-call";
+  loadSetup(box);
+  for (const type of ["setup.changed", "alert.created", "call.ended", "calls.reset"]) {
+    onEvent(type, () => {
+      if (box.isConnected) loadSetup(box);
+    });
+  }
+  onEvent("alert.created", (data) => {
+    if (box.isConnected && data && data.message) showToast("Nadi: " + data.message);
+  });
+  return card("Setup call", box);
+}
+
 function upcomingCard() {
   const box = node("div", "");
   box.id = "upcoming-doses";
@@ -143,6 +198,7 @@ function renderDashboard(body, data) {
   }
 
   body.append(
+    setupCard(),
     upcomingCard(),
     card(
       "Patient",
