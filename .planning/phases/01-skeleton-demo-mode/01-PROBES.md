@@ -34,9 +34,9 @@ This block is replaced by the probe's own output.
 - Pace: 0.9
 - Speakers: en priya, hi ritu
 - Pinned: yes (at 2026-11-27T23:54:06.143881+00:00)
-- Files generated: 74, already present (skipped): 134, failed: 0
+- Files generated: 95, already present (skipped): 211, failed: 0
 
-Run at 2026-11-29T09:26:20.141375+00:00. Commit data/audio/ so no-key judges hear Bulbul.
+Run at 2026-11-29T19:53:09.966222+00:00. Commit data/audio/ so no-key judges hear Bulbul.
 <!-- probe:voice:end -->
 
 <!-- probe:tts:start -->

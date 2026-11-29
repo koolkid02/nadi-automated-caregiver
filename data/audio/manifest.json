@@ -405,7 +405,7 @@
     "generated_at": "2026-11-29T09:25:10.657680+00:00"
   },
   "67b3660d42a25c4f": {
-    "phrase_id": "meal_breakfast",
+    "phrase_id": "meal_plain_breakfast",
     "lang": "en",
     "text": "breakfast",
     "model": "bulbul:v3",
@@ -414,7 +414,7 @@
     "generated_at": "2026-11-29T09:25:11.054766+00:00"
   },
   "0a682074b0f9230b": {
-    "phrase_id": "meal_lunch",
+    "phrase_id": "meal_plain_lunch",
     "lang": "en",
     "text": "lunch",
     "model": "bulbul:v3",
@@ -423,7 +423,7 @@
     "generated_at": "2026-11-29T09:25:11.402470+00:00"
   },
   "b138fe5b802dc8ae": {
-    "phrase_id": "meal_dinner",
+    "phrase_id": "meal_plain_dinner",
     "lang": "en",
     "text": "dinner",
     "model": "bulbul:v3",
@@ -502,6 +502,87 @@
     "speaker": "priya",
     "pace": 0.9,
     "generated_at": "2026-11-29T09:25:18.246858+00:00"
+  },
+  "0d1334436aa5cce4": {
+    "phrase_id": "dose_taken",
+    "lang": "en",
+    "text": "Thank you.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:06.929926+00:00"
+  },
+  "5f1e4d0e94ca84b3": {
+    "phrase_id": "dose_not_yet",
+    "lang": "en",
+    "text": "Okay, I'll call you again in 15 minutes.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:07.863147+00:00"
+  },
+  "40871c3cc9b00b0c": {
+    "phrase_id": "dose_not_yet_final",
+    "lang": "en",
+    "text": "Okay. Please take them when you can. Goodbye.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:08.862224+00:00"
+  },
+  "5be6c9a213bdf6bc": {
+    "phrase_id": "dose_ask_again",
+    "lang": "en",
+    "text": "Have you taken your medicines? Please say taken, or not yet.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:09.780251+00:00"
+  },
+  "0a0c854218c31117": {
+    "phrase_id": "dose_tap_hint",
+    "lang": "en",
+    "text": "You can also tap Taken or Not yet on the screen.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:10.635190+00:00"
+  },
+  "dd75d913753e8c03": {
+    "phrase_id": "dose_food_ask",
+    "lang": "en",
+    "text": "What did you have?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:10.982847+00:00"
+  },
+  "51102ef846efeab6": {
+    "phrase_id": "dose_food_reply",
+    "lang": "en",
+    "text": "That sounds good.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:11.306020+00:00"
+  },
+  "b92389f6a1703e66": {
+    "phrase_id": "dose_confirm_taken",
+    "lang": "en",
+    "text": "Just to check: have you taken them? Please say yes, or tap Taken.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:12.565454+00:00"
+  },
+  "75628c61a93cdf94": {
+    "phrase_id": "call_warning",
+    "lang": "en",
+    "text": "Please see a doctor right now. If it is serious, call 108.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:13.601949+00:00"
   },
   "cd270b493e6ce9a0": {
     "phrase_id": "test_call",
@@ -1007,6 +1088,114 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T09:25:32.974998+00:00"
   },
+  "dae6e5b6af5a2959": {
+    "phrase_id": "dose_taken",
+    "lang": "hi",
+    "text": "धन्यवाद।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:14.085030+00:00"
+  },
+  "238cdd5d7009c173": {
+    "phrase_id": "dose_not_yet",
+    "lang": "hi",
+    "text": "ठीक है, मैं आपको 15 मिनट में फिर फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:14.836492+00:00"
+  },
+  "6c4ac6edc3f94827": {
+    "phrase_id": "dose_not_yet_final",
+    "lang": "hi",
+    "text": "ठीक है। कृपया जब हो सके ले लीजिए। नमस्ते।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:15.665590+00:00"
+  },
+  "b06cf27470ee2eff": {
+    "phrase_id": "dose_ask_again",
+    "lang": "hi",
+    "text": "क्या आपने अपनी दवाइयाँ ले ली हैं? कृपया बताइए, ले ली, या अभी नहीं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:17.017104+00:00"
+  },
+  "348951e5b6e173eb": {
+    "phrase_id": "dose_tap_hint",
+    "lang": "hi",
+    "text": "आप स्क्रीन पर ले ली या अभी नहीं भी दबा सकते हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:17.766659+00:00"
+  },
+  "29bd899fd1c81d3d": {
+    "phrase_id": "dose_food_ask",
+    "lang": "hi",
+    "text": "आपने क्या खाया?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:18.279744+00:00"
+  },
+  "0f16817e165cea36": {
+    "phrase_id": "dose_food_reply",
+    "lang": "hi",
+    "text": "अच्छा, बहुत बढ़िया।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:18.787221+00:00"
+  },
+  "9665301f4c2ba7fb": {
+    "phrase_id": "dose_confirm_taken",
+    "lang": "hi",
+    "text": "बस पक्का करने के लिए: क्या आपने ले ली हैं? कृपया हाँ कहिए, या ले ली दबाइए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:19.910599+00:00"
+  },
+  "571405d6aa72edc9": {
+    "phrase_id": "meal_plain_breakfast",
+    "lang": "hi",
+    "text": "नाश्ता",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:20.187012+00:00"
+  },
+  "2e99d5f28132a5ac": {
+    "phrase_id": "meal_plain_lunch",
+    "lang": "hi",
+    "text": "दोपहर का खाना",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:20.494627+00:00"
+  },
+  "abd887a7382ca277": {
+    "phrase_id": "meal_plain_dinner",
+    "lang": "hi",
+    "text": "रात का खाना",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:20.877604+00:00"
+  },
+  "e03b6cdc5de5b105": {
+    "phrase_id": "call_warning",
+    "lang": "hi",
+    "text": "कृपया अभी डॉक्टर को दिखाइए। अगर गंभीर हो, तो 108 पर फ़ोन कीजिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:21.990361+00:00"
+  },
   "17c205cadbac4f8f": {
     "phrase_id": "demo_line",
     "lang": "en",
@@ -1430,6 +1619,339 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T09:25:56.597968+00:00"
   },
+  "d8cc65d55db18d35": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Did you have your dinner?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:22.456662+00:00"
+  },
+  "d810fa8f64ecb85c": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Dolo 650 is paracetamol 650 mg.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:23.624686+00:00"
+  },
+  "64f4d8abca0363c6": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Sorry, I didn't catch that. Did you have your dinner? Please say yes, or not yet.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:25.108078+00:00"
+  },
+  "36df9310f1c75d8b": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Have your dinner, I'll call you again in 30 minutes.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:25.980436+00:00"
+  },
+  "fca205d176a8ed57": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It's time for your medicines: Dolo 650, one tablet, after dinner. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:27.382323+00:00"
+  },
+  "65fd08fb1fbe62cc": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Dolo 650, one tablet, after dinner?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:29.025902+00:00"
+  },
+  "12d1ca95df29dfc8": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Hello, this is Nadi. Before your breakfast, please take Pan 40, one tablet. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:30.978535+00:00"
+  },
+  "c1781259aa21729a": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Pan 40 is pantoprazole 40 mg.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:32.540611+00:00"
+  },
+  "fdb86518eb9af1b6": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Pan 40, one tablet, before breakfast?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:34.048122+00:00"
+  },
+  "7b1b47562cf84370": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Did you have your breakfast?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:34.563061+00:00"
+  },
+  "ca418b686944439a": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Sorry, I didn't catch that. Did you have your breakfast? Please say yes, or not yet.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:35.776230+00:00"
+  },
+  "bfe461d5113bcc24": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Have your breakfast, I'll call you again in 30 minutes.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:36.637193+00:00"
+  },
+  "2bc37df9808e88e5": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It's time for your medicines: Dolo 650, one tablet, after breakfast. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:38.401878+00:00"
+  },
+  "9da450d0edb23c7e": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Dolo 650, one tablet, after breakfast?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:40.592469+00:00"
+  },
+  "961205a0563e61d6": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Glycomet 500 is metformin 500 mg.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:41.533950+00:00"
+  },
+  "84d257401f26246e": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It's time for your medicines: Glycomet 500, one tablet, after dinner. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:43.122620+00:00"
+  },
+  "32326fb7809dfdea": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Glycomet 500, one tablet, after dinner?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:44.580380+00:00"
+  },
+  "63ea08f336ef00af": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Hello, this is Nadi. It's time for your medicines: Atorva 10, one tablet, at bedtime. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:46.606852+00:00"
+  },
+  "e022487b7902c324": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Atorva 10 is atorvastatin 10 mg.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:48.069045+00:00"
+  },
+  "43d4c1794975c59f": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Atorva 10, one tablet, at bedtime?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:49.907955+00:00"
+  },
+  "87c9930d476e7b1e": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Telma 40 is telmisartan 40 mg.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:50.773985+00:00"
+  },
+  "5fbadeb73562cb69": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It's time for your medicines: Glycomet 500, one tablet and Telma 40, one tablet, after breakfast. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:52.664414+00:00"
+  },
+  "8f47353a07b34f19": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Glycomet 500, one tablet and Telma 40, one tablet, after breakfast?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:54.639334+00:00"
+  },
+  "c387680d205e489a": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Augmentin 625 Duo is amoxicillin 500 mg + clavulanic acid 125 mg.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:56.592946+00:00"
+  },
+  "f3328d3cfa5419ab": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Shelcal 500 is calcium carbonate 1250 mg (elemental calcium 500 mg) + cholecalciferol 250 IU.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:51:58.948929+00:00"
+  },
+  "e5d7cb73978e112f": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It's time for your medicines: Augmentin 625 Duo, one tablet and Shelcal 500, one tablet, after dinner. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:01.310958+00:00"
+  },
+  "f7aac3f3105a82f5": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Augmentin 625 Duo, one tablet and Shelcal 500, one tablet, after dinner?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:03.899902+00:00"
+  },
+  "47f44b079678fd7f": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Hello, this is Nadi. Before your breakfast, please take Pan-D, one capsule. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:05.454639+00:00"
+  },
+  "7cb76ab8d19dced2": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Pan-D is pantoprazole 40 mg + domperidone 30 mg.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:06.660702+00:00"
+  },
+  "d6dee23ad4577b43": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Pan-D, one capsule, before breakfast?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:08.129312+00:00"
+  },
+  "cac05fc89b2b0dc5": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It's time for your medicines: Augmentin 625 Duo, one tablet, after breakfast. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:09.852262+00:00"
+  },
+  "90148980eb66c297": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Augmentin 625 Duo, one tablet, after breakfast?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:12.050191+00:00"
+  },
+  "5348ce6b4e831a62": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Did you have your lunch?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:12.447076+00:00"
+  },
+  "8c4744748511b8f6": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Sorry, I didn't catch that. Did you have your lunch? Please say yes, or not yet.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:13.585417+00:00"
+  },
+  "c18eb4d3e6a4caac": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "Have your lunch, I'll call you again in 30 minutes.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:14.379630+00:00"
+  },
+  "89ab41e69e740215": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "It's time for your medicines: Augmentin 625 Duo, one tablet, after lunch. Have you taken them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:15.839596+00:00"
+  },
+  "cc1f9a2dcb38edf8": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "This is Nadi again. Have you taken your medicines now: Augmentin 625 Duo, one tablet, after lunch?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:18.044458+00:00"
+  },
   "2dd0f4347203a304": {
     "phrase_id": "demo_line",
     "lang": "hi",
@@ -1852,5 +2374,338 @@
     "speaker": "ritu",
     "pace": 0.9,
     "generated_at": "2026-11-29T09:26:20.134974+00:00"
+  },
+  "d2f6c32e5b8662a0": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "क्या आपने रात का खाना खा लिया?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:18.648356+00:00"
+  },
+  "d38c2a82ec2c9017": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Dolo 650 में paracetamol 650 mg है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:19.636058+00:00"
+  },
+  "2d00f7c9e571a0a4": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "माफ़ कीजिए, मैं सुन नहीं पाई। क्या आपने रात का खाना खा लिया? कृपया हाँ कहिए, या अभी नहीं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:20.879376+00:00"
+  },
+  "af66cdd51d01d049": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "कृपया रात का खाना खा लीजिए, मैं आपको 30 मिनट में फिर फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:21.857916+00:00"
+  },
+  "5157b63f39e4b8ed": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "अब आपकी दवाइयों का समय है: Dolo 650, एक गोली, रात के खाने के बाद। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:23.283223+00:00"
+  },
+  "da33a356ac3bbac0": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Dolo 650, एक गोली, रात के खाने के बाद?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:24.924847+00:00"
+  },
+  "066e42e7d3d80f50": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "नमस्ते, मैं Nadi बोल रही हूँ। नाश्ते से पहले कृपया ये दवाइयाँ लें: Pan 40, एक गोली। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:26.477071+00:00"
+  },
+  "76fd6ee59b777b4b": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Pan 40 में pantoprazole 40 mg है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:27.296429+00:00"
+  },
+  "665bcbd4d554d489": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Pan 40, एक गोली, नाश्ते से पहले?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:28.616479+00:00"
+  },
+  "1b0ba0a03ff4ad39": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "क्या आपने नाश्ता खा लिया?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:29.040158+00:00"
+  },
+  "3e5c05edb78f78fa": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "माफ़ कीजिए, मैं सुन नहीं पाई। क्या आपने नाश्ता खा लिया? कृपया हाँ कहिए, या अभी नहीं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:30.463074+00:00"
+  },
+  "71352e186ba5aa4d": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "कृपया नाश्ता खा लीजिए, मैं आपको 30 मिनट में फिर फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:31.339238+00:00"
+  },
+  "b3b3a499bb31ff3e": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "अब आपकी दवाइयों का समय है: Dolo 650, एक गोली, नाश्ते के बाद। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:32.711303+00:00"
+  },
+  "456c437961e9f694": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Dolo 650, एक गोली, नाश्ते के बाद?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:34.161829+00:00"
+  },
+  "4f5749171c14e191": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Glycomet 500 में metformin 500 mg है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:35.124205+00:00"
+  },
+  "153d29319ccb903a": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "अब आपकी दवाइयों का समय है: Glycomet 500, एक गोली, रात के खाने के बाद। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:37.208107+00:00"
+  },
+  "34556e3abd2b605f": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Glycomet 500, एक गोली, रात के खाने के बाद?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:38.637671+00:00"
+  },
+  "474c46b48416bb2d": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "नमस्ते, मैं Nadi बोल रही हूँ। आपकी दवाइयों का समय हो गया है: Atorva 10, एक गोली, सोते समय। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:40.386127+00:00"
+  },
+  "38c2b0aa66bb506d": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Atorva 10 में atorvastatin 10 mg है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:41.126326+00:00"
+  },
+  "6b1be5d652bde537": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Atorva 10, एक गोली, सोते समय?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:42.674999+00:00"
+  },
+  "505764896b73851a": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Telma 40 में telmisartan 40 mg है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:43.466606+00:00"
+  },
+  "9899b46610375cf6": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "अब आपकी दवाइयों का समय है: Glycomet 500, एक गोली और Telma 40, एक गोली, नाश्ते के बाद। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:45.364086+00:00"
+  },
+  "658dc6b0d66d588a": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Glycomet 500, एक गोली और Telma 40, एक गोली, नाश्ते के बाद?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:47.264618+00:00"
+  },
+  "ee15688a64a8f052": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Augmentin 625 Duo में amoxicillin 500 mg + clavulanic acid 125 mg है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:48.989508+00:00"
+  },
+  "2f7d2ebd4e15d665": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Shelcal 500 में calcium carbonate 1250 mg (elemental calcium 500 mg) + cholecalciferol 250 IU है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:51.196081+00:00"
+  },
+  "542f0db25e4b6e6f": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "अब आपकी दवाइयों का समय है: Augmentin 625 Duo, एक गोली और Shelcal 500, एक गोली, रात के खाने के बाद। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:53.326725+00:00"
+  },
+  "80836b54082f504b": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Augmentin 625 Duo, एक गोली और Shelcal 500, एक गोली, रात के खाने के बाद?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:55.608461+00:00"
+  },
+  "accd2abfba659ae9": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "नमस्ते, मैं Nadi बोल रही हूँ। नाश्ते से पहले कृपया ये दवाइयाँ लें: Pan-D, एक कैप्सूल। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:57.189950+00:00"
+  },
+  "c604b1eb151e8b04": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Pan-D में pantoprazole 40 mg + domperidone 30 mg है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:58.437978+00:00"
+  },
+  "042c42a638e0ea6d": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Pan-D, एक कैप्सूल, नाश्ते से पहले?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:52:59.997137+00:00"
+  },
+  "6fb6cebb97def44e": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "अब आपकी दवाइयों का समय है: Augmentin 625 Duo, एक गोली, नाश्ते के बाद। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:53:01.566008+00:00"
+  },
+  "8e75fc4d69862e50": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Augmentin 625 Duo, एक गोली, नाश्ते के बाद?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:53:03.198436+00:00"
+  },
+  "980e1eb23d06fb45": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "क्या आपने दोपहर का खाना खा लिया?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:53:04.358709+00:00"
+  },
+  "275fbee229c1b7ac": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "माफ़ कीजिए, मैं सुन नहीं पाई। क्या आपने दोपहर का खाना खा लिया? कृपया हाँ कहिए, या अभी नहीं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:53:05.638153+00:00"
+  },
+  "80b81e55a02a985c": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "कृपया दोपहर का खाना खा लीजिए, मैं आपको 30 मिनट में फिर फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:53:06.634189+00:00"
+  },
+  "14b0f44f4823ce81": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "अब आपकी दवाइयों का समय है: Augmentin 625 Duo, एक गोली, दोपहर के खाने के बाद। क्या आपने ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:53:08.202268+00:00"
+  },
+  "b2b93e11704abf4c": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "मैं Nadi फिर से बोल रही हूँ। क्या आपने अब अपनी दवाइयाँ ले ली हैं: Augmentin 625 Duo, एक गोली, दोपहर के खाने के बाद?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-29T19:53:09.956905+00:00"
   }
 }
