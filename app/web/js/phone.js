@@ -4,6 +4,7 @@
 // DOM is built with createElement/textContent only.
 import { onEvent, onReconnect } from "./sse.js";
 import { canRecord, startRecording } from "./recorder.js";
+import { mountChat } from "./chat.js";
 
 const LANGUAGE_NAMES = { en: "English", hi: "Hindi" };
 const SPEECH_LANG = { en: "en-IN", hi: "hi-IN" };
@@ -17,8 +18,10 @@ const VOICE_HINT = "Voice needs localhost or HTTPS — tap a reply instead";
 const SILENT_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
-let root = null;
-let current = null; // { id, state } of the call shown on this screen
+let root = null; // the call slot
+let chatSlot = null; // the chat, hidden while a call rings or is active
+let chat = null;
+let current = null; // { id, state, kind } of the call shown on this screen
 let idleTimer = null;
 let patientDetail = "";
 let audioEl = null;
@@ -144,14 +147,25 @@ async function speak(say) {
   return true;
 }
 
+// Stops whatever is being spoken (the patient tapped an answer while Nadi was still talking).
+function stopSpeaking() {
+  try {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (audioEl) audioEl.pause();
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 // Adds a caption for each say item and speaks it; shows a notice when no voice exists.
-async function showAndSpeak(container, says) {
+async function showAndSpeak(container, says, stillCurrent = () => true) {
   for (const say of says) {
     const caption = node("p", "caption", say.text);
     caption.lang = say.lang;
     container.append(caption);
   }
   for (const say of says) {
+    if (!stillCurrent()) break; // the patient tapped on: stop reading the old turn
     const spoken = await speak(say);
     if (!spoken) {
       const name = LANGUAGE_NAMES[say.lang] || say.lang;
@@ -177,8 +191,14 @@ function setCard(className) {
   return card;
 }
 
+function showChat(visible) {
+  if (chatSlot) chatSlot.hidden = !visible;
+  if (visible && chat) chat.refresh();
+}
+
 function renderIdle() {
   current = null;
+  showChat(true);
   const card = setCard("call-card");
   card.append(node("h2", "", "Patient's phone"));
   card.append(node("p", "call-card__status", "No call right now"));
@@ -194,9 +214,10 @@ function idleLater() {
 }
 
 function renderRinging(call) {
-  current = { id: call.id, state: "ringing" };
+  current = { id: call.id, state: "ringing", kind: call.kind };
+  showChat(false);
   const card = setCard("call-card call-card--ringing");
-  card.append(node("h2", "", "Nadi is calling…"));
+  card.append(node("h2", "", call.kind === "setup" ? "Nadi is calling to set up your medicines…" : "Nadi is calling…"));
   const buttons = node("div", "quick-replies");
   const answer = button("Answer", "btn--primary", () => onAnswer(call, answer, card));
   const decline = button("Decline", "btn--ghost", () => onDecline(call));
@@ -206,14 +227,60 @@ function renderRinging(call) {
 
 function renderEnded(text) {
   current = null;
+  showChat(true);
   const card = setCard("call-card");
   card.append(node("h2", "", "Patient's phone"));
   card.append(node("p", "call-card__status", text));
   idleLater();
 }
 
+// The setup call: one button per option the server offers, quoting the state version it is answering. No mic yet.
+async function renderActiveSetup(call, turn) {
+  current = { id: call.id, state: "active", kind: "setup" };
+  showChat(false);
+  const card = setCard("call-card");
+  card.append(node("h2", "", "In a call with Nadi"));
+  const lines = node("div", "");
+  card.append(lines);
+  const replies = node("div", "quick-replies");
+  for (const option of turn.options || []) {
+    replies.append(button(option.label, "btn--primary", () => onSetupReply(call, turn, option, card, lines, replies)));
+  }
+  card.append(replies);
+  const stillCurrent = () => current && current.id === call.id && current.state === "active" && current.turn === turn;
+  current.turn = turn;
+  await showAndSpeak(lines, turn.say, stillCurrent);
+}
+
+async function onSetupReply(call, turn, option, card, lines, replies) {
+  stopSpeaking(); // a tap while Nadi is talking moves the call on
+  setReplyControls(replies, true);
+  try {
+    const res = await fetch("/api/calls/" + call.id + "/setup-reply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ option_id: option.id, expected_version: turn.version }),
+    });
+    if (!res.ok) throw new Error("setup-reply " + res.status);
+    const next = await res.json();
+    if (next.ended) {
+      lines.textContent = "";
+      await finishCall(call, next, lines, replies);
+    } else {
+      await renderActiveSetup(call, next);
+    }
+  } catch (err) {
+    console.error(err);
+    card.append(node("p", "notice", "Could not send that. Showing where the call is."));
+    current = null; // let the next sync redraw the call from the server
+    syncState();
+  }
+}
+
 async function renderActive(call, turn) {
+  if (call.kind === "setup") return renderActiveSetup(call, turn);
   current = { id: call.id, state: "active" };
+  showChat(false);
   const card = setCard("call-card");
   card.append(node("h2", "", "In a call with Nadi"));
   const lines = node("div", "");
@@ -278,7 +345,7 @@ async function finishCall(call, turn, lines, replies) {
   if (rec) {
     note = rec.kind === "voice" && rec.text ? "You said: " + rec.text : rec.note + (rec.text ? ": " + rec.text : "");
   }
-  lines.append(node("p", "call-card__status", note));
+  if (call.kind !== "setup") lines.append(node("p", "call-card__status", note));
   await showAndSpeak(lines, turn.say);
   idleLater();
 }
@@ -426,11 +493,17 @@ function onCallEnded(data) {
   if (!current || current.id !== data.call_id) return;
   if (current.state === "ended") return; // this screen already finished it
   if (current.state === "active" && data.outcome === "replied") return;
+  // A setup call's own reply already showed how it ended on this screen.
+  if (current.state === "active" && ["agreed", "refused", "not_now"].includes(data.outcome)) return;
   renderEnded(data.outcome === "no_answer" ? "Missed call" : "Call ended");
 }
 
 export function mountPhone(el, { fullScreen = false } = {}) {
-  root = el;
+  el.textContent = "";
+  root = node("div", "");
+  chatSlot = node("div", "");
+  el.append(root, chatSlot);
+  chat = mountChat(chatSlot);
   patientDetail = "";
   showPhoneHint = fullScreen;
   renderIdle();
@@ -453,7 +526,7 @@ export function mountPhone(el, { fullScreen = false } = {}) {
     });
 
   onEvent("call.incoming", (data) => {
-    renderRinging({ id: data.call_id, language: data.language, slot_label: data.slot_label });
+    renderRinging({ id: data.call_id, kind: data.kind, language: data.language, slot_label: data.slot_label });
   });
   onEvent("call.ended", onCallEnded);
   onEvent("calls.reset", renderIdle);

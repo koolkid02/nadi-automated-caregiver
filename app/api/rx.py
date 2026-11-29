@@ -185,10 +185,13 @@ async def _voice(request: Request, says: list[Say]) -> None:
             say.audio_url = url
 
 
-async def respond(request: Request, rx_id: str, session: Session, turn: RxTurn, ctx: Ctx) -> RxTurn:
-    """Decorate the turn and voice its lines. Call only after the database connection is closed."""
+async def respond(
+    request: Request, rx_id: str, session: Session, turn: RxTurn, ctx: Ctx, *, voiced: bool = True
+) -> RxTurn:
+    """Decorate the turn and voice its lines (never in the chat, D-02). Call only after the connection is closed."""
     out = _decorate(request, rx_id, session, turn, ctx)
-    await _voice(request, out.say)
+    if voiced:
+        await _voice(request, out.say)
     return out
 
 
@@ -227,6 +230,17 @@ def _done_turn(session: Session, ctx: Ctx, version: int) -> RxTurn:
 
 @router.post("/api/rx/sample/{sample_id}")
 async def start_from_sample(sample_id: str, request: Request) -> RxTurn:
+    rx_id, session, turn, ctx = start_sample_session(sample_id, request)
+    return await respond(request, rx_id, session, turn, ctx)
+
+
+def start_sample_session(
+    sample_id: str, request: Request, mode: Literal["readback", "chat"] = "readback"
+) -> tuple[str, Session, RxTurn, Ctx]:
+    """Create the prescription for a demo sample and open its dialog (the caller voices or decorates the turn).
+
+    `mode` chat (Phase 2.1) opens the same prescription for the chat, which asks only the doubtful items.
+    """
     state = request.app.state
     data_dir = state.settings.nadi_data_dir
     try:
@@ -258,6 +272,7 @@ async def start_from_sample(sample_id: str, request: Request) -> RxTurn:
             provenance_line=sample.provenance.line,
             cards=sample.medicines,
             ctx=ctx,
+            mode=mode,
         )
         session, turn = start(session, ctx)
         source_photo = image_path(data_dir, sample_id)
@@ -290,7 +305,7 @@ async def start_from_sample(sample_id: str, request: Request) -> RxTurn:
         raise
     finally:
         conn.close()
-    return await respond(request, rx_id, session, turn, ctx)
+    return rx_id, session, turn, ctx
 
 
 # -- read the current turn -----------------------------------------------------------------
@@ -350,7 +365,7 @@ class ConfirmIn(BaseModel):
 
 
 async def understand_and_apply(
-    request: Request, rx_id: str, text: str, source: InputSource, expected_version: int
+    request: Request, rx_id: str, text: str, source: InputSource, expected_version: int, *, voiced: bool = True
 ) -> RxTurn:
     """Understand what the caregiver typed or said, apply it, save, and answer (CONF-02, CONF-06).
 
@@ -406,14 +421,21 @@ async def understand_and_apply(
     finally:
         conn.close()
     turn = turn.model_copy(update={"version": expected_version + 1})
-    return await respond(request, rx_id, new, turn, ctx)
+    return await respond(request, rx_id, new, turn, ctx, voiced=voiced)
 
 
 @router.post("/api/rx/{rx_id}/answer")
 async def answer(rx_id: str, body: AnswerIn, request: Request) -> RxTurn:
+    return await answer_turn(request, rx_id, body)
+
+
+async def answer_turn(request: Request, rx_id: str, body: AnswerIn, *, voiced: bool = True) -> RxTurn:
+    """Apply one answer; `voiced=False` is the chat, whose lines are text only (D-02)."""
     rx_id = _check(rx_id)
     if body.type == "text":
-        return await understand_and_apply(request, rx_id, body.value or "", "text", body.expected_version)
+        return await understand_and_apply(
+            request, rx_id, body.value or "", "text", body.expected_version, voiced=voiced
+        )
     conn = _open(request)
     try:
         row = _row(conn, rx_id)
@@ -438,7 +460,7 @@ async def answer(rx_id: str, body: AnswerIn, request: Request) -> RxTurn:
         turn = turn.model_copy(update={"version": body.expected_version + 1})
     finally:
         conn.close()
-    return await respond(request, rx_id, new, turn, ctx)
+    return await respond(request, rx_id, new, turn, ctx, voiced=voiced)
 
 
 @router.post("/api/rx/{rx_id}/confirm")

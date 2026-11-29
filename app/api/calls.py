@@ -11,8 +11,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 
+from app.api.chat import setup_turn
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.calls.orchestrator import end_call, expire_ringing
+from app.calls.setup import SETUP_KIND
 from app.calls.turns import TEST_CALL_QUICK_REPLIES, Received, TurnOut, closing_turn, opening_turn
 from app.clock import format_ist
 from app.db.connection import connect
@@ -100,6 +102,17 @@ async def phone_state(request: Request) -> dict:
         row = conn.execute(
             "SELECT * FROM calls WHERE state IN ('ringing', 'active') ORDER BY id DESC LIMIT 1"
         ).fetchone()
+        # A setup call answers with the step it is on (Phase 2.1); the test call keeps its opening turn.
+        active_setup = None
+        if row and row["state"] == "active" and row["kind"] == SETUP_KIND:
+            try:
+                active_setup = setup_turn(request, conn, row)
+            except HTTPException:  # its prescription moved on (Start over): the call is over
+                request_state = request.app.state
+                end_call(conn, row["id"], "abandoned", request_state.clock.now(), ("active",))
+                conn.commit()
+                request_state.bus.publish("call.ended", {"call_id": row["id"], "outcome": "abandoned"})
+                row = None
     finally:
         conn.close()
     if row is None:
@@ -112,8 +125,8 @@ async def phone_state(request: Request) -> dict:
         "slot_label": row["slot_label"],
     }
     if row["state"] == "active":
-        opening = await _voiced(request, opening_turn(row["id"], _ref(request), row["language"]))
-        call["turn"] = opening.model_dump()
+        step = active_setup or opening_turn(row["id"], _ref(request), row["language"])
+        call["turn"] = (await _voiced(request, step)).model_dump()
     return {"call": call}
 
 
@@ -124,6 +137,8 @@ async def answer_call(call_id: int, request: Request) -> TurnOut:
     try:
         _expire(request, conn)
         row = _call_row(conn, call_id)
+        # Built before the call is claimed, so a setup call whose prescription moved on is never left active.
+        turn = setup_turn(request, conn, row) if row["kind"] == SETUP_KIND else opening_turn(call_id, _ref(request), row["language"])
         now_iso = state.clock.now().isoformat(timespec="microseconds")
         cur = conn.execute(
             "UPDATE calls SET state = 'active', answered_at = ? WHERE id = ? AND state = 'ringing'",
@@ -132,7 +147,6 @@ async def answer_call(call_id: int, request: Request) -> TurnOut:
         if cur.rowcount != 1:
             conn.rollback()
             raise HTTPException(status_code=409, detail="call is no longer ringing")
-        turn = opening_turn(call_id, _ref(request), row["language"])
         conn.execute(
             "INSERT INTO call_turns (call_id, seq, speaker, phrase_id, text, created_at) "
             "VALUES (?, 1, 'nadi', ?, ?, ?)",
