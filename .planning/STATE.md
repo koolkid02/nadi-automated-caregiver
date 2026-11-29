@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: "2.1"
+current_phase: "02.1"
 current_phase_name: Chat + Call Setup
 status: executing
-stopped_at: Completed 02-13-PLAN.md
-last_updated: "2026-11-29T04:00:54.198Z"
-last_activity: 2026-11-28
-last_activity_desc: Phase 02 execution started
-state_head: 3c5cd1caff82e4fa50853093731db7a26d099a7c
+stopped_at: Completed 02.1-01-PLAN.md
+last_updated: "2026-11-29T04:11:19.410Z"
+last_activity: 2026-11-29
+last_activity_desc: Phase 02.1 execution started
+state_head: 9437878479c6307ab7ae0e9db5b34e4a47e04714
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 27
-  completed_plans: 20
+  completed_plans: 21
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** Photo → voice confirmation → schedule. A caregiver photographs an Indian prescription, Nadi reads each medicine back aloud in Hindi or English, the caregiver confirms or corrects by voice, and a correct schedule comes out.
-**Current focus:** Phase 02 — Setup Flow
+**Current focus:** Phase 02.1 — Chat + Call Setup
 
 ## Current Position
 
-Phase: 2.1 (Chat + Call Setup) — READY TO EXECUTE
-Plan: 13 of 13
+Phase: 02.1 (Chat + Call Setup) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
-Last activity: 2026-11-28 — Phase 02 execution started
+Last activity: 2026-11-29 — Phase 02.1 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -85,6 +85,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P11 | 50min | 2 tasks | 12 files |
 | Phase 02 P12 | 45min | 3 tasks | 14 files |
 | Phase 02 P13 | 40min | 3 tasks | 12 files |
+| Phase 02.1 P01 | 55min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -144,6 +145,7 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-12: WIRED vision true (all four live with a key); RX-01/RX-02 left unchecked because the live Document AI shape (D-12) is unverified and nothing ran on a phone
 - [Phase 02]: 02-13: Met XL 25 keeps canonical ingredient metoprolol; succinate and extended-release detail in parentheses; Limcee 500 form stays tablet (chewable noted only)
 - [Phase 02]: 02-13: committed audio covers fixed phrases plus the scripted sample walk (124 mp3s en and hi); Hindi listening verdict, physical-pack drug check, sample photos and mic probe remain developer follow-ups
+- [Phase 02.1]: 02.1-01: chat mode forces the Phase 2 read-back for Undo, Keep it and reopen so they never silently re-confirm; chat_medicine_n names a doubtful brand without a made-up value; OptionOut moved to app/calls/turns.py
 
 ### Pending Todos
 
@@ -172,6 +174,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-28T09:28:08.748Z
-Stopped at: Completed 02-13-PLAN.md
+Last session: 2026-11-29T04:11:19.237Z
+Stopped at: Completed 02.1-01-PLAN.md
 Resume file: None
