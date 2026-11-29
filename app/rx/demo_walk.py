@@ -6,23 +6,31 @@ each sample with the same rule the tests and the smoke script use and collects t
 text of every `Say`. `scripts/pregen_audio.py` renders that set once, with the developer's
 key; the keys it writes are the keys the app looks up, because the text is identical.
 
+The dose calls (plan 03-08) are walked the same way: `dose_call_lines` builds every line a dose call can say for
+the three samples with the functions the routes speak (dose.items_for_group, dose.start, dose.advance), so the
+audio a judge hears is the text the app shows. The greeting "Namaste {name}." holds the patient's name and is never
+in the set: a browser voice speaks it, and it is always shown as a caption.
+
 Pure: no network, no clock, no database. A line that needs a slot filled (a medicine name,
 a count) is already filled here, so the audio is specific to the sample.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from app.calls.setup import MEALS, SetupState, apply_choice, meal_options, opening
+from app.calls import dose
+from app.calls.setup import MEALS, SetupState, apply_choice, ctx_with_meals, meal_options, opening
 from app.clock import IST
 from app.refdata.loader import get_reference_data
-from app.rx.machine import Ctx, apply_input, new_session, start
+from app.rx.machine import Ctx, apply_input, finalise_rows, new_session, start
 from app.rx.matcher import BrandMatcher
 from app.rx.model import Input, RxTurn
+from app.rx.store import med_specs
 from app.samples import SAMPLES, load_fixture, normalize_fixture
+from app.schedule.engine import group_rings, rings_between
 
-__all__ = ["DEMO_MEALS", "DEMO_NOW", "demo_lines", "scripted_choice", "setup_call_lines"]
+__all__ = ["DEMO_MEALS", "DEMO_NOW", "demo_lines", "dose_call_lines", "scripted_choice", "setup_call_lines"]
 
 # A fixed Saturday afternoon, so "today", "tomorrow" and the dose dates in the lines never drift.
 DEMO_NOW = datetime(2026, 11, 28, 15, 0, tzinfo=IST)
@@ -117,8 +125,9 @@ def demo_lines(data_dir: Path | str, lang: str) -> list[str]:
     return list(seen)
 
 
-def _setup_call(state: SetupState, session: Any, ctx: Ctx) -> list[str]:
-    """Every line of one agreed setup call: the opening, a yes, each meal at the profile time, then a yes at the plan."""
+def _setup_call_walk(state: SetupState, session: Any, ctx: Ctx) -> tuple[list[str], SetupState]:
+    """Every line of one agreed setup call (the opening, a yes, each meal at the profile time, then a yes at the plan)
+    and the final state, whose meals are the told ones."""
     lines = [say.text for say in opening(state, ctx).say]
     state, turn = apply_choice(state, "yes", session, ctx)
     lines.extend(say.text for say in turn.say)
@@ -133,7 +142,12 @@ def _setup_call(state: SetupState, session: Any, ctx: Ctx) -> list[str]:
     lines.extend(say.text for say in turn.say)
     if state.outcome != "agreed":
         raise RuntimeError("the scripted setup call did not end agreed")
-    return lines
+    return lines, state
+
+
+def _setup_call(state: SetupState, session: Any, ctx: Ctx) -> list[str]:
+    """Every line of one agreed setup call: the opening, a yes, each meal at the profile time, then a yes at the plan."""
+    return _setup_call_walk(state, session, ctx)[0]
 
 
 def setup_call_lines(data_dir: Path | str, lang: str) -> list[str]:
@@ -153,4 +167,76 @@ def setup_call_lines(data_dir: Path | str, lang: str) -> list[str]:
         state = SetupState(prescription_id=session.prescription_id, lang=lang, profile_meals=dict(DEMO_MEALS))
         for text in _setup_call(state, session, ctx):
             seen.setdefault(text, None)
+    return list(seen)
+
+
+_PLACEHOLDER_NAME = "Patient"  # the walk has no patient: the greeting that holds the name is dropped from the set
+_GREETING = "dose_greet"
+_DOSE_WINDOW = timedelta(days=3)
+
+
+def _dose_scripts(rows: list[dict[str, Any]], meals: dict[str, str], lang: str) -> list[dose.Script]:
+    """The first-ring and the call-back script of every ring group of the saved rows in the next three days."""
+    rows_by_id = {str(row["id"]): row for row in rows}
+    groups = group_rings(rings_between(med_specs(rows), meals, DEMO_NOW, DEMO_NOW + _DOSE_WINDOW))
+    scripts = []
+    for group in groups:
+        items = tuple(dose.items_for_group(group, rows_by_id))
+        for attempt in (1, 2):
+            scripts.append(dose.Script(items, group.meal, group.phase, attempt, lang, _PLACEHOLDER_NAME))
+    return scripts
+
+
+def _script_lines(script: dose.Script, ref: Any) -> list[str]:
+    """Every Say of one script's conversation, in speaking order, the greeting left out."""
+    says: list[Any] = []
+    conv = dose.start(script, ref)
+    says.extend(conv.last)
+
+    def ask_about(at: dose.Conv) -> None:
+        for which in ["all", *range(len(script.items))]:  # the which-one lines at this question, for every medicine
+            says.extend(dose.advance(at, f"which_one:{which}", script, ref).say)
+
+    ask_about(conv)
+    if conv.step == "meal":
+        says.extend(dose.advance(conv, "unclear", script, ref).say)  # the meal re-ask
+        says.extend(dose.advance(conv, "not_eaten", script, ref).say)
+        step = dose.advance(conv, "eaten", script, ref)  # then the one-time food question
+        says.extend(step.say)
+        ask_about(step.conv)
+        says.extend(dose.advance(step.conv, "food", script, ref).say)  # a reply to the food, then the medicines
+        step = dose.advance(step.conv, "skip", script, ref)
+        says.extend(step.say)
+        conv = step.conv
+    if conv.step == "meds":
+        ask_about(conv)
+    return [say.text for say in says if say.phrase_id != _GREETING]
+
+
+def dose_call_lines(data_dir: Path | str, lang: str) -> list[str]:
+    """Every distinct line a dose call can say over printed, neat and messy, in speaking order (plan 03-08, CALL-07).
+
+    For each sample the chat doubts are answered with `scripted_choice`, the setup call is agreed at the profile times,
+    the saved rows give the ring groups of the next three days, and for each group the lines of the first call and of the
+    call-back are built with dose.start and dose.advance: the opening or the meal question, the re-ask, the not-eaten
+    line, the food question and reply, the medicine line, and each medicine's which-one lines. The name-bearing greeting
+    is never included. The text equals what the app speaks, so a committed file is found by the same key.
+    """
+    ref = get_reference_data(data_dir)
+    ctx = Ctx(ref=ref, matcher=BrandMatcher(ref), now=DEMO_NOW, meals=dict(DEMO_MEALS))
+    seen: dict[str, None] = {}
+    for sample_id, _label in SAMPLES:
+        session = _sample_session(data_dir, sample_id, lang, ctx, "chat")
+        if session is None:
+            continue
+        session, _turn = _settle(*start(session, ctx), ctx)  # the chat doubts, answered by tap
+        state = SetupState(prescription_id=session.prescription_id, lang=lang, profile_meals=dict(DEMO_MEALS))
+        _lines, state = _setup_call_walk(state, session, ctx)
+        plan_ctx = ctx_with_meals(state, ctx)
+        rows = finalise_rows(session, plan_ctx)
+        for number, row in enumerate(rows, start=1):
+            row["id"] = number  # the saved rows have ids; finalise_rows' rows do not
+        for script in _dose_scripts(rows, plan_ctx.meals, lang):
+            for text in _script_lines(script, ref):
+                seen.setdefault(text, None)
     return list(seen)

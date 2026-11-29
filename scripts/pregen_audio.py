@@ -5,12 +5,14 @@ Run it with:
   bash scripts/probes/run.sh scripts/pregen_audio.py --dry-run     (no key needed)
 
 For every fixed phrase (no "{slot}" in it, and not a chat_ phrase: chat lines are text only) in English and Hindi, and every line spoken
-on the scripted path through the three samples (app/rx/demo_walk.py demo_lines) and on the scripted
-setup call over them (setup_call_lines), it writes
+on the scripted path through the three samples (app/rx/demo_walk.py demo_lines), on the scripted
+setup call over them (setup_call_lines) and on the dose calls and their conversation (dose_call_lines, plan 03-08:
+built with the functions the app speaks), it writes
 data/audio/{key}.mp3, where the key is app.voice.speech_key, exactly what the app
 looks up. data/audio/manifest.json is rebuilt from the current phrase set, and any
 mp3 the manifest no longer references is reported as stale. Commit data/audio/ so
-judges without a key still hear the real Sarvam voice.
+judges without a key still hear the real Sarvam voice. The name-bearing greeting ("Namaste {name}.") and the chat
+lines are never voiced.
 
 voice.json is pinned (pinned true, pinned_at) only after every phrase was
 generated, so a mistyped speaker name is never pinned. The key is never printed.
@@ -31,7 +33,7 @@ from app.config import Settings, has_sarvam_key
 from app.providers.sarvam.client import SarvamClient, SarvamError, quiet_http_logs
 from app.providers.sarvam.tts import SarvamTTS
 from app.refdata.loader import load_reference_data
-from app.rx.demo_walk import demo_lines, setup_call_lines
+from app.rx.demo_walk import demo_lines, dose_call_lines, setup_call_lines
 from app.speech import KEY_RE, committed_audio_path, write_audio_atomic
 from app.voice import LANG_CODES, VoiceConfig, load_voice_config, save_voice_config, speech_key
 from scripts.probes.probe_docai import DEFAULT_PROBES_FILE, write_probe_block
@@ -56,12 +58,12 @@ def fixed_phrases(data_dir: Path) -> list[tuple[str, str, str]]:
 
 
 def demo_phrases(data_dir: Path, fixed: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
-    """(lang, "demo_line", text) for every line on the scripted sample path and the scripted setup call (plan 02.1-07)
-    that is not already a fixed phrase, each text once."""
+    """(lang, "demo_line", text) for every line on the scripted sample path, the scripted setup call (plan 02.1-07) and
+    the scripted dose calls with their conversation (plan 03-08) that is not already a fixed phrase, each text once."""
     seen = {(lang, text) for lang, _, text in fixed}
     phrases: list[tuple[str, str, str]] = []
     for lang in LANG_CODES:
-        for text in [*demo_lines(data_dir, lang), *setup_call_lines(data_dir, lang)]:
+        for text in [*demo_lines(data_dir, lang), *setup_call_lines(data_dir, lang), *dose_call_lines(data_dir, lang)]:
             if (lang, text) not in seen:
                 seen.add((lang, text))
                 phrases.append((lang, DEMO_PHRASE_ID, text))
@@ -206,7 +208,7 @@ def main(argv: list[str] | None = None, *, transport: Any = None) -> int:
     audio_dir = data_dir / "audio"
 
     if args.dry_run:
-        for title, group in (("Fixed phrases", fixed), ("Demo lines (scripted sample path and setup call)", demo)):
+        for title, group in (("Fixed phrases", fixed), ("Demo lines (scripted sample path, setup call and dose calls)", demo)):
             print(f"== {title}: {len(group)}")
             for lang, phrase_id, text in group:
                 key = speech_key(voice, lang, text)
@@ -217,6 +219,9 @@ def main(argv: list[str] | None = None, *, transport: Any = None) -> int:
             for path in sorted(audio_dir.glob("*.mp3")):
                 if path.stem not in keys:
                     print(f"{path.name}: stale (safe to delete)")
+        pending = [(lang, phrase_id, text) for lang, phrase_id, text in phrases if not committed_audio_path(data_dir, speech_key(voice, lang, text)).exists()]
+        by_lang = {lang: sum(1 for item in pending if item[0] == lang) for lang in LANG_CODES}
+        print(f"Not yet generated: {len(pending)} of {len(phrases)} ({', '.join(f'{n} {lang}' for lang, n in by_lang.items())})")
         print(f"Dry run: {len(fixed)} fixed + {len(demo)} demo line(s) = {len(phrases)} total; nothing written.")
         return 0
 
