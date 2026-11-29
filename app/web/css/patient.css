@@ -130,3 +130,109 @@ body.pa-body {
     border-right: 2px solid var(--line);
   }
 }
+
+/* ---------- The incoming call (plan 03.1-01, D-04): full screen over the thread ---------- */
+
+.pa-call {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.pa-call--ring { background: var(--ink); color: var(--bg); }
+.pa-call--active { background: var(--bg); color: var(--ink); justify-content: flex-start; }
+
+.pa-call-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  font-weight: 800;
+}
+
+.pa-call--ring .pa-call-avatar { animation: pa-pulse 1.4s ease-in-out infinite; }
+
+@keyframes pa-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-call--ring .pa-call-avatar { animation: none; }
+}
+
+.pa-call-name { margin: 0; font-size: 36px; font-weight: 800; }
+.pa-call-sub { margin: 0 0 16px; font-size: 22px; line-height: 1.4; text-align: center; }
+
+.pa-call-btn {
+  width: 100%;
+  max-width: 420px;
+  min-height: 72px;
+  font-size: 24px;
+  font-weight: 800;
+  border-radius: 36px;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+}
+
+.pa-call-btn--answer { background: var(--ok); }
+.pa-call-btn--decline { background: var(--danger); }
+.pa-call-btn:disabled { opacity: 0.6; cursor: default; }
+
+.pa-call-lines { width: 100%; max-width: 520px; }
+.pa-call-lines .caption { margin: 0 0 12px; font-size: 24px; line-height: 1.45; white-space: pre-line; }
+.pa-call-lines .hint, .pa-call .hint { font-size: 18px; color: var(--muted); }
+.pa-call-heard { width: 100%; max-width: 520px; margin: 0; font-size: 20px; color: var(--muted); }
+.pa-call-ended { margin: auto 0; font-size: 32px; font-weight: 800; text-align: center; }
+.pa-call-notice { width: 100%; max-width: 520px; margin: 0; font-size: 20px; color: var(--danger); }
+
+.pa-call-replies {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pa-call-opt {
+  width: 100%;
+  min-height: 64px;
+  font-size: 22px;
+  font-weight: 700;
+  border-radius: 16px;
+  border: 2px solid var(--accent);
+  background: var(--accent);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pa-mic {
+  width: 100%;
+  min-height: 80px;
+  font-size: 22px;
+  font-weight: 700;
+  border-radius: 16px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.pa-mic.mic-btn--recording { background: var(--danger); border-color: var(--danger); color: #fff; }
+.pa-call-opt:disabled, .pa-mic:disabled { opacity: 0.6; cursor: default; }
+.pa-call-count { font-size: 18px; text-align: center; }

@@ -77,3 +77,51 @@ def test_patient_css_has_big_type_and_big_tap_targets(client):
     assert "font-size: 22px" in block(css, ".pa-msg")
     assert "min-height: 64px" in block(css, ".pa-btn")
     assert "min-width: 900px" in css
+
+
+# -- call_overlay.js (the full-screen setup call) --------------------------------------------------------
+
+
+def test_call_overlay_is_text_only_and_uses_the_existing_call_routes(client):
+    js = source(client, "/static/js/call_overlay.js")
+    for prop in INJECTION:
+        assert prop not in js
+    assert "export function mountCallOverlay" in js
+    for route in ("/api/phone/state", "/answer", "/decline", "/setup-reply", "/setup-voice"):
+        assert route in js
+    assert "option_id: option.id" in js and "expected_version: turn.version" in js
+    assert "String(turn.version)" in js  # the voice route's multipart field
+
+
+def test_call_overlay_has_the_mic_the_hint_and_the_doorbell(client):
+    js = source(client, "/static/js/call_overlay.js")
+    assert "holdToTalk(" in js and "canRecord()" in js
+    assert "Voice needs localhost or HTTPS" in js
+    for event in ("call.incoming", "call.ended", "calls.reset", "visibilitychange"):
+        assert event in js
+    assert "Nadi is calling to set up your medicines" in js
+    assert "Incoming call from Nadi" in js
+
+
+def test_call_overlay_unlocks_audio_before_its_first_await(client):
+    js = source(client, "/static/js/call_overlay.js")
+    answer = js[js.index("async function onAnswer") : js.index("async function onDecline")]
+    assert "unlockAudio();" in answer and "await" in answer
+    assert answer.index("unlockAudio();") < answer.index("await")
+
+
+def test_call_overlay_is_standalone_and_patient_js_mounts_it(client):
+    overlay = source(client, "/static/js/call_overlay.js")
+    imports = [line for line in overlay.splitlines() if line.startswith("import ")]
+    assert imports and all("phone.js" not in line and "chat.js" not in line for line in imports)
+    patient = source(client, "/static/js/patient.js")
+    assert "mountCallOverlay(" in patient and "./call_overlay.js" in patient
+
+
+def test_patient_css_styles_the_incoming_call(client):
+    css = source(client, "/static/css/patient.css")
+    for selector in (".pa-call", ".pa-call-btn--answer", ".pa-call-btn--decline", ".pa-call-opt", ".pa-mic"):
+        assert selector + " {" in css, selector
+    assert "min-height: 72px" in block(css, ".pa-call-btn")
+    assert "min-height: 64px" in block(css, ".pa-call-opt")
+    assert "prefers-reduced-motion" in css
