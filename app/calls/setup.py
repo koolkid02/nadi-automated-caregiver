@@ -338,9 +338,24 @@ def _set_meal(state: SetupState, hhmm: str, session: Session, ctx: Ctx) -> tuple
 # -- what the patient said (plan 02.1-06) ----------------------------------------------
 
 
+# A reply is a plain refusal only when every word is a refusal word or a courtesy word and at least one is a refusal
+# word: "no", "nahi", "no thanks", "mat karo". Any other reply that merely holds a negation ("no problem", "pata nahi",
+# "I can't hear you", "nahi samjha") is unclear: a No stops every call for good, so it is never guessed (CR-01, D-09).
+_REFUSAL_WORDS = frozenset({"no", "nope", "nahi", "nahin", "nhi", "na", "mat", "नहीं", "नही", "ना", "मत"})
+_REFUSAL_COURTESY = frozenset(
+    {"thanks", "thank", "you", "please", "ji", "jee", "karo", "chahiye", "mujhe", "जी", "करो", "चाहिए", "मुझे"}
+)
+
+
+def _plain_refusal(spoken: list[str]) -> bool:
+    words = {word.strip("-./") for word in spoken} - {""}  # "No." is a no
+    return bool(words & _REFUSAL_WORDS) and words <= (_REFUSAL_WORDS | _REFUSAL_COURTESY)
+
+
 def _meaning(text: str, ctx: Ctx) -> str | None:
     """yes, no, not_now or repeat when the words plainly say so, else None. Not now is checked before any no, and the
-    parser reads a negation first, so "abhi nahi" and "theek nahi hai" are never a yes (D-09, CR-01)."""
+    parser reads a negation first, so "abhi nahi" and "theek nahi hai" are never a yes (D-09). Only a plain refusal is
+    a no; a reply with a negation in it that is not one ("no problem", "I don't know") is None (CR-01)."""
     if not text:
         return None
     spoken = normalise(text).split()
@@ -348,8 +363,10 @@ def _meaning(text: str, ctx: Ctx) -> str | None:
         words = normalise(phrase).split()
         if words and any(spoken[i : i + len(words)] == words for i in range(len(spoken) - len(words) + 1)):
             return "not_now"
+    if _plain_refusal(spoken):
+        return "no"
     parsed = parse(text, ParseCtx(awaiting="summary", lexicon=ctx.ref.lexicon, intents=ctx.ref.intents))
-    return parsed.intent if parsed.intent in ("yes", "no", "repeat") else None
+    return parsed.intent if parsed.intent in ("yes", "repeat") else None
 
 
 def _ask_again(state: SetupState, ctx: Ctx) -> SetupTurn:
@@ -377,9 +394,10 @@ def _unclear(state: SetupState, ctx: Ctx, lead: Say | None = None) -> tuple[Setu
 def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tuple[SetupState, SetupTurn, bool]:
     """Apply what the patient said or typed: (new state, what Nadi says, whether the meal-time fallback may be asked).
 
-    At the agreement and the plan question a yes is read from the words (not now first, a negation before any yes);
-    an empty or unclear reply is never a yes, a no or a not now. At a meal question the spoken time is read by
-    parse_meal_time and must come after the meal before it; nothing else changes anything. The third value is True
+    At the agreement and the plan question a yes is read from the words (not now first, a negation before any yes) and
+    a no only from a plain refusal; an empty or unclear reply ("no problem" and "pata nahi" included) is never a yes,
+    a no or a not now. At a meal question the spoken time is read by parse_meal_time and must come after the meal
+    before it; nothing else changes anything. The third value is True
     only for a meal answer that is not a yes, no or repeat and whose time the parser could not read (the live-only
     fallback may then propose one; it is never applied without the patient's yes).
     """

@@ -132,12 +132,23 @@ def test_a_spoken_yes_at_the_agreement_moves_to_the_meal_questions(rx_open, said
     assert out["heard"] == said and out["ended"] is False
 
 
-@pytest.mark.parametrize("said", ["nahi", "no", "mat karo", "theek nahi hai", "नहीं"])
+@pytest.mark.parametrize("said", ["nahi", "no", "mat karo", "no thanks", "nahin", "na", "नहीं"])
 def test_a_spoken_no_ends_the_call_and_stops_all_calls(rx_open, said):
     client, _stt, call_id, turn = at_agreement(rx_open, said)
     out = speak(client, call_id, turn["version"]).json()
     assert out["ended"] is True and [s["phrase_id"] for s in out["say"]] == ["setup_refused"]
     assert client.get("/api/setup/status").json()["calls_stopped"] is True
+
+
+@pytest.mark.parametrize(
+    "said", ["no problem", "I don't know", "I can't hear you", "pata nahi", "nahi samjha", "theek nahi hai", "haan nahi to"]
+)
+def test_a_negation_inside_a_longer_reply_is_unclear_and_never_stops_the_calls(rx_open, said):
+    client, _stt, call_id, turn = at_agreement(rx_open, said)
+    out = speak(client, call_id, turn["version"]).json()
+    assert out["ended"] is False and out["say"][0]["phrase_id"] == "setup_open"  # asked again, nothing decided
+    assert option_ids(out) == ["yes", "no", "not_now"]
+    assert client.get("/api/setup/status").json()["calls_stopped"] is False
 
 
 @pytest.mark.parametrize("said", ["abhi nahi", "baad mein", "not now", "later", "अभी नहीं", "बाद में"])
@@ -192,13 +203,13 @@ def test_a_meal_time_not_after_the_meal_before_asks_again_with_the_options(rx_op
 
 
 def test_a_yes_at_the_plan_question_by_voice_saves_and_unclear_does_not(rx_open):
-    client, _stt, call_id, turn = at_agreement(rx_open, "haan", "8", "1", "8", "10", "hmm kya", "nahi nahi samajh", "theek hai")
+    client, _stt, call_id, turn = at_agreement(rx_open, "haan", "8", "1", "8", "10", "hmm kya", "nahi", "theek hai")
     for _ in range(5):
         turn = speak(client, call_id, turn["version"]).json()
     assert option_ids(turn) == ["yes", "no", "not_now"] and turn["say"][-1]["phrase_id"] == "setup_ask_yes"
     unclear = speak(client, call_id, turn["version"]).json()
     assert [s["phrase_id"] for s in unclear["say"]] == ["setup_ask_yes"] and unclear["ended"] is False
-    refused = speak(client, call_id, unclear["version"]).json()  # "nahi nahi samajh" has a negation: a no
+    refused = speak(client, call_id, unclear["version"]).json()  # "nahi" is a plain refusal: a no
     assert refused["ended"] is True and [s["phrase_id"] for s in refused["say"]] == ["setup_refused"]
 
 
@@ -500,7 +511,7 @@ def test_a_model_problem_is_the_ordinary_unclear_path(rx_open, rx_env, error):
 def test_the_model_is_never_asked_about_yes_no_not_now_or_the_agreement(rx_open, rx_env):
     llm = InnerLLM({"time": "08:15"})
     client = open_chat_client(rx_open)
-    use_stt(client, ScriptedSTT("hmm", "kya", "haan", "8", "1", "8", "10", "hmm kya", "kuch bhi", "nahi nahi samajh"))
+    use_stt(client, ScriptedSTT("hmm", "kya", "haan", "8", "1", "8", "10", "hmm kya", "kuch bhi", "nahi"))
     use_llm(client, llm)
     call_id, turn = ring_and_answer(client)
     for _ in range(9):  # two unclear at the agreement, a yes, four readable times, two unclear at the plan question
