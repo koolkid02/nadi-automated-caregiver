@@ -141,11 +141,32 @@ def test_a_hedged_yes_at_the_agreement_is_unclear_and_does_not_start_the_intervi
 
 
 @pytest.mark.parametrize("said", ["nahi", "no", "mat karo", "no thanks", "nahin", "na", "नहीं"])
-def test_a_spoken_no_ends_the_call_and_stops_all_calls(rx_open, said):
+def test_a_spoken_no_ends_the_call_as_not_now_and_stops_nothing(rx_open, said):
     client, _stt, call_id, turn = at_agreement(rx_open, said)
     out = speak(client, call_id, turn["version"]).json()
-    assert out["ended"] is True and [s["phrase_id"] for s in out["say"]] == ["setup_refused"]
-    assert client.get("/api/setup/status").json()["calls_stopped"] is True
+    assert out["ended"] is True and [s["phrase_id"] for s in out["say"]] == ["setup_not_now"]
+    status = client.get("/api/setup/status").json()
+    assert status["calls_stopped"] is False and status["alert"] is None and status["status"] == "not_now"
+    assert client.get("/api/chat/state").json()["stage"] == "not_now"  # waiting, with Call again
+
+
+@pytest.mark.parametrize("said", ["stop calling me", "band karo", "call mat karo"])
+def test_stop_calling_me_on_the_setup_call_is_not_now_with_no_stop(rx_open, said):
+    client, _stt, call_id, turn = at_agreement(rx_open, said)
+    out = speak(client, call_id, turn["version"]).json()
+    assert out["ended"] is True and [s["phrase_id"] for s in out["say"]] == ["setup_not_now"]
+    status = client.get("/api/setup/status").json()
+    assert status["calls_stopped"] is False and status["alert"] is None
+
+
+def test_band_karo_at_a_meal_question_ends_the_call_as_not_now(rx_open):
+    client, _stt, call_id, turn = at_agreement(rx_open, "haan", "band karo")
+    asked = speak(client, call_id, turn["version"]).json()
+    assert asked["say"][0]["phrase_id"] == "setup_ask_breakfast"
+    out = speak(client, call_id, asked["version"]).json()
+    assert out["ended"] is True and [s["phrase_id"] for s in out["say"]] == ["setup_not_now"]
+    status = client.get("/api/setup/status").json()
+    assert status["calls_stopped"] is False and status["alert"] is None and status["status"] == "not_now"
 
 
 @pytest.mark.parametrize(
@@ -217,8 +238,8 @@ def test_a_yes_at_the_plan_question_by_voice_saves_and_unclear_does_not(rx_open)
     assert option_ids(turn) == ["yes", "no", "not_now"] and turn["say"][-1]["phrase_id"] == "setup_ask_yes"
     unclear = speak(client, call_id, turn["version"]).json()
     assert [s["phrase_id"] for s in unclear["say"]] == ["setup_ask_yes"] and unclear["ended"] is False
-    refused = speak(client, call_id, unclear["version"]).json()  # "nahi" is a plain refusal: a no
-    assert refused["ended"] is True and [s["phrase_id"] for s in refused["say"]] == ["setup_refused"]
+    refused = speak(client, call_id, unclear["version"]).json()  # "nahi" is a plain refusal: Not now (D-P6)
+    assert refused["ended"] is True and [s["phrase_id"] for s in refused["say"]] == ["setup_not_now"]
 
 
 # -- the route is checked before the audio is trusted, and nothing spoken is stored --------------------------------

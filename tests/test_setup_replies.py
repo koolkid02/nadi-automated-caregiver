@@ -1,8 +1,8 @@
 """How the setup call reads a spoken or typed reply at the agreement and the plan question (D-09, CR-01, WR-01).
 
-Pure and offline: the real data directory, no route. A No stops every call for good, so only a plain refusal is a No;
-a reply that merely holds a negation word is unclear (asked again, the taps pointed out after two). Only a plain yes
-is a Yes.
+Pure and offline: the real data directory, no route. Since D-P6 a plain refusal is Not now (the call ends, nothing is
+stopped); only a plain refusal is read that way, and a reply that merely holds a negation word is unclear (asked again,
+the taps pointed out after two). "Stop calling me" at any setup question is Not now too. Only a plain yes is a Yes.
 """
 
 from datetime import datetime
@@ -34,11 +34,10 @@ def state_at(step, lang="en"):
 
 
 def read(ctx, step, said, lang="en"):
-    """What the call did with `said`: 'refused', 'not_now', 'yes' (moved on or agreed) or 'unclear' (asked again)."""
+    """What the call did with `said`: 'not_now', 'yes' (moved on or agreed) or 'unclear' (asked again)."""
     old = state_at(step, lang)
     new, turn, _ask = apply_text(old, said, None, ctx)
-    if new.outcome == "refused":
-        return "refused"
+    assert new.outcome != "refused"  # nothing writes the old refusal outcome any more (D-P6)
     if new.outcome == "not_now":
         return "not_now"
     if new.outcome == "agreed" or new.step != old.step:
@@ -68,8 +67,8 @@ NEGATION_BUT_NOT_A_NO = [
 
 @pytest.mark.parametrize("step", ["consent", "plan"])
 @pytest.mark.parametrize("said", PLAIN_NO)
-def test_only_a_plain_refusal_is_a_no(ctx, step, said):
-    assert read(ctx, step, said) == "refused"
+def test_only_a_plain_refusal_is_read_as_a_no_and_a_no_is_not_now(ctx, step, said):
+    assert read(ctx, step, said) == "not_now"
 
 
 @pytest.mark.parametrize("step", ["consent", "plan"])
@@ -84,10 +83,48 @@ def test_not_now_stays_not_now(ctx, step, said):
     assert read(ctx, step, said) == "not_now"
 
 
+STOP_PHRASES = ["stop calling me", "band karo", "call mat karo"]
+
+
+@pytest.mark.parametrize("step", ["consent", "plan"])
+@pytest.mark.parametrize("said", STOP_PHRASES)
+def test_stop_calling_me_at_the_agreement_or_the_plan_is_not_now(ctx, step, said):
+    assert read(ctx, step, said) == "not_now"
+
+
+@pytest.mark.parametrize("said", STOP_PHRASES)
+def test_stop_calling_me_at_a_meal_question_ends_the_call_as_not_now_and_sets_no_meal(ctx, said):
+    old = state_at("meal")
+    new, turn, ask = apply_text(old, said, None, ctx)
+    assert new.outcome == "not_now" and new.step == "done" and turn.ended is True
+    assert [s.phrase_id for s in turn.say] == ["setup_not_now"]
+    assert new.meals == {} and ask is False
+
+
+@pytest.mark.parametrize("said", ["stop calling me", "band karo", "बंद करो"])
+def test_stop_calling_me_in_hindi_is_not_now_too(ctx, said):
+    assert read(ctx, "consent", said, "hi") == "not_now"
+    assert apply_text(state_at("meal", "hi"), said, None, ctx)[0].outcome == "not_now"
+
+
+@pytest.mark.parametrize("step", ["consent", "meal", "plan"])
+@pytest.mark.parametrize("said", ["band", "stop", "call me later please", "call"])
+def test_a_lone_stop_word_is_not_a_stop_phrase(ctx, step, said):
+    """Exact phrases only: no fuzzy match, so "band" or "stop" alone ask the question again (except "later", which is
+    Not now already at the agreement and the plan question)."""
+    old = state_at(step)
+    new, turn, _ask = apply_text(old, said, None, ctx)
+    if said.startswith("call me later") and step != "meal":
+        assert new.outcome == "not_now"
+    else:
+        assert new.outcome is None and new.step == old.step and turn.ended is False
+        assert new.unclear == old.unclear + 1
+
+
 def test_a_hindi_call_reads_the_same_plain_no_and_the_same_unclear(ctx):
-    assert read(ctx, "consent", "नहीं", "hi") == "refused"
+    assert read(ctx, "consent", "नहीं", "hi") == "not_now"
     assert read(ctx, "consent", "पता नहीं", "hi") == "unclear"
-    assert read(ctx, "plan", "nahi", "hi") == "refused"
+    assert read(ctx, "plan", "nahi", "hi") == "not_now"
     assert read(ctx, "plan", "pata nahi", "hi") == "unclear"
 
 
@@ -110,3 +147,17 @@ def test_a_hedged_reply_is_unclear_not_a_yes(ctx, step, said):
 def test_a_hedged_yes_at_the_plan_question_saves_nothing(ctx):
     new, turn, _ask = apply_text(state_at("plan"), "yes maybe", None, ctx)
     assert new.outcome is None and new.step == "plan" and turn.ended is False
+
+
+def test_the_refusal_phrases_are_gone_and_the_stop_goodbye_is_kept():
+    """D-P6 removed the setup refusal's alert and chat lines; setup_refused stays because a dose-call stop says it."""
+    import json
+
+    for lang in ("en", "hi"):
+        entries = json.loads((DATA / f"phrases_{lang}.json").read_text(encoding="utf-8"))
+        for gone in ("alert_setup_refused", "chat_refused", "chat_calls_stopped"):
+            assert gone not in entries, (lang, gone)
+        for kept in ("setup_refused", "setup_not_now", "chat_calls_stopped_asked", "alert_stop_calls"):
+            assert kept in entries, (lang, kept)
+    ref = get_reference_data(DATA)  # the loader still loads both languages with equal phrase ids
+    assert ref.phrases["en"].keys() == ref.phrases["hi"].keys()
