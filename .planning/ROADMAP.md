@@ -163,7 +163,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 **Goal:** An elderly patient uses Nadi on one WhatsApp-style screen: Nadi greets them by name and asks for the prescription, reads it, asks only what is missing, rings them for the setup call and the dose calls as full-screen incoming calls inside the same app, and answers their questions about the plan
 **Mode:** mvp
-**Requirements**: UI-01, UI-02, UI-03, UI-04, UI-05 (defined in 03.1-CONTEXT.md; added to REQUIREMENTS.md at planning)
+**Requirements**: UI-01, UI-02, UI-03, UI-04, UI-05
 **Depends on:** Phase 3
 **Success Criteria** (what must be TRUE):
   1. Opening the patient app shows one chat thread; Nadi's first message greets the registered patient by name and asks for the prescription (no profile form on this screen)
@@ -171,10 +171,16 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. The setup call and every dose call ring as a full-screen WhatsApp-style incoming call in the same app; after a call, a one-line summary bubble appears in the chat
   4. After the schedule is saved, the chat shows a short plan summary, and the patient can ask questions; Nadi answers only within the saved plan (strongly prompted LLM with checks, fixed fallback line otherwise; no key: fixed answers)
   5. Large text and buttons, works at 375 px; the caregiver dashboard stays a separate page
-**Plans:** 0 plans
+**Plans:** 3 plans in 3 waves (sequential: every plan after 01 extends the patient screen the one before built)
 
-Plans:
-- [ ] TBD (run /gsd-plan-phase 03.1 to break down)
+**Wave 1**
+- [ ] 03.1-01-PLAN.md — Tracer: /app opens with Nadi's greeting by name; sample or camera photo; doubts as big taps; each Nadi bubble spoken; the setup call as a full-screen incoming call (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03.1-02-PLAN.md — Dose calls on the same full-screen call, one-line call summaries, plan summary and invite, collapsed Demo menu (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03.1-03-PLAN.md — Questions scoped to the saved plan: warning words first, no-key intents, checked model answers, chips, typed and spoken (wave 3)
 
 ### Phase 4: Ship
 **Goal**: A judge can clone the public repo, run it with no keys, and check every claim in the deck against a number or test the code produces, all before the 2 PM IST code freeze on 30 Nov

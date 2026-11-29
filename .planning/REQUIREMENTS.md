@@ -94,6 +94,14 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [ ] **DASH-02**: Caregiver sees upcoming doses
 - [x] **DASH-03**: Caregiver sees alerts (missed doses, warning symptoms, opt-out, refused consent) and can acknowledge them *(2026-11-29, D-P6: the setup "refused consent" alert is removed; a setup No is "Not now". Opt-out = "stop calling me" on a dose or test call)*
 
+### Simple Patient Chat UI (added 2026-11-30)
+
+- [ ] **UI-01**: Opening the patient app (`/app`) shows one chat thread whose first Nadi message greets the registered patient by name, in their language, and asks for the prescription; there is no profile form on this screen
+- [ ] **UI-02**: The patient sends a prescription photo (camera) or picks a sample in the chat; Nadi reads it and asks only the doubtful or missing items as chat bubbles with big tap replies; each Nadi message is spoken aloud (committed Bulbul audio, or the browser voice with captions)
+- [ ] **UI-03**: The setup call and every dose call ring as a full-screen WhatsApp-style incoming call inside the same app (big green Answer, big red Decline); after a call ends, a one-line summary bubble appears in the chat
+- [ ] **UI-04**: After the schedule is saved the chat shows a short plan summary and invites questions; Nadi answers only within the saved plan (with a key: a strongly prompted LLM behind the PII scrubber with output checks and a fixed fallback line; without a key: fixed-intent answers from the plan). *(03.1-CONTEXT D-07 overrides the "no free-form LLM text to patients" rule for this feature only; the deck must say so honestly.)*
+- [ ] **UI-05**: The patient screen uses large text and large buttons and works at 375 px; the caregiver dashboard stays a separate page
+
 ### Evaluation & Ship
 
 - [ ] **EVAL-01**: `scripts/eval.py` reports per-field extraction accuracy on the 3 sample prescriptions, before and after voice confirmation
@@ -230,6 +238,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DASH-01 | Phase 3 | Complete |
 | DASH-02 | Phase 2 | Pending |
 | DASH-03 | Phase 3 | Complete |
+| UI-01 | Phase 03.1 | Pending |
+| UI-02 | Phase 03.1 | Pending |
+| UI-03 | Phase 03.1 | Pending |
+| UI-04 | Phase 03.1 | Pending |
+| UI-05 | Phase 03.1 | Pending |
 | EVAL-01 | Phase 4 | Pending |
 | EVAL-02 | Phase 4 | Pending |
 | EVAL-03 | Phase 4 | Pending |
@@ -237,10 +250,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EVAL-05 | Phase 4 | Pending |
 
 **Coverage:**
-- v1 requirements: 59 total
-- Mapped to phases: 59 (Phase 1: 8, Phase 2: 23, Phase 2.1: 8, Phase 3: 14, Phase 4: 6)
+- v1 requirements: 64 total
+- Mapped to phases: 64 (Phase 1: 8, Phase 2: 23, Phase 2.1: 8, Phase 3: 14, Phase 3.1: 5, Phase 4: 6)
 - Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-11-27*
-*Last updated: 2026-11-29: CALL-04, CALL-05, CALL-06, CALL-09 brought back into Phase 3*
+*Last updated: 2026-11-30: UI-01..UI-05 added for Phase 3.1 (Simple Patient Chat UI); earlier: 2026-11-29: CALL-04, CALL-05, CALL-06, CALL-09 brought back into Phase 3*
