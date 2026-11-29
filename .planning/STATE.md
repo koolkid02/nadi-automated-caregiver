@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Chat + Call Setup
 status: executing
-stopped_at: Completed 02.1-01-PLAN.md
-last_updated: "2026-11-29T04:11:19.410Z"
+stopped_at: Completed 02.1-02-PLAN.md
+last_updated: "2026-11-29T04:23:21.503Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 02.1 execution started
-state_head: 9437878479c6307ab7ae0e9db5b34e4a47e04714
+state_head: ed2b6195c560cbdca877bbbd93c7fbc8fffe59da
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 27
-  completed_plans: 21
+  completed_plans: 22
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02.1 (Chat + Call Setup) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 02.1 execution started
 
@@ -86,6 +86,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P12 | 45min | 3 tasks | 14 files |
 | Phase 02 P13 | 40min | 3 tasks | 12 files |
 | Phase 02.1 P01 | 55min | 3 tasks | 9 files |
+| Phase 2.1 P02 | 70min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -146,6 +147,9 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-13: Met XL 25 keeps canonical ingredient metoprolol; succinate and extended-release detail in parentheses; Limcee 500 form stays tablet (chewable noted only)
 - [Phase 02]: 02-13: committed audio covers fixed phrases plus the scripted sample walk (124 mp3s en and hi); Hindi listening verdict, physical-pack drug check, sample photos and mic probe remain developer follow-ups
 - [Phase 02.1]: 02.1-01: chat mode forces the Phase 2 read-back for Undo, Keep it and reopen so they never silently re-confirm; chat_medicine_n names a doubtful brand without a made-up value; OptionOut moved to app/calls/turns.py
+- [Phase 2.1]: Phase 2.1-02: placement checks run consent, already, busy; busy ignores this prescription's own open setup call
+- [Phase 2.1]: Phase 2.1-02: the Yes saves the schedule first, then the patient meal times, so a failed save leaves the profile untouched
+- [Phase 2.1]: Phase 2.1-02: the chat opens its own chat-mode session and never voices a line (respond voiced=False); chat line ids are version, phrase and text hash
 
 ### Pending Todos
 
@@ -174,6 +178,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T04:11:19.237Z
-Stopped at: Completed 02.1-01-PLAN.md
+Last session: 2026-11-29T04:23:21.337Z
+Stopped at: Completed 02.1-02-PLAN.md
 Resume file: None
