@@ -7,10 +7,12 @@ from fastapi import APIRouter, Request
 from app.calls.orchestrator import next_event_after, tick
 from app.clock import format_ist, format_offset
 from app.db.connection import connect
+from app.db.repo import clear_calls_stopped
 
 router = APIRouter()
 
 NO_CALLS_HINT = "Save a patient profile with call consent to get calls."
+CALLS_STOPPED_HINT = "Calls are stopped: the patient said no on the setup call."
 
 
 def clock_payload(clock) -> dict:
@@ -51,7 +53,11 @@ async def time_travel(request: Request) -> dict:
 
     payload = clock_payload(state.clock)
     state.bus.publish("clock.changed", payload)
-    hint = NO_CALLS_HINT if result.reason in ("no_profile", "no_consent") else None
+    hint = None
+    if result.reason in ("no_profile", "no_consent"):
+        hint = NO_CALLS_HINT
+    elif result.reason == "calls_stopped":
+        hint = CALLS_STOPPED_HINT
     return {
         "clock": payload,
         "jumped_to": {"label": slot.label.capitalize(), "at_label": format_ist(slot.at)},
@@ -63,13 +69,15 @@ async def time_travel(request: Request) -> dict:
 
 @router.post("/api/demo/reset")
 async def reset_demo(request: Request) -> dict:
-    """Clock back to real time and demo call records cleared; the profile is kept (D-11)."""
+    """Clock back to real time, demo call records, alerts and the stopped-calls flag cleared; the profile is kept (D-11)."""
     state = request.app.state
     state.clock.reset()
     conn = connect(state.settings.db_path)
     try:
         conn.execute("DELETE FROM call_turns")
         conn.execute("DELETE FROM calls")
+        conn.execute("DELETE FROM alerts")
+        clear_calls_stopped(conn)  # the demo can be rerun after a No; the profile and saved schedules are kept
         conn.commit()
     finally:
         conn.close()

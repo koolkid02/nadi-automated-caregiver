@@ -127,3 +127,16 @@ CREATE TABLE IF NOT EXISTS setup_calls (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_setup_calls_prescription ON setup_calls (prescription_id);
+
+-- Caregiver alerts (plan 02.1-03). One row per thing the caregiver must be told. This plan writes only kind
+-- setup_refused (the patient said no on the setup call); Phase 3 (DASH-03) adds kinds and uses acknowledged_at.
+-- A new table needs no migration on an existing volume.
+CREATE TABLE IF NOT EXISTS alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    acknowledged_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_alerts_patient_created ON alerts (patient_id, created_at);

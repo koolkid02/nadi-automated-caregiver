@@ -4,7 +4,7 @@ The 5-second scheduler job and the time-travel button both call tick(). Nothing 
 remembered in memory between ticks, so a restart or a time jump cannot lose or
 duplicate a call: the UNIQUE(patient_id, kind, slot_at) index is the guard.
 
-Rules (D-12, PROF-03): no profile -> no call; call consent off -> no call; a slot is
+Rules (D-12, PROF-03, D-05): no profile -> no call; calls stopped by a patient's No -> no call; call consent off -> no call; a slot is
 "due" only for SLOT_GRACE after it starts, so a restart never rings an old slot.
 Events are published only after the transaction is committed, and no transaction is
 ever held across an await.
@@ -20,7 +20,7 @@ from pathlib import Path
 from app.calls.bus import EventBus
 from app.calls.slots import DEFAULT_MEAL_TIMES, MEAL_LABELS, Slot, latest_due_slot, next_meal_slot
 from app.db.connection import connect
-from app.db.repo import get_patient
+from app.db.repo import calls_stopped, get_patient
 from app.providers.base import Providers
 from app.refdata.loader import ReferenceData, phrase
 
@@ -128,6 +128,8 @@ async def tick(
         patient = get_patient(conn)
         if patient is None:
             return TickResult(False, None, "no_profile")
+        if calls_stopped(conn) is not None:  # the patient said no on the setup call: nothing rings (D-05, T-02.1-06)
+            return TickResult(False, None, "calls_stopped")
         if not patient["consent_calls"]:
             return TickResult(False, None, "no_consent")
 

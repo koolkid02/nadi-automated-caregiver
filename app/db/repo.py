@@ -1,5 +1,6 @@
 """Patient storage. Single row (id = 1), upserted in one transaction."""
 
+import json
 import sqlite3
 
 _COLUMNS = (
@@ -98,3 +99,49 @@ def upsert_patient(conn: sqlite3.Connection, values: dict, now_iso: str) -> dict
         conn.execute("ROLLBACK")
         raise
     return get_patient(conn)
+
+
+# -- the stopped-calls flag and caregiver alerts (plan 02.1-03) ---------------------------------------------------
+# None of these commits: the caller owns the transaction, so a refusal, its alert and the end of the call land together.
+
+CALLS_STOPPED_KEY = "calls_stopped"
+
+
+def stop_calls(conn: sqlite3.Connection, reason: str, prescription_id: str | None, now_iso: str) -> None:
+    """Record that no call may be placed (the patient said no). One flag, read by the tick and by placement (T-02.1-06)."""
+    value = json.dumps({"at": now_iso, "reason": reason, "prescription_id": prescription_id})
+    conn.execute(
+        "INSERT INTO app_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (CALLS_STOPPED_KEY, value),
+    )
+
+
+def calls_stopped(conn: sqlite3.Connection) -> dict | None:
+    """The stop record {at, reason, prescription_id}, or None when calls are allowed."""
+    row = conn.execute("SELECT value FROM app_state WHERE key = ?", (CALLS_STOPPED_KEY,)).fetchone()
+    if row is None:
+        return None
+    try:
+        record = json.loads(row["value"])
+    except (TypeError, ValueError):
+        record = None
+    # An unreadable flag still means stopped: failing open here would ring a patient who said no.
+    return record if isinstance(record, dict) else {"at": None, "reason": "unreadable", "prescription_id": None}
+
+
+def clear_calls_stopped(conn: sqlite3.Connection) -> None:
+    conn.execute("DELETE FROM app_state WHERE key = ?", (CALLS_STOPPED_KEY,))
+
+
+def add_alert(conn: sqlite3.Connection, kind: str, message: str, now_iso: str) -> int:
+    cur = conn.execute(
+        "INSERT INTO alerts (patient_id, kind, message, created_at) VALUES (1, ?, ?, ?)", (kind, message, now_iso)
+    )
+    return int(cur.lastrowid)
+
+
+def recent_alerts(conn: sqlite3.Connection, limit: int = 10) -> list[dict]:
+    rows = conn.execute(
+        "SELECT id, kind, message, created_at, acknowledged_at FROM alerts ORDER BY id DESC LIMIT ?", (limit,)
+    ).fetchall()
+    return [dict(row) for row in rows]

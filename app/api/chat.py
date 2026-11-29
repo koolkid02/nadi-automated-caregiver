@@ -6,6 +6,9 @@ setup call (calls.kind setup) to the simulated phone, only for a saved profile t
 On the call the patient answers by tap; the patient's Yes saves the meal times and the schedule, then deletes the photo
 copy, in that order: commit first, unlink second (D-09, RX-05).
 
+The patient's No stops all calls and tells the caregiver (D-05): the stop flag, the alert and the end of the call are one
+transaction. Not now and a call nobody took save nothing and leave the prescription waiting, with Call again (D-09).
+
 Chat lines are text only and never voiced (D-02). A line's id is stable (version, phrase, hash of the text), so a page
 that adds only unseen ids shows each line once however it was fetched. Every id and option the page sends is checked
 before it is used: the prescription id before any SQL, the option against what the step offered (422), the state
@@ -36,12 +39,13 @@ from app.calls.setup import (
 )
 from app.calls.turns import Say, TurnOut
 from app.db.connection import connect
-from app.db.repo import get_patient
+from app.clock import format_ist
+from app.db.repo import add_alert, calls_stopped, get_patient, recent_alerts, stop_calls
 from app.refdata.loader import phrase
 from app.rx import store
 from app.rx.machine import FinaliseError, InvalidInput, finalise_rows
 from app.rx.model import Ctx, RxTurn, Session
-from app.rx.readback import line
+from app.rx.readback import fill, line
 from app.samples import UnknownSampleError, sample_label
 
 log = logging.getLogger("nadi")
@@ -148,6 +152,8 @@ async def place_setup_call(request: Request, rx_id: str) -> dict[str, Any]:
         now = state.clock.now()
         expire_ringing(conn, state.bus, now)
         refused = {"placed": False, "call_id": None}
+        if calls_stopped(conn) is not None:  # the patient's No is in force: no setup call, whoever asks (T-02.1-06)
+            return {**refused, "reason": "calls_stopped"}
         if not patient["consent_calls"]:
             return {**refused, "reason": "no_consent"}
         if conn.execute(
@@ -221,15 +227,18 @@ def _empty(request: Request | None = None, conn: sqlite3.Connection | None = Non
 
 
 def _newest_chat_row(conn: sqlite3.Connection) -> sqlite3.Row | None:
+    """The newest prescription the chat shows: waiting, saved, or abandoned because the patient said no."""
     return conn.execute(
-        "SELECT * FROM prescriptions WHERE patient_id = 1 AND status IN ('confirming', 'confirmed') "
+        "SELECT * FROM prescriptions WHERE patient_id = 1 AND (status IN ('confirming', 'confirmed') "
+        "OR (status = 'abandoned' AND id IN (SELECT prescription_id FROM setup_calls WHERE outcome = 'refused'))) "
         "ORDER BY created_at DESC, rowid DESC LIMIT 1"
     ).fetchone()
 
 
 def _latest_setup(conn: sqlite3.Connection, rx_id: str) -> dict[str, Any] | None:
     row = conn.execute(
-        "SELECT sc.call_id, sc.state_json, c.state AS call_state FROM setup_calls sc JOIN calls c ON c.id = sc.call_id "
+        "SELECT sc.call_id, sc.state_json, c.state AS call_state, c.outcome AS call_outcome, c.created_at AS call_at, "
+        "c.ended_at AS call_ended_at FROM setup_calls sc JOIN calls c ON c.id = sc.call_id "
         "WHERE sc.prescription_id = ? ORDER BY sc.call_id DESC LIMIT 1",
         (rx_id,),
     ).fetchone()
@@ -238,6 +247,9 @@ def _latest_setup(conn: sqlite3.Connection, rx_id: str) -> dict[str, Any] | None
     return {
         "call_id": row["call_id"],
         "call_state": row["call_state"],
+        "call_outcome": row["call_outcome"],
+        "call_at": row["call_at"],
+        "call_ended_at": row["call_ended_at"],
         "state": SetupState.model_validate_json(row["state_json"]),
     }
 
@@ -263,7 +275,12 @@ def chat_view(
     rx_id = row["id"]
     session = store.load_session(conn, rx_id)
     patient = get_patient(conn)
-    if session is None or patient is None or session.mode != "chat" or row["status"] not in ("confirming", "confirmed"):
+    if (
+        session is None
+        or patient is None
+        or session.mode != "chat"
+        or row["status"] not in ("confirming", "confirmed", "abandoned")
+    ):
         return _empty(request, conn)
     ctx = rx.build_ctx(request, patient)
     version = row["version"]
@@ -272,6 +289,8 @@ def chat_view(
     setup = _latest_setup(conn, rx_id)
     open_call = setup is not None and setup["call_state"] in ("ringing", "active")
     meals_told = setup is not None and len(setup["state"].meals) == len(MEALS)
+    if row["status"] == "abandoned" and not (setup is not None and setup["state"].outcome == "refused"):
+        return _empty(request, conn)  # an abandoned prescription is shown only to say the patient refused
     plan_text = (
         plan_message(session, ctx_with_meals(setup["state"], ctx), name) if meals_told and setup is not None else None
     )
@@ -291,6 +310,8 @@ def chat_view(
         if not agreed:
             return _empty(request, conn)
         stage = "agreed"
+    elif row["status"] == "abandoned":
+        stage = "refused"
     elif session.awaiting.kind != "summary":
         stage = "doubts"
         current = say if say is not None else rx.next_turn(session, ctx).say
@@ -305,7 +326,16 @@ def chat_view(
                 }
             )
     else:
-        stage = "calling" if open_call else "ready"
+        if open_call:
+            stage = "calling"
+        elif calls_stopped(conn) is not None:
+            stage = "stopped"  # a patient's No is in force: no call can be placed, so no Call button either
+        elif setup is not None and setup["state"].outcome == "not_now":
+            stage = "not_now"
+        elif setup is not None and setup["call_outcome"] in ("no_answer", "abandoned", "declined"):
+            stage = "no_answer"
+        else:
+            stage = "ready"
         if say:
             messages += _says(rx_id, version, say)
 
@@ -315,10 +345,20 @@ def chat_view(
             calling = line("chat_calling", lang, ctx, patient=name).text
             messages.append(_msg(f"{rx_id}:calling:{setup['call_id']}", calling, lang))
         if plan_text is not None:
-            messages.append(_msg(f"{rx_id}:plan", plan_text, lang))
+            messages.append(_msg(f"{rx_id}:plan:{setup['call_id']}", plan_text, lang))
         if stage == "agreed":
-            messages.append(_msg(f"{rx_id}:agreed", line("chat_agreed", lang, ctx, patient=name).text, lang))
-        if stage == "ready":
+            # The line claims the photo is gone only when the deletion really happened: photo_deleted_at is stamped
+            # after the unlink succeeded (or the file was already gone), never from the call's outcome alone.
+            phrase_id = "chat_agreed" if row["photo_deleted_at"] is not None else "chat_agreed_pending"
+            messages.append(_msg(f"{rx_id}:{phrase_id}", line(phrase_id, lang, ctx, patient=name).text, lang))
+        if stage == "refused":
+            messages.append(_msg(f"{rx_id}:refused", line("chat_refused", lang, ctx, patient=name).text, lang))
+        if stage == "stopped":
+            messages.append(_msg(f"{rx_id}:stopped", line("chat_calls_stopped", lang, ctx, patient=name).text, lang))
+        if stage in ("not_now", "no_answer") and setup is not None:
+            phrase_id = "chat_not_now" if stage == "not_now" else "chat_no_answer"
+            messages.append(_msg(f"{rx_id}:{stage}:{setup['call_id']}", line(phrase_id, lang, ctx, patient=name).text, lang))
+        if stage in ("ready", "not_now", "no_answer"):
             reason = call["reason"] if call else None
             if setup is None and not patient["consent_calls"]:
                 reason = reason or "no_consent"
@@ -326,7 +366,9 @@ def chat_view(
                 messages.append(_msg(f"{rx_id}:consent", line("chat_needs_consent", lang, ctx, patient=name).text, lang))
             if reason == "busy":
                 messages.append(_msg(f"{rx_id}:busy:{version}", line("chat_busy", lang, ctx).text, lang))
-            quick.append({"kind": "call", "id": "call", "label": "Call now", "medicine_id": None})
+            quick.append(
+                {"kind": "call", "id": "call", "label": "Call now" if stage == "ready" else "Call again", "medicine_id": None}
+            )
         if stage == "calling" and call_info is None and setup is not None:
             call_info = {"placed": True, "call_id": setup["call_id"], "reason": None}
     return {
@@ -425,7 +467,7 @@ async def setup_reply(call_id: int, body: SetupReplyIn, request: Request) -> Tur
             raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
         rx_id = setup["prescription_id"]
         old = SetupState.model_validate_json(setup["state_json"])
-        session, ctx, _ = _setup_context(request, conn, rx_id)
+        session, ctx, patient = _setup_context(request, conn, rx_id)
         offered = {option.id: option.label for option in current_turn(old, session, ctx).options}
         try:
             new, turn = apply_choice(old, body.option_id, session, ctx)
@@ -438,6 +480,18 @@ async def setup_reply(call_id: int, body: SetupReplyIn, request: Request) -> Tur
         version = body.expected_version + 1
         events: list[tuple[str, dict[str, Any]]] = []
         photo_to_delete = False
+        if new.outcome == "refused":
+            # The No: the stop flag, the caregiver's alert, the end of the call and the abandoned prescription are one
+            # transaction (T-02.1-07). Nothing is saved; the photo copy goes after the commit (RX-05).
+            message = fill(phrase(rx._ref(request), patient["language"], "alert_setup_refused"), patient=patient["name"])
+            stop_calls(conn, "setup_refused", rx_id, now_iso)
+            add_alert(conn, "setup_refused", message, now_iso)
+            conn.execute(
+                "UPDATE prescriptions SET status = 'abandoned', updated_at = ? WHERE id = ? AND status = 'confirming'",
+                (now_iso, rx_id),
+            )
+            photo_to_delete = True
+            events.append(("alert.created", {"kind": "setup_refused", "message": message}))
         if new.outcome == "agreed":
             # The Yes: the schedule first (one transaction of its own, which also commits the saved call state), then
             # the patient's meal times, then the end of the call, then the photo copy (commit first, unlink second).
@@ -463,17 +517,81 @@ async def setup_reply(call_id: int, body: SetupReplyIn, request: Request) -> Tur
             end_call(conn, call_id, new.outcome or "ended", now, ("active",))
             events.append(("call.ended", {"call_id": call_id, "outcome": new.outcome}))
         conn.commit()
-        for event_type, data in events:
-            state.bus.publish(event_type, data)
-        state.bus.publish("setup.changed", {"prescription_id": rx_id})
         if photo_to_delete:
+            # Commit first, unlink second, and before the events: a page that refetches on an event then reads the
+            # real deletion result (photo_deleted_at), so the chat never claims a deletion that did not happen.
             try:
                 store.delete_photo(conn, state.settings, rx_id, now_iso)
             except OSError as exc:
                 # The janitor sweeps any file no open prescription references, so a failed unlink is retried at startup.
                 log.warning("photo copy not deleted after the setup call: %s", type(exc).__name__)
+        for event_type, data in events:
+            state.bus.publish(event_type, data)
+        state.bus.publish("setup.changed", {"prescription_id": rx_id})
     finally:
         conn.close()
     out = _turn_out(call_id, turn, version)
     await rx._voice(request, out.say)
     return out
+
+
+# -- what the caregiver's dashboard shows about the setup call -------------------------------------------------
+
+
+def _at_label(moment: str | None) -> str | None:
+    try:
+        return format_ist(datetime.fromisoformat(moment)) if moment else None
+    except ValueError:
+        return None
+
+
+def setup_status(conn: sqlite3.Connection) -> dict[str, Any]:
+    """{status, label, at_label, alert, calls_stopped} from the newest chat prescription and its newest setup call.
+
+    Wording says only what happened on the phone: it never claims reminders have begun or that a call is scheduled.
+    """
+    stopped = calls_stopped(conn) is not None
+    alerts = [a for a in recent_alerts(conn, 5) if a["kind"] == "setup_refused"]
+    alert = (
+        {"message": alerts[0]["message"], "at_label": _at_label(alerts[0]["created_at"])} if alerts and stopped else None
+    )
+    out: dict[str, Any] = {"status": "none", "label": "No setup call yet", "at_label": None, "alert": alert, "calls_stopped": stopped}
+    patient = get_patient(conn)
+    row = _newest_chat_row(conn)
+    if patient is None or row is None:
+        return out
+    session = store.load_session(conn, row["id"])
+    if session is None or session.mode != "chat":
+        return out
+    name = patient["name"]
+    setup = _latest_setup(conn, row["id"])
+    if setup is None:
+        out.update(status="chatting", label="The prescription is being checked in the chat")
+        return out
+    outcome = setup["state"].outcome
+    if setup["call_state"] in ("ringing", "active"):
+        out.update(status="calling", label=f"Nadi is calling {name}", at_label=_at_label(setup["call_at"]))
+    elif outcome == "agreed":
+        out.update(status="agreed", label=f"{name} said yes. The schedule is saved.", at_label=_at_label(setup["call_ended_at"]))
+    elif outcome == "refused":
+        out.update(status="refused", label=f"{name} said no. Nadi will not call.", at_label=_at_label(setup["call_ended_at"]))
+    elif outcome == "not_now":
+        out.update(status="not_now", label=f"{name} asked to be called another time. Nothing is saved.", at_label=_at_label(setup["call_ended_at"]))
+    elif setup["call_outcome"] in ("no_answer", "abandoned", "declined"):
+        out.update(status="no_answer", label=f"{name} did not take the call. Nothing is saved.", at_label=_at_label(setup["call_ended_at"]))
+    else:
+        out.update(status="chatting", label="The prescription is being checked in the chat")
+    return out
+
+
+@router.get("/api/setup/status")
+def get_setup_status(request: Request) -> dict[str, Any]:
+    """The Setup call card. Not behind the caregiver-view consent: it reports the patient's answer about calls, not
+    dose adherence, and the caregiver must be told about a refusal (D-05)."""
+    state = request.app.state
+    conn = _open(request)
+    try:
+        expire_ringing(conn, state.bus, state.clock.now())
+        return setup_status(conn)
+    finally:
+        conn.close()

@@ -93,5 +93,11 @@
   "chat_plan_line": "{time}: {names}, {when}",
   "chat_plan_sos": "{name}: only when needed, no call.",
   "chat_plan_unsupported": "{name}: Nadi can't schedule this, so no call. Please ask your doctor or pharmacist.",
-  "chat_agreed": "{patient} said yes. The medicine schedule is saved and the photo is deleted."
+  "chat_agreed": "{patient} said yes. The medicine schedule is saved and the photo is deleted.",
+  "chat_agreed_pending": "{patient} said yes. The medicine schedule is saved. The photo is still waiting to be deleted.",
+  "chat_refused": "{patient} said no on the call. Nadi will not call, and nothing is saved.",
+  "chat_not_now": "{patient} asked to be called another time. Nothing is saved.",
+  "chat_no_answer": "{patient} did not take the call. Nothing is saved.",
+  "chat_calls_stopped": "{patient} said no on the setup call, so Nadi will not call. Nothing is saved.",
+  "alert_setup_refused": "{patient} said no on the setup call. Nadi will not call."
 }
