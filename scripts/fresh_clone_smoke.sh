@@ -187,4 +187,112 @@ assert status == 404, f"the photo answered {status} after confirm, expected 404"
 print(f"  saved {len(upcoming['groups'])} dose group(s); labels: {'; '.join(notes)}; photo is gone (404)")
 PY
 
+echo "check: Phase 2.1 chat to setup call to schedule"
+# stdlib only (urllib), output captured before any grep (a pipe into grep -q hides the failure). Walks the no-key path:
+# chat sample -> doubt taps -> the setup call rings -> Answer -> agreement, four meal times, plan -> Yes -> saved
+# schedule, upcoming doses with the hand-written label, photo 404, chat stage agreed with a plan message.
+python3 - "$BASE" audio <<'PY'
+import json, sys, urllib.error, urllib.request
+
+base = sys.argv[1]
+check_audio = "audio" in sys.argv[2:]
+
+
+def call(method, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status, json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as err:
+        return err.code, None
+
+
+def pick(chat):
+    """The quick reply whose value equals the card value as read (a field question), else the first."""
+    quick = chat["quick_replies"]
+    for reply in quick:
+        field, _, value = reply["id"].partition(":")
+        card = next((m for m in chat["medicines"] if m["id"] == reply["medicine_id"]), None)
+        if card is not None and field in card["fields"] and value and str(card["fields"][field]["value"]) == value:
+            return reply
+    return quick[0]
+
+
+phrases = json.load(open("data/phrases_en.json", encoding="utf-8"))
+
+status, _ = call("POST", "/api/demo/reset")  # no earlier call is busy; the clock is back to real time
+assert status == 200, f"POST /api/demo/reset answered {status}"
+status, patient = call("PUT", "/api/patient", {
+    "name": "Phase Two Point One", "phone": "9876543210", "language": "en", "caregiver_name": "Care Giver",
+    "caregiver_phone": "9123456780", "consent_calls": True, "consent_caregiver_view": True,
+})
+assert status == 200, f"PUT /api/patient answered {status}"
+status, patient = call("GET", "/api/patient")
+assert status == 200, f"GET /api/patient answered {status}"
+profile = patient["patient"]["meal_times"]
+
+status, chat = call("POST", "/api/chat/sample/printed")
+assert status == 200, f"POST /api/chat/sample/printed answered {status}"
+rx_id = chat["prescription_id"]
+for _ in range(60):
+    if chat["call"] and chat["call"].get("placed"):
+        break
+    assert chat["stage"] == "doubts" and chat["quick_replies"], f"the chat is stuck at {chat['stage']}: {chat['call']}"
+    reply = pick(chat)
+    status, chat = call("POST", f"/api/chat/{rx_id}/answer", {
+        "type": "choice", "value": reply["id"], "medicine_id": reply["medicine_id"], "expected_version": chat["version"],
+    })
+    assert status == 200, f"chat answer answered {status}"
+else:
+    raise AssertionError("the chat never placed the setup call")
+call_id = chat["call"]["call_id"]
+assert chat["stage"] == "calling", chat["stage"]
+
+status, phone = call("GET", "/api/phone/state")
+assert status == 200 and phone["call"] and phone["call"]["id"] == call_id, phone
+assert phone["call"]["state"] == "ringing" and phone["call"]["kind"] == "setup", phone["call"]
+
+status, turn = call("POST", f"/api/calls/{call_id}/answer")
+assert status == 200, f"answer answered {status}"
+assert turn["say"][0]["text"] == phrases["setup_open"], turn["say"][0]["text"]  # the template: no medicine is named
+audio_url = turn["say"][0].get("audio_url") or ""
+if check_audio:
+    if audio_url.startswith("/audio/"):
+        with urllib.request.urlopen(base + audio_url, timeout=30) as resp:
+            assert resp.status == 200 and resp.headers.get_content_type() == "audio/mpeg", resp.headers
+        print("  setup call opening is committed Bulbul audio (audio/mpeg)")
+    else:
+        print("  setup audio not committed yet (the call falls back to the browser voice with captions)")
+
+
+def reply(option_id):
+    global turn
+    status, turn = call("POST", f"/api/calls/{call_id}/setup-reply", {"option_id": option_id, "expected_version": turn["version"]})
+    assert status == 200, f"setup-reply {option_id} answered {status}"
+
+
+reply("yes")
+for meal in ("breakfast", "lunch", "dinner", "bedtime"):
+    ids = [o["id"] for o in turn["options"]]
+    wanted = f"time:{profile[meal]}"
+    assert wanted in ids, f"{meal}: the profile time {profile[meal]} is not offered in {ids}"
+    reply(wanted)
+assert any("I'll call you at" in s["text"] for s in turn["say"]), [s["text"] for s in turn["say"]]
+reply("yes")
+assert turn["ended"] and turn["say"][-1]["text"] == phrases["setup_agreed"], turn["say"]
+
+status, upcoming = call("GET", "/api/schedule/upcoming")
+assert status == 200 and len(upcoming["groups"]) >= 1, f"no upcoming doses: {upcoming}"
+notes = upcoming["provenance_notes"]
+assert any(
+    "Hand-written fixture (not recorded output)" in n or "Recorded Sarvam Document AI output" in n for n in notes
+), f"no provenance label in {notes}"
+status, _ = call("GET", f"/api/rx/{rx_id}/photo")
+assert status == 404, f"the photo answered {status} after the call, expected 404"
+status, chat = call("GET", "/api/chat/state")
+assert status == 200 and chat["stage"] == "agreed" and chat["plan_message"], chat["stage"]
+print(f"  agreed on the call; saved {len(upcoming['groups'])} dose group(s); labels: {'; '.join(notes)}; photo is gone (404); chat stage agreed")
+PY
+
 echo "FRESH CLONE OK"
