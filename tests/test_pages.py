@@ -207,3 +207,27 @@ def test_css_styles_the_chat_as_bubbles_with_big_text_and_tap_targets(client):
     block = css[css.index(".chat-msg {") : css.index(".chat-msg--nadi")]
     assert "font-size: 18px" in block
     assert "min-height: 48px" in css[css.index(".chat-actions .btn") :].split("}")[0]
+
+
+def test_time_travel_lives_only_in_the_collapsed_demo_controls_panel(client):
+    js = client.get("/static/js/header.js").text
+    assert "Demo controls" in js and "demo-controls" in js
+    assert "For judges: these controls move the app clock to show the reminders. They are not part of the product." in js
+    assert "panel.hidden = true" in js  # collapsed by default
+    assert 'toggle.setAttribute("aria-expanded"' in js and 'toggle.setAttribute("aria-controls", "demo-controls")' in js
+    # Next slot is built inside the panel (after it in the source), and the Reset link is appended to it, not to the row.
+    assert js.index("demo-controls") < js.index("next-slot")
+    assert "actions.append(next, reset)" in js and "row.append(label, tag, toggle)" in js
+    assert "row.append(label, tag, reset, next)" not in js
+    # The offset tag stays in the header row, outside the panel, and is hidden only when the clock is not shifted.
+    assert js.count('tag.id = "offset-tag"') == 1
+    assert "tag.hidden = !shifted" in js
+    assert js.index('tag.id = "offset-tag"') < js.index("const panel = el(")
+    # Same routes as before.
+    assert "/api/demo/time-travel" in js and "/api/demo/reset" in js and "clock.changed" in js
+
+
+def test_css_marks_the_demo_controls_as_not_product(client):
+    css = client.get("/static/css/app.css").text
+    block = css[css.index(".demo-controls {") :].split("}")[0]
+    assert "dashed" in block and "background" in block

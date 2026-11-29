@@ -492,3 +492,25 @@ form { display: flex; flex-direction: column; gap: 12px; }
 .chat-actions:empty { display: none; }
 .chat-actions .btn { min-height: 48px; }
 .chat-reading { margin: 12px 0 0; font-weight: 600; }
+
+/* ---------- Demo controls (02.1-05): the judges' time travel, visibly not part of the product ---------- */
+
+.demo-toggle {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px dashed var(--muted);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.demo-toggle[aria-expanded="true"] { background: #F1ECE4; }
+.demo-controls {
+  margin-top: 8px;
+  padding: 8px 12px 12px;
+  border: 2px dashed var(--muted);
+  border-radius: 12px;
+  background: #F1ECE4;
+}
+.demo-controls__note { margin: 0 0 8px; color: var(--muted); font-size: 1rem; }

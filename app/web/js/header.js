@@ -89,19 +89,44 @@ function mountClockBar(bar) {
   let offsetSeconds = 0;
   let offsetLabel = "";
 
+  // The clock label and the offset tag stay in the header row: the tag shows whenever the clock is shifted (D-09), even
+  // while the Demo controls are collapsed. Next slot and Reset are demo tools and live only inside the labelled panel.
   const row = el("div", "row");
   const label = el("strong", "clock-label", "—");
   label.id = "clock-label";
   const tag = el("span", "offset-tag");
   tag.id = "offset-tag";
+  const toggle = el("button", "demo-toggle", "Demo controls");
+  toggle.type = "button";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", "demo-controls");
+  row.append(label, tag, toggle);
+
+  const panel = el("div", "demo-controls");
+  panel.id = "demo-controls";
+  panel.setAttribute("role", "region");
+  panel.setAttribute("aria-label", "Demo controls");
+  panel.hidden = true; // collapsed by default
+  const note = el(
+    "p",
+    "demo-controls__note",
+    "For judges: these controls move the app clock to show the reminders. They are not part of the product.",
+  );
   const reset = el("a", "clock-reset", "Reset");
   reset.href = "#";
   reset.setAttribute("role", "button");
   const next = el("button", "btn btn--primary", "⏩ Next slot");
   next.type = "button";
   next.id = "next-slot";
-  row.append(label, tag, reset, next);
-  bar.append(row);
+  const actions = el("div", "row");
+  actions.append(next, reset);
+  panel.append(note, actions);
+  bar.append(row, panel);
+
+  toggle.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    toggle.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+  });
 
   function render() {
     if (serverMs === null) return;
