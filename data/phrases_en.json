@@ -139,5 +139,22 @@
   "app_stopped": "You asked me to stop calling, so I will not call you.",
   "app_saved": "Your medicine plan is saved. Thank you.",
   "chat_ui_call_me": "Call me now",
-  "chat_ui_call_me_again": "Call me again"
+  "chat_ui_call_me_again": "Call me again",
+  "chat_ui_plan_header": "Here is your plan:",
+  "chat_ui_part_morning": "Morning",
+  "chat_ui_part_afternoon": "Afternoon",
+  "chat_ui_part_evening": "Evening",
+  "chat_ui_part_night": "Night",
+  "app_plan_none": "You have no medicines to take at the moment.",
+  "app_invite": "You can ask me about your medicines. For example: Which tablet now? When is my next call? What is {example} for?",
+  "app_sum_taken": "{time} — you took {names}.",
+  "app_sum_not_yet": "{time} — you said not yet for {names}.",
+  "app_sum_not_eaten": "{time} — you had not eaten yet, so I will call again in 30 minutes.",
+  "app_sum_warning": "{time} — you mentioned a warning sign. Please see a doctor right now. If it is serious, call 108.",
+  "app_sum_stopped": "{time} — you asked me to stop calling.",
+  "app_sum_missed": "{time} — missed call about {names}.",
+  "app_sum_missed_plain": "{time} — missed call from Nadi.",
+  "app_sum_other": "{time} — call with Nadi ended.",
+  "app_sum_setup_not_now": "{time} — you asked me to call another time.",
+  "app_sum_setup_failed": "{time} — I could not save the plan."
 }

@@ -139,5 +139,22 @@
   "app_stopped": "आपने फ़ोन करना बंद करने को कहा था, इसलिए मैं फ़ोन नहीं करूँगी।",
   "app_saved": "आपकी दवाइयों की योजना सेव हो गई है। धन्यवाद।",
   "chat_ui_call_me": "मुझे अभी फ़ोन करें",
-  "chat_ui_call_me_again": "मुझे फिर फ़ोन करें"
+  "chat_ui_call_me_again": "मुझे फिर फ़ोन करें",
+  "chat_ui_plan_header": "यह आपकी योजना है:",
+  "chat_ui_part_morning": "सुबह",
+  "chat_ui_part_afternoon": "दोपहर",
+  "chat_ui_part_evening": "शाम",
+  "chat_ui_part_night": "रात",
+  "app_plan_none": "अभी आपकी कोई दवा लेने की बारी नहीं है।",
+  "app_invite": "आप मुझसे अपनी दवाइयों के बारे में पूछ सकते हैं। जैसे: अभी कौन सी गोली लेनी है? अगली कॉल कब आएगी? {example} किसलिए है?",
+  "app_sum_taken": "{time} — आपने {names} ले ली।",
+  "app_sum_not_yet": "{time} — आपने {names} के लिए कहा कि अभी नहीं।",
+  "app_sum_not_eaten": "{time} — आपने अभी खाना नहीं खाया था, इसलिए मैं 30 मिनट बाद फिर फ़ोन करूँगी।",
+  "app_sum_warning": "{time} — आपने एक चेतावनी वाला लक्षण बताया। कृपया अभी डॉक्टर को दिखाइए। अगर गंभीर हो, तो 108 पर फ़ोन कीजिए।",
+  "app_sum_stopped": "{time} — आपने फ़ोन करना बंद करने को कहा।",
+  "app_sum_missed": "{time} — {names} के बारे में छूटी हुई कॉल।",
+  "app_sum_missed_plain": "{time} — Nadi की छूटी हुई कॉल।",
+  "app_sum_other": "{time} — Nadi के साथ कॉल पूरी हुई।",
+  "app_sum_setup_not_now": "{time} — आपने कहा कि बाद में फ़ोन करें।",
+  "app_sum_setup_failed": "{time} — मैं योजना सेव नहीं कर पाई।"
 }
