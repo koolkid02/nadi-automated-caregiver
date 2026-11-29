@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Reminder Calls & Alerts
 status: executing
-stopped_at: Completed 03-06-PLAN.md
-last_updated: "2026-11-29T19:36:41.576Z"
+stopped_at: Completed 03-08-PLAN.md
+last_updated: "2026-11-29T19:58:05.388Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: 492267486288e6b5090314da8325c47416214505
+state_head: 4096ee88b8395ff3ea9112db645c99a85e8c63dd
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 37
-  completed_plans: 33
+  completed_plans: 34
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 03 (Reminder Calls & Alerts) — EXECUTING
-Plan: 7 of 8
+Plan: 8 of 8
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 03 execution started
 
@@ -98,6 +98,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P04 | one session | 2 tasks | 10 files |
 | Phase 03 P05 | one session | 3 tasks | 15 files |
 | Phase 03 P06 | 1 session | 2 tasks | 4 files |
+| Phase 03 P08 | n/a | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -180,6 +181,7 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-05: Hindi meal question and not-eaten line use new nominative meal_plain_* phrases; the model only picks a closed-list meaning for an unclear meal or medicine reply and a model taken becomes a 'just to check' question, never a recorded dose
 - [Phase 03]: 03-06: setup-call warning re-asks the same question with setup state and version unchanged; with a stop phrase it ends as Not now with the 108 line in front
 - [Phase 03]: 03-06: /reply and /reply-voice refuse non-test calls with 409 (WR-04 fixed); setup-reply no_speech is the unclear path
+- [Phase 03]: 03-08: dose-call Bulbul audio committed (tracked mp3s 206 -> 301); greeting 'Namaste {name}' stays browser-voice/caption only
 
 ### Pending Todos
 
@@ -208,6 +210,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T19:36:41.286Z
-Stopped at: Completed 03-06-PLAN.md
+Last session: 2026-11-29T19:58:05.023Z
+Stopped at: Completed 03-08-PLAN.md
 Resume file: None

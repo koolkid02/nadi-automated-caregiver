@@ -141,7 +141,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   5. The dashboard shows today's doses as "confirmed by patient on call", pending, missed or no response, with alerts that can be acknowledged; after a container restart nothing is lost and no call rings twice
 **Deferred to v2 (2026-11-28)**: all of Ask Nadi (ASK-01..10). *(2026-11-29: the scripted meal conversation CALL-04..06 and "which one? / repeat" CALL-09 were brought back into Phase 3.)*
 **Workflow**: `/gsd-plan-phase 3` (research on, plan check on); interactive mode
-**Plans**: 6/7 plans executed in 4 waves (revision 1 adds D-P5 conversation, D-P6 setup No = Not now, D-P7 hands-free voice loop)
+**Plans**: 7/7 plans executed in 4 waves (revision 1 adds D-P5 conversation, D-P6 setup No = Not now, D-P7 hands-free voice loop)
 **Wave 1**
 - [x] 03-01-PLAN.md — Tracer: Next slot rings a dose call that names the medicines and Taken by tap is recorded; Not yet gets one re-call; missed / no response; no double ring across restarts (wave 1)
 
@@ -156,7 +156,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - ~~03-07 hands-free loop~~ — moved out 30 Nov (user decision): the new WhatsApp-style patient UI (Phase 3.1) replaces the old phone screen; plan kept in .planning/backlog/03-07-hands-free-loop-PLAN.md
-- [ ] 03-08-PLAN.md — Smoke across a container restart, plan-line truth (WR-08) and WR-09 pin, dose-call and conversation lines in the pregen set, developer Bulbul pregen checkpoint (wave 4)
+- [x] 03-08-PLAN.md — Smoke across a container restart, plan-line truth (WR-08) and WR-09 pin, dose-call and conversation lines in the pregen set, developer Bulbul pregen checkpoint (wave 4)
 **UI hint**: yes
 
 ### Phase 03.1: Simple Patient Chat UI (INSERTED)
@@ -206,7 +206,7 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 | 1. Skeleton + Demo Mode | 7/7 | In Progress | - |
 | 2. Setup Flow | 13/13 | In Progress | - |
 | 2.1. Chat + Call Setup (INSERTED) | 7/7 | In Progress | - |
-| 3. Reminder Calls & Alerts | 6/7 | In Progress | - |
+| 3. Reminder Calls & Alerts | 7/7 | In Progress | - |
 | 4. Ship | 0/TBD | Not started | - |
 
 **Coverage:** 63/63 v1 requirements mapped (see REQUIREMENTS.md Traceability)
