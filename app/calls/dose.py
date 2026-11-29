@@ -243,6 +243,62 @@ def wants_stop(text: str, ref: ReferenceData) -> bool:
     return not _later(spoken, ref)
 
 
+def meal_meaning(text: str, ref: ReferenceData) -> str:
+    """eaten, not_eaten or unclear at the meal question (D-P5). The same whitelist technique as dose_meaning.
+
+    Any not_eaten phrase, lexicon "later" phrase or negation word is not_eaten (a plain no has not eaten: a call-back is the
+    safe result). Eaten needs every word to sit inside a matched eaten phrase or be a courtesy word. "ok", "haan lekin",
+    "le li" (a medicine word), noise and empty are unclear and are asked once more. Nothing here records a dose.
+    """
+    spoken = _tokens(text or "")
+    if not spoken:
+        return "unclear"
+    if _has(spoken, _intent_phrases(ref, "not_eaten")) or _later(spoken, ref) or set(spoken) & set(ref.lexicon.get("negation", ())):
+        return "not_eaten"
+    covered: set[int] = set()
+    for start, end in _runs(spoken, _intent_phrases(ref, "eaten")):
+        covered.update(range(start, end))
+    if covered and all(i in covered or word in _COURTESY for i, word in enumerate(spoken)):
+        return "eaten"
+    return "unclear"
+
+
+def wants_repeat(text: str, ref: ReferenceData) -> bool:
+    """A repeat phrase from either language ("repeat", "phir se", "dobara", "kya bola"), unless the reply also asks to be
+    called later or says not yet ("call me again later" is not a repeat)."""
+    spoken = _tokens(text or "")
+    if not spoken or not _has(spoken, _intent_phrases(ref, "repeat")):
+        return False
+    return not _later(spoken, ref)
+
+
+# Words that may surround a medicine's name in a question: "what is Pan", "Dolo kya hai".
+_QUESTION_WORDS = frozenset(
+    {"what", "is", "this", "it", "for", "the", "tablet", "medicine", "which", "one", "kya", "hai", "kaun", "si", "sa", "dawai", "ye", "kis", "liye", "है", "क्या"}
+)
+
+
+def which_one(text: str, items: list[DoseItem], ref: ReferenceData) -> int | str | None:
+    """"all", an item's index, or None for a reply that is not a "which one?" question (CALL-09).
+
+    A which_one phrase with an item's first name word also spoken names that item ("Dolo kya hai"); a which_one phrase alone
+    asks about every item; a reply made only of one item's name words plus question or courtesy words ("Dolo?", "what is
+    Pan") names that item. A name inside any other reply ("Dolo le li") is not a question.
+    """
+    spoken = _tokens(text or "")
+    if not spoken:
+        return None
+    firsts = [(_tokens(item.name) or [""])[0] for item in items]
+    named = [i for i, first in enumerate(firsts) if first and first in spoken]
+    if _has(spoken, _intent_phrases(ref, "which_one")):
+        return named[0] if named else "all"
+    if named:
+        allowed = set(_tokens(items[named[0]].name)) | _COURTESY | _QUESTION_WORDS
+        if all(word in allowed for word in spoken):
+            return named[0]
+    return None
+
+
 def ask_again(unclear_count: int, lang: str, ref: ReferenceData) -> list[Say]:
     """The medicine question once more; from the second unclear reply the taps are pointed out too (CALL-10)."""
     lines = [_say(ref, lang, "dose_ask_again")]

@@ -1,13 +1,15 @@
 {
-  "_meta": {"language": "en", "review": "author-written, not native-reviewed; completed in Phase 3: taken is the dose-call whitelist (a bare ok or theek hai is never taken), not_yet and stop_calls are read by app/calls/dose.py; the setup words (yes, no, remove, keep, ongoing, change, repeat) are read by app/rx/utterance.py, negation first"},
+  "_meta": {"language": "en", "review": "author-written, not native-reviewed; completed in Phase 3: eaten and not_eaten answer the dose call's meal question (read by app/calls/dose.py), repeat and which_one are also read there; taken is the dose-call whitelist (a bare ok or theek hai is never taken), not_yet and stop_calls are read by app/calls/dose.py; the setup words (yes, no, remove, keep, ongoing, change, repeat) are read by app/rx/utterance.py, negation first"},
   "intents": {
     "ack": ["ok", "okay"],
     "yes": ["yes", "yeah", "yep", "correct", "right", "that is right", "that's right", "sure", "ok", "okay"],
     "no": ["no", "nope", "wrong", "incorrect", "not correct", "not right", "that is wrong", "that's wrong"],
+    "eaten": ["yes", "yeah", "had it", "i had it", "i ate", "i have eaten", "done"],
+    "not_eaten": ["no", "not yet", "not now", "later", "i have not eaten"],
     "taken": ["taken", "i took it", "i took them", "i have taken it", "i have taken them", "done", "yes", "yeah", "yep"],
     "not_yet": ["not yet", "later", "not now", "i will take it later"],
-    "repeat": ["repeat", "say again", "say that again", "again", "once more"],
-    "which_one": ["which one", "what is this"],
+    "repeat": ["repeat", "say again", "say that again", "again", "once more", "what did you say", "sorry what", "one more time"],
+    "which_one": ["which one", "what is this", "which tablet", "which medicine", "what is it", "what is it for", "what is this tablet"],
     "stop_calls": ["stop calling me", "stop calling", "stop the calls", "do not call me", "don't call me", "no more calls"],
     "remove": ["remove", "delete", "take it off", "take it out"],
     "keep": ["keep", "keep it", "leave it"],

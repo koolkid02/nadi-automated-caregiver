@@ -235,13 +235,23 @@ async def _voice_note(request: Request, call_id: int, phrase_id: str) -> dict[st
     return {**turn.model_dump(), "heard": None, "voice": "demo" if phrase_id == "voice_demo" else "failed"}
 
 
-def _heard_intent(heard: str, conv: dose.Conv, script: dose.Script, ref: ReferenceData) -> str:
-    """What a spoken reply meant at the current question (after the warning and stop checks). Deterministic only."""
+def _heard_intent(heard: str | None, conv: dose.Conv, script: dose.Script, ref: ReferenceData) -> str:
+    """What a spoken reply meant at the current question, after the warning and stop checks. Deterministic only.
+
+    The order is repeat, then which one, then the step's own meaning (D-P5). An empty transcript (heard None) is silence.
+    """
+    if heard is None:
+        return dose.NO_SPEECH
+    if dose.wants_repeat(heard, ref):
+        return "repeat"
+    which = dose.which_one(heard, list(script.items), ref)
+    if which is not None:
+        return f"which_one:{which}"
     if conv.step == "food":
         return "food"  # any words at the food question are the answer
     if conv.step == "meds":
         return dose.dose_meaning(heard, ref)
-    return "unclear"  # the meal question's reading arrives with the spoken answers (plan 03-05 task 2)
+    return dose.meal_meaning(heard, ref)
 
 
 @router.post("/api/calls/{call_id}/dose-voice", response_model=None)
@@ -294,6 +304,7 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
 
     heard: str | None = None
     unavailable = False
+    silent = False  # a transcript came back, with no words in it
     try:
         transcript = await state.providers.stt.transcribe(
             audio,
@@ -306,19 +317,20 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
             unavailable = True  # no speech-to-text without a key: say so, never invent a transcript
         else:
             heard = transcript.text.strip() or None  # an empty transcript counts as nothing heard
+            silent = heard is None
     except (SarvamError, ProviderUnavailable) as exc:
         log.warning("dose voice not transcribed status=%s", getattr(exc, "status", type(exc).__name__))
     finally:
         del audio  # in memory only; nothing was ever written
 
-    if unavailable or heard is None or len(heard) > MAX_ANSWER_CHARS:
+    if unavailable or (heard is None and not silent) or (heard is not None and len(heard) > MAX_ANSWER_CHARS):
         return await _voice_note(request, call_id, "voice_demo" if unavailable else "voice_failed")
 
     # Safety first (D-04, D-05): a warning word, then a stop phrase, then the meaning of the reply. The single outcome is
     # decided before anything is written. A stop wins for the call (it must end every call) and the warning is never
     # dropped: its 108 line is said first and its alert is written in the same transaction.
-    warning = dose.find_warning(heard, ref) is not None
-    stop = dose.wants_stop(heard, ref)
+    warning = heard is not None and dose.find_warning(heard, ref) is not None
+    stop = heard is not None and dose.wants_stop(heard, ref)
     conn = _open(request)
     try:
         row = _active_dose_call(request, conn, call_id)  # the call may have ended while it was transcribed
@@ -328,6 +340,7 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
         now = state.clock.now()
         events: Events = []
         outcome: str | None = None
+        no_words = False
         if stop or warning:
             patient = get_patient(conn) or {"name": "", "language": lang}
             says = dose.safety_lines(warning, stop, lang, ref)
@@ -345,10 +358,16 @@ async def dose_voice(call_id: int, request: Request) -> dict[str, Any]:
             turn = _ended_turn(call_id, says, version + 1)
         else:
             script, conv = dose_store.conversation(conn, row, ref)
-            intent = _heard_intent(heard, conv, script, ref)
-            turn, events, outcome = _apply_intent(conn, row, script, conv, version, intent, "stt", None, now, ref)
+            if heard is None and conv.step != "food":
+                no_words = True  # nothing was said: only the food question goes on without words
+            else:
+                intent = _heard_intent(heard, conv, script, ref)
+                source = "silence" if heard is None else "stt"
+                turn, events, outcome = _apply_intent(conn, row, script, conv, version, intent, source, None, now, ref)
     finally:
         conn.close()
+    if no_words:
+        return await _voice_note(request, call_id, "voice_failed")
     if outcome is not None:
         state.bus.publish("call.ended", {"call_id": call_id, "outcome": outcome})
     for event_type, data in events:
