@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from app.calls.turns import OptionOut, Say
 from app.refdata.loader import ReferenceData, phrase
 from app.rx import readback
+from app.rx.utterance import normalise
 from app.schedule.engine import RingGroup
 
 DOSE_KIND = "dose"
@@ -132,3 +133,76 @@ def closing(option_id: str, attempt: int, lang: str, ref: ReferenceData) -> list
     if option_id == "taken":
         return [_say(ref, lang, "dose_taken")]
     return [_say(ref, lang, "dose_not_yet" if attempt == 1 else "dose_not_yet_final")]
+
+
+# -- what the patient said (plan 03-02, D-02 amendment, D-04, D-05) -------------------------------------------------
+#
+# Dose replies are read through normalise plus the intents and lexicon phrase lists, never through utterance.parse (whose
+# yes set holds "ok", "theek" and "ji": a dose must never be recorded as taken from a hedge). Both languages' lists are
+# read whatever the call language, because patients code-mix. Nothing here calls a model, and nothing keeps the words.
+
+# Words that may stand beside a taken phrase without changing its meaning: "haan ji", "yes please", "done thanks".
+_COURTESY = frozenset(
+    {"ji", "jee", "please", "thanks", "thank", "you", "already", "maine", "ne", "hai", "hain", "है", "हैं", "जी"}
+)
+
+
+def _tokens(text: str) -> list[str]:
+    """Normalised words, edge punctuation stripped, empties dropped."""
+    words = (word.strip("-./") for word in normalise(text).split())
+    return [word for word in words if word]
+
+
+def _runs(spoken: list[str], phrases: list[str]) -> list[tuple[int, int]]:
+    """Every (start, end) token span of `spoken` that is exactly one of `phrases` (token-run match, no fuzzy matching)."""
+    found = []
+    for entry in phrases:
+        words = _tokens(entry)
+        if not words:
+            continue
+        for start in range(len(spoken) - len(words) + 1):
+            if spoken[start : start + len(words)] == words:
+                found.append((start, start + len(words)))
+    return found
+
+
+def _has(spoken: list[str], phrases: list[str]) -> bool:
+    return bool(_runs(spoken, phrases))
+
+
+def _intent_phrases(ref: ReferenceData, intent: str) -> list[str]:
+    return [phrase_text for intents in (ref.intents or {}).values() for phrase_text in intents.get(intent, ())]
+
+
+def _later(spoken: list[str], ref: ReferenceData) -> bool:
+    """A "not yet" or "later" phrase from the intents or the lexicon."""
+    return _has(spoken, _intent_phrases(ref, "not_yet")) or _has(spoken, list(ref.lexicon.get("later", ())))
+
+
+def dose_meaning(text: str, ref: ReferenceData) -> str:
+    """taken, not_yet or unclear. Only a plain "taken" is taken (CALL-10, threat T-03-07).
+
+    Empty is unclear. Any not_yet phrase, any lexicon "later" phrase or any negation word ("no", "nahi", "not") is not_yet:
+    a plain no has clearly not taken it, and a re-call is the safe, recoverable result. Taken needs every word to sit
+    inside a matched taken phrase or be a courtesy word. "ok", "theek hai", "haan lekin", "okay wait" and noise are
+    unclear and are asked again.
+    """
+    spoken = _tokens(text or "")
+    if not spoken:
+        return "unclear"
+    if _later(spoken, ref) or set(spoken) & set(ref.lexicon.get("negation", ())):
+        return "not_yet"
+    covered: set[int] = set()
+    for start, end in _runs(spoken, _intent_phrases(ref, "taken")):
+        covered.update(range(start, end))
+    if covered and all(i in covered or word in _COURTESY for i, word in enumerate(spoken)):
+        return "taken"
+    return "unclear"
+
+
+def ask_again(unclear_count: int, lang: str, ref: ReferenceData) -> list[Say]:
+    """The medicine question once more; from the second unclear reply the taps are pointed out too (CALL-10)."""
+    lines = [_say(ref, lang, "dose_ask_again")]
+    if unclear_count >= 2:
+        lines.append(_say(ref, lang, "dose_tap_hint"))
+    return lines

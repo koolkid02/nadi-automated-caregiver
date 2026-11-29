@@ -1,14 +1,14 @@
 {
-  "_meta": {"language": "hi", "review": "author-written, not native-reviewed; Phase 3 completes and orders the call intents (taken, not_yet, ...); the setup words (yes, no, remove, keep, ongoing, change, repeat) are read by app/rx/utterance.py, negation first"},
+  "_meta": {"language": "hi", "review": "author-written, not native-reviewed; completed in Phase 3: taken is the dose-call whitelist, not_yet and stop_calls are read by app/calls/dose.py; the setup words (yes, no, remove, keep, ongoing, change, repeat) are read by app/rx/utterance.py, negation first"},
   "intents": {
     "ack": ["ok", "theek hai", "ठीक है"],
     "yes": ["haan", "han", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "sahi", "sahi hai", "bilkul", "हाँ", "जी", "जी हाँ", "ठीक है", "सही", "सही है", "बिल्कुल"],
     "no": ["nahi", "nahin", "galat", "ji nahi", "theek nahi hai", "sahi nahi hai", "नहीं", "गलत", "जी नहीं", "ठीक नहीं है", "सही नहीं है"],
-    "taken": ["le li", "kha li"],
-    "not_yet": ["abhi nahi", "baad mein"],
+    "taken": ["haan", "haan ji", "ji haan", "le li", "le liya", "le li hai", "kha li", "kha liya", "maine le li", "हाँ", "हां", "जी हाँ", "ले ली", "ले लिया", "खा ली", "खा लिया"],
+    "not_yet": ["abhi nahi", "baad mein", "nahi li", "अभी नहीं", "बाद में"],
     "repeat": ["phir se bolo", "phir se", "dobara", "dobara bolo", "फिर से बोलो", "फिर से", "दोबारा"],
     "which_one": ["kaun si", "ye kya hai"],
-    "stop_calls": ["band karo", "call mat karo"],
+    "stop_calls": ["band karo", "call band karo", "call mat karo", "call mat karna", "phone mat karo", "फोन मत करो", "कॉल बंद करो", "बंद करो"],
     "remove": ["hatao", "hata do", "हटाओ", "हटा दो"],
     "keep": ["rakho", "rakh lo", "रखो", "रख लो"],
     "ongoing": ["chalta rahega", "chalte rahega", "चलता रहेगा"],

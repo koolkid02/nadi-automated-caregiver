@@ -321,22 +321,62 @@ async function onSetupReply(call, turn, option, card, lines, replies) {
   }
 }
 
-// A dose call (Phase 3): the medicine question and one button per option the server offers (Taken, Not yet), each
-// quoting the version it answers. Every tap in this plan ends the call; a turn that goes on is drawn again.
-async function renderActiveDose(call, turn) {
+// A dose call (Phase 3): the medicine question, one button per option the server offers (Taken, Not yet), each quoting
+// the version it answers, and the same hold-to-talk mic as the setup call: the audio goes to /dose-voice and taps always
+// work. A turn that goes on (an unclear reply asked again) is drawn again; `heard` is what the patient said, shown once.
+async function renderActiveDose(call, turn, heard = null) {
   current = { id: call.id, state: "active", kind: "dose" };
   showChat(false);
   const card = setCard("call-card");
   card.append(node("h2", "", "In a call with Nadi"));
   const lines = node("div", "");
   card.append(lines);
+  if (heard) lines.append(node("p", "call-card__status", "You said: " + heard));
   const replies = node("div", "quick-replies");
   for (const option of turn.options || []) {
     replies.append(button(option.label, "btn--primary", () => onDoseReply(call, turn, option, card, lines, replies)));
   }
+  let mic = null;
+  if (canRecord()) {
+    mic = node("button", "mic-btn", "Hold to talk");
+    mic.type = "button";
+    mic.disabled = true; // half-duplex: no recording while Nadi is speaking
+    const countdown = node("span", "countdown", "");
+    countdown.setAttribute("aria-live", "off");
+    replies.append(mic, countdown);
+    wireMic(call, mic, countdown, card, lines, replies, doseVoice(turn));
+  } else {
+    card.append(node("p", "hint", VOICE_HINT));
+  }
   card.append(replies);
+  const stillCurrent = () => current && current.id === call.id && current.state === "active" && current.turn === turn;
   current.turn = turn;
-  await showAndSpeak(lines, turn.say, () => current && current.id === call.id && current.state === "active" && current.turn === turn);
+  await showAndSpeak(lines, turn.say, stillCurrent);
+  if (mic && stillCurrent()) mic.disabled = false;
+}
+
+// What wireMic sends and does with the answer on a dose call: the recording goes to /dose-voice with the version this
+// turn is answering; the next turn (or the closing line) follows, with what was heard shown once.
+function doseVoice(turn) {
+  return {
+    send: async (call, recorded) => {
+      const form = new FormData();
+      form.append("audio", recorded.blob, "rec." + recorded.ext);
+      form.append("expected_version", String(turn.version));
+      const res = await fetch("/api/calls/" + call.id + "/dose-voice", { method: "POST", body: form });
+      if (!res.ok) throw new Error("dose-voice " + res.status);
+      return res.json();
+    },
+    done: async (call, next, lines, replies) => {
+      if (next.ended) {
+        lines.textContent = "";
+        if (next.heard) lines.append(node("p", "call-card__status", "You said: " + next.heard));
+        await finishCall(call, next, lines, replies);
+      } else {
+        await renderActiveDose(call, next, next.heard);
+      }
+    },
+  };
 }
 
 async function onDoseReply(call, turn, option, card, lines, replies) {

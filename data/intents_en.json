@@ -1,14 +1,14 @@
 {
-  "_meta": {"language": "en", "review": "author-written; Phase 3 completes and orders the call intents (taken, not_yet, ...); the setup words (yes, no, remove, keep, ongoing, change, repeat) are read by app/rx/utterance.py, negation first"},
+  "_meta": {"language": "en", "review": "author-written, not native-reviewed; completed in Phase 3: taken is the dose-call whitelist (a bare ok or theek hai is never taken), not_yet and stop_calls are read by app/calls/dose.py; the setup words (yes, no, remove, keep, ongoing, change, repeat) are read by app/rx/utterance.py, negation first"},
   "intents": {
     "ack": ["ok", "okay"],
     "yes": ["yes", "yeah", "yep", "correct", "right", "that is right", "that's right", "sure", "ok", "okay"],
     "no": ["no", "nope", "wrong", "incorrect", "not correct", "not right", "that is wrong", "that's wrong"],
-    "taken": ["taken", "I took it", "done"],
-    "not_yet": ["not yet", "later"],
+    "taken": ["taken", "i took it", "i took them", "i have taken it", "i have taken them", "done", "yes", "yeah", "yep"],
+    "not_yet": ["not yet", "later", "not now", "i will take it later"],
     "repeat": ["repeat", "say again", "say that again", "again", "once more"],
     "which_one": ["which one", "what is this"],
-    "stop_calls": ["stop calling me"],
+    "stop_calls": ["stop calling me", "stop calling", "stop the calls", "do not call me", "don't call me", "no more calls"],
     "remove": ["remove", "delete", "take it off", "take it out"],
     "keep": ["keep", "keep it", "leave it"],
     "ongoing": ["ongoing", "continue", "keep going", "no end date", "lifelong"],
