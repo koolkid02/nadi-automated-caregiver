@@ -129,5 +129,15 @@
   "alert_missed_doses": "{patient} has missed two doses in a row. Please check on them.",
   "alert_warning": "{patient} mentioned a warning sign on a call. Nadi told them to see a doctor right now.",
   "alert_stop_calls": "{patient} asked Nadi to stop calling. Nadi will not call until the demo is reset.",
-  "chat_calls_stopped_asked": "{patient} asked Nadi to stop calling, so Nadi will not call. Nothing is saved."
+  "chat_calls_stopped_asked": "{patient} asked Nadi to stop calling, so Nadi will not call. Nothing is saved.",
+  "app_greeting": "Namaste {name}, this is Nadi. You went to the doctor, right? Please send me a photo of your prescription.",
+  "app_calling": "Thank you, everything is clear. I am calling you now to set up your reminders. Please answer the call.",
+  "app_ready": "Thank you, everything is clear. Tap the button and I will call you to set up your reminders.",
+  "app_no_consent": "I cannot call you yet. Please ask your family to switch on calls for you.",
+  "app_not_now": "That is fine. Tap the button when you want me to call again.",
+  "app_no_answer": "I could not reach you. Tap the button and I will call again.",
+  "app_stopped": "You asked me to stop calling, so I will not call you.",
+  "app_saved": "Your medicine plan is saved. Thank you.",
+  "chat_ui_call_me": "Call me now",
+  "chat_ui_call_me_again": "Call me again"
 }

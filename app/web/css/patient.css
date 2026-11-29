@@ -1,0 +1,130 @@
+/* The patient's one-thread page (Phase 3.1). One column, big type, big buttons. Tokens come from app.css. */
+
+body.pa-body {
+  margin: 0;
+  height: 100dvh;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.pa-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.pa-header {
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 2px solid var(--line);
+}
+
+.pa-title {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+
+.pa-thread {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A bubble: Nadi's on the left in white, the patient's on the right in a tint of the accent. No fixed heights: Hindi must not clip. */
+.pa-msg {
+  max-width: 88%;
+  font-size: 22px;
+  line-height: 1.45;
+  padding: 12px 16px;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.pa-msg .pa-text { margin: 0; }
+.pa-msg .hint { margin: 6px 0 0; font-size: 16px; color: var(--muted); }
+
+.pa-msg--nadi {
+  align-self: flex-start;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-top-left-radius: 4px;
+}
+
+.pa-msg--me {
+  align-self: flex-end;
+  background: var(--accent-soft);
+  border: 2px solid var(--accent);
+  border-top-right-radius: 4px;
+}
+
+.pa-photo {
+  display: block;
+  max-width: 220px;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.pa-hear {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 16px;
+  font-size: 18px;
+  background: transparent;
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+}
+
+.pa-note { font-size: 22px; line-height: 1.45; margin: 0; }
+.pa-link { font-size: 18px; color: var(--muted); }
+
+.pa-dock {
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 55dvh;
+  overflow-y: auto;
+}
+
+.pa-dock:empty { display: none; }
+
+.pa-btn {
+  width: 100%;
+  min-height: 64px;
+  font-size: 20px;
+  font-weight: 700;
+  border-radius: 16px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pa-btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.pa-btn:disabled { opacity: 0.6; cursor: default; }
+
+@media (min-width: 900px) {
+  .pa-shell {
+    margin-top: 24px;
+    height: calc(100dvh - 48px);
+    border-left: 2px solid var(--line);
+    border-right: 2px solid var(--line);
+  }
+}
