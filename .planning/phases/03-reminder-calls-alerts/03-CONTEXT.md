@@ -120,3 +120,13 @@ Not in this phase:
 
 *Phase: 03-reminder-calls-alerts*
 *Context gathered: 2026-11-29*
+
+## Decisions added at planning (29 Nov, after research)
+
+User answers to the research open questions (03-RESEARCH.md):
+
+- **D-P1 Warning alerts ignore consent.** Warning-symptom alerts always show on the dashboard, even without `consent_caregiver_view` (patient safety overrides D-09 for warnings only). The stop-calls notice shows on the existing, ungated Setup call card. Other alerts (missed slots) stay gated by D-09.
+- **D-P2 A warning does not close the dose.** Nadi says the 108 line and raises a separate warning alert; the dose itself follows the normal rule (one re-call after 15 min, then missed if never taken).
+- **D-P3 No resume after stop.** Only demo reset clears the stop flag in this phase. README and deck must say calls stay stopped until reset. No resume button.
+- **D-P4 WR-09 accepted.** The two-transaction Yes save stays as is; add a test pinning current behaviour and record it as a known limit.
+- Phase 3 must make the setup call's plan line true (review WR-08): after setup, dose calls really ring at the times the plan line states.
