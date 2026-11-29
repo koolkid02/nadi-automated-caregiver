@@ -150,9 +150,11 @@ def test_phone_mounts_the_chat_and_answers_a_setup_call_through_setup_reply(clie
     assert "expected_version: turn.version" in js and "option_id: option.id" in js
     assert "Nadi is calling to set up your medicines" in js
     assert "innerHTML" not in js
-    # The mic is not drawn for the setup call yet (plan 02.1-06): its own renderer has no wireMic.
+    # The setup call holds the same hold-to-talk mic as the other calls (plan 02.1-06), wired to its own voice route.
     setup = js[js.index("async function renderActiveSetup") : js.index("async function onSetupReply")]
-    assert "wireMic" not in setup and "canRecord" not in setup
+    assert "canRecord()" in setup and "wireMic(call, mic, countdown, card, lines, replies, setupVoice(turn))" in setup
+    assert "mic.disabled = true; // half-duplex" in setup and "mic.disabled = false" in setup
+    assert '"/setup-voice"' in js and 'String(turn.version)' in js and "voice.send(call," in js
 
 
 # ---- the refusal and Call again (plan 02.1-03): pins on the served source --------------------------------------

@@ -84,5 +84,19 @@
   "units": ["mg", "mcg", "ml", "wala", "wali", "vala", "vali", "waala", "waali", "वाला", "वाली"],
   "connectors": ["and", "aur", "और"],
   "stop": ["band", "bandh", "stop", "बंद"],
+  "later": ["not now", "later", "baad mein", "baad me", "abhi nahi", "nahi abhi", "phir kabhi", "बाद में", "अभी नहीं", "फिर कभी"],
+  "clock": {
+    "baje": ["baje", "baj", "o clock", "oclock", "बजे"],
+    "sava": ["sava", "सवा"],
+    "paune": ["paune", "पौने"],
+    "half_past": ["half past"],
+    "quarter_past": ["quarter past", "a quarter past"],
+    "quarter_to": ["quarter to", "a quarter to"],
+    "am": ["am", "a.m", "morning", "subah", "subha", "subeh", "सुबह"],
+    "noon": ["noon", "afternoon", "dopahar", "dopehar", "dupahar", "दोपहर"],
+    "pm": ["pm", "p.m", "evening", "shaam", "sham", "शाम"],
+    "night": ["night", "raat", "rat", "रात"],
+    "filler": ["around", "about", "approx", "approximately", "roughly", "lagbhag", "almost", "usually", "my", "was", "will", "be", "time", "s", "tak", "ko", "wala", "लगभग"]
+  },
   "gap": ["at", "in", "the", "a", "an", "is", "it", "this", "that", "for", "of", "to", "hai", "ka", "ke", "ki", "mein", "में", "है", "का", "के", "की"]
 }

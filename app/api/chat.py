@@ -26,9 +26,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.datastructures import UploadFile
 
 from app.api import rx, rx_upload
-from app.api.rx import AnswerIn
+from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
+from app.api.rx import MAX_ANSWER_CHARS, AnswerIn
 from app.api.rx_edit import EditIn, VersionIn, add_turn, edit_turn, remove_turn
 from app.api.rx_upload import TYPED_LINE
 from app.calls.orchestrator import end_call, expire_ringing
@@ -38,6 +40,7 @@ from app.calls.setup import (
     SetupState,
     SetupTurn,
     apply_choice,
+    apply_text,
     ctx_with_meals,
     current_turn,
     plan_message,
@@ -46,6 +49,8 @@ from app.calls.turns import Say, TurnOut
 from app.db.connection import connect
 from app.clock import format_ist
 from app.db.repo import add_alert, calls_stopped, get_patient, recent_alerts, stop_calls
+from app.providers.base import ProviderUnavailable
+from app.providers.sarvam.client import SarvamError
 from app.refdata.loader import phrase
 from app.rx import store
 from app.rx.machine import MAX_MEDICINES, FinaliseError, InvalidInput, finalise_rows, new_session, start, typed_medicine
@@ -54,6 +59,7 @@ from app.rx.model import Ctx, RxTurn, Session
 from app.rx.readback import fill, line
 from app.rx.typed import MAX_TYPED_CHARS, parse_medicine, split_medicines
 from app.samples import UnknownSampleError, sample_label
+from app.voice import LANG_CODES
 
 log = logging.getLogger("nadi")
 
@@ -92,13 +98,24 @@ def _save_setup(conn: sqlite3.Connection, call_id: int, state: SetupState, expec
     return cur.rowcount == 1
 
 
-def _call_turn_rows(conn: sqlite3.Connection, call_id: int, says: list[Say], option_id: str, label: str, now_iso: str) -> None:
-    """One patient row (the tap) and one nadi row (what Nadi said back); text is a template or an option label only."""
+def _call_turn_rows(
+    conn: sqlite3.Connection,
+    call_id: int,
+    says: list[Say],
+    intent: str,
+    text: str | None,
+    now_iso: str,
+    source: str = "tap",
+) -> None:
+    """One patient row (the tap or the meaning of what was said) and one nadi row (what Nadi said back).
+
+    The text is a template or an option label only, and None for a spoken answer: the transcript is never stored.
+    """
     seq = conn.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM call_turns WHERE call_id = ?", (call_id,)).fetchone()[0]
     conn.execute(
         "INSERT INTO call_turns (call_id, seq, speaker, intent, intent_source, text, created_at) "
-        "VALUES (?, ?, 'patient', ?, 'tap', ?, ?)",
-        (call_id, seq, option_id, label, now_iso),
+        "VALUES (?, ?, 'patient', ?, ?, ?, ?)",
+        (call_id, seq, intent, source, text, now_iso),
     )
     if says:
         conn.execute(
@@ -712,91 +729,247 @@ class SetupReplyIn(BaseModel):
     expected_version: int
 
 
+def _active_setup_call(request: Request, conn: sqlite3.Connection, call_id: int) -> tuple[sqlite3.Row, sqlite3.Row]:
+    """The active setup call and its stored state, or 404 and 409. Expires a stale ring first."""
+    state = request.app.state
+    expire_ringing(conn, state.bus, state.clock.now())
+    call = conn.execute("SELECT * FROM calls WHERE id = ?", (call_id,)).fetchone()
+    if call is None:
+        raise HTTPException(status_code=404, detail="call not found")
+    if call["kind"] != SETUP_KIND or call["state"] != "active":
+        raise HTTPException(status_code=409, detail="This is not an active setup call")
+    setup = _setup_row(conn, call_id)
+    if setup is None:
+        raise HTTPException(status_code=409, detail="This is not an active setup call")
+    return call, setup
+
+
+def _apply_setup_step(
+    request: Request,
+    conn: sqlite3.Connection,
+    call_id: int,
+    old: SetupState,
+    new: SetupState,
+    turn: SetupTurn,
+    expected_version: int,
+    heard: tuple[str, str, str | None],
+    session: Session,
+    ctx: Ctx,
+    patient: dict,
+) -> TurnOut:
+    """Save one step of the setup call and carry out its effects; shared by the tap route and the voice route.
+
+    `heard` is (intent, source, text) for the patient's row in call_turns: a tap quotes its option label, a spoken
+    answer quotes only what it meant and never the words. A step that changed nothing (a repeat) saves nothing.
+    """
+    state = request.app.state
+    rx_id = old.prescription_id
+    now = state.clock.now()
+    now_iso = now.isoformat(timespec="microseconds")
+    if new != old and not _save_setup(conn, call_id, new, expected_version, now_iso):
+        conn.rollback()
+        raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
+    version = expected_version + 1 if new != old else expected_version
+    events: list[tuple[str, dict[str, Any]]] = []
+    photo_to_delete = False
+    if new.outcome == "refused":
+        # The No: the stop flag, the caregiver's alert, the end of the call and the abandoned prescription are one
+        # transaction (T-02.1-07). Nothing is saved; the photo copy goes after the commit (RX-05).
+        message = fill(phrase(rx._ref(request), patient["language"], "alert_setup_refused"), patient=patient["name"])
+        stop_calls(conn, "setup_refused", rx_id, now_iso)
+        add_alert(conn, "setup_refused", message, now_iso)
+        conn.execute(
+            "UPDATE prescriptions SET status = 'abandoned', updated_at = ? WHERE id = ? AND status = 'confirming'",
+            (now_iso, rx_id),
+        )
+        photo_to_delete = True
+        events.append(("alert.created", {"kind": "setup_refused", "message": message}))
+    if new.outcome == "agreed":
+        # The Yes: the schedule first (one transaction of its own, which also commits the saved call state), then
+        # the patient's meal times, then the end of the call, then the photo copy (commit first, unlink second).
+        try:
+            rows = finalise_rows(session, ctx_with_meals(new, ctx))
+            store.finalise(conn, rx_id, rows, now_iso)
+        except (FinaliseError, store.RxStoreError) as exc:
+            log.warning("setup call could not save the schedule: %s", type(exc).__name__)
+            conn.execute("UPDATE setup_calls SET outcome = 'setup_failed' WHERE call_id = ?", (call_id,))
+            end_call(conn, call_id, "setup_failed", now, ("active",))
+            conn.commit()
+            state.bus.publish("call.ended", {"call_id": call_id, "outcome": "setup_failed"})
+            state.bus.publish("setup.changed", {"prescription_id": rx_id})
+            raise HTTPException(status_code=409, detail=SAVE_FAILED) from None
+        conn.execute(
+            "UPDATE patients SET breakfast = ?, lunch = ?, dinner = ?, bedtime = ?, updated_at = ? WHERE id = 1",
+            (*(new.meals[meal] for meal in MEALS), now_iso),
+        )
+        photo_to_delete = True
+        events.append(("schedule.changed", {"prescription_id": rx_id}))
+    intent, source, text = heard
+    _call_turn_rows(conn, call_id, turn.say, intent, text, now_iso, source)
+    if turn.ended:
+        end_call(conn, call_id, new.outcome or "ended", now, ("active",))
+        events.append(("call.ended", {"call_id": call_id, "outcome": new.outcome}))
+    conn.commit()
+    if photo_to_delete:
+        # Commit first, unlink second, and before the events: a page that refetches on an event then reads the
+        # real deletion result (photo_deleted_at), so the chat never claims a deletion that did not happen.
+        try:
+            store.delete_photo(conn, state.settings, rx_id, now_iso)
+        except OSError as exc:
+            # The janitor sweeps any file no open prescription references, so a failed unlink is retried at startup.
+            log.warning("photo copy not deleted after the setup call: %s", type(exc).__name__)
+    for event_type, data in events:
+        state.bus.publish(event_type, data)
+    state.bus.publish("setup.changed", {"prescription_id": rx_id})
+    return _turn_out(call_id, turn, version)
+
+
 @router.post("/api/calls/{call_id}/setup-reply")
 async def setup_reply(call_id: int, body: SetupReplyIn, request: Request) -> TurnOut:
-    state = request.app.state
     conn = _open(request)
     try:
-        now = state.clock.now()
-        expire_ringing(conn, state.bus, now)
-        call = conn.execute("SELECT * FROM calls WHERE id = ?", (call_id,)).fetchone()
-        if call is None:
-            raise HTTPException(status_code=404, detail="call not found")
-        if call["kind"] != SETUP_KIND or call["state"] != "active":
-            raise HTTPException(status_code=409, detail="This is not an active setup call")
-        setup = _setup_row(conn, call_id)
-        if setup is None:
-            raise HTTPException(status_code=409, detail="This is not an active setup call")
+        _call, setup = _active_setup_call(request, conn, call_id)
         if setup["version"] != body.expected_version:
             raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
-        rx_id = setup["prescription_id"]
         old = SetupState.model_validate_json(setup["state_json"])
-        session, ctx, patient = _setup_context(request, conn, rx_id)
+        session, ctx, patient = _setup_context(request, conn, setup["prescription_id"])
         offered = {option.id: option.label for option in current_turn(old, session, ctx).options}
         try:
             new, turn = apply_choice(old, body.option_id, session, ctx)
         except InvalidInput as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
-        now_iso = now.isoformat(timespec="microseconds")
-        if not _save_setup(conn, call_id, new, body.expected_version, now_iso):
-            conn.rollback()
-            raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
-        version = body.expected_version + 1
-        events: list[tuple[str, dict[str, Any]]] = []
-        photo_to_delete = False
-        if new.outcome == "refused":
-            # The No: the stop flag, the caregiver's alert, the end of the call and the abandoned prescription are one
-            # transaction (T-02.1-07). Nothing is saved; the photo copy goes after the commit (RX-05).
-            message = fill(phrase(rx._ref(request), patient["language"], "alert_setup_refused"), patient=patient["name"])
-            stop_calls(conn, "setup_refused", rx_id, now_iso)
-            add_alert(conn, "setup_refused", message, now_iso)
-            conn.execute(
-                "UPDATE prescriptions SET status = 'abandoned', updated_at = ? WHERE id = ? AND status = 'confirming'",
-                (now_iso, rx_id),
-            )
-            photo_to_delete = True
-            events.append(("alert.created", {"kind": "setup_refused", "message": message}))
-        if new.outcome == "agreed":
-            # The Yes: the schedule first (one transaction of its own, which also commits the saved call state), then
-            # the patient's meal times, then the end of the call, then the photo copy (commit first, unlink second).
-            try:
-                rows = finalise_rows(session, ctx_with_meals(new, ctx))
-                store.finalise(conn, rx_id, rows, now_iso)
-            except (FinaliseError, store.RxStoreError) as exc:
-                log.warning("setup call could not save the schedule: %s", type(exc).__name__)
-                conn.execute("UPDATE setup_calls SET outcome = 'setup_failed' WHERE call_id = ?", (call_id,))
-                end_call(conn, call_id, "setup_failed", now, ("active",))
-                conn.commit()
-                state.bus.publish("call.ended", {"call_id": call_id, "outcome": "setup_failed"})
-                state.bus.publish("setup.changed", {"prescription_id": rx_id})
-                raise HTTPException(status_code=409, detail=SAVE_FAILED) from None
-            conn.execute(
-                "UPDATE patients SET breakfast = ?, lunch = ?, dinner = ?, bedtime = ?, updated_at = ? WHERE id = 1",
-                (*(new.meals[meal] for meal in MEALS), now_iso),
-            )
-            photo_to_delete = True
-            events.append(("schedule.changed", {"prescription_id": rx_id}))
-        _call_turn_rows(conn, call_id, turn.say, body.option_id, offered.get(body.option_id, body.option_id), now_iso)
-        if turn.ended:
-            end_call(conn, call_id, new.outcome or "ended", now, ("active",))
-            events.append(("call.ended", {"call_id": call_id, "outcome": new.outcome}))
-        conn.commit()
-        if photo_to_delete:
-            # Commit first, unlink second, and before the events: a page that refetches on an event then reads the
-            # real deletion result (photo_deleted_at), so the chat never claims a deletion that did not happen.
-            try:
-                store.delete_photo(conn, state.settings, rx_id, now_iso)
-            except OSError as exc:
-                # The janitor sweeps any file no open prescription references, so a failed unlink is retried at startup.
-                log.warning("photo copy not deleted after the setup call: %s", type(exc).__name__)
-        for event_type, data in events:
-            state.bus.publish(event_type, data)
-        state.bus.publish("setup.changed", {"prescription_id": rx_id})
+        out = _apply_setup_step(
+            request,
+            conn,
+            call_id,
+            old,
+            new,
+            turn,
+            body.expected_version,
+            (body.option_id, "tap", offered.get(body.option_id, body.option_id)),
+            session,
+            ctx,
+            patient,
+        )
     finally:
         conn.close()
-    out = _turn_out(call_id, turn, version)
     await rx._voice(request, out.say)
     return out
+
+
+def _declared_length(request: Request) -> int:
+    declared = request.headers.get("content-length")
+    if declared is None:
+        raise HTTPException(status_code=411, detail="Content-Length is required.")
+    try:
+        return int(declared)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Bad Content-Length.") from None
+
+
+def _voice_note_turn(
+    request: Request, call_id: int, setup: sqlite3.Row, phrase_id: str
+) -> dict[str, Any]:
+    """The question as it stands with one voice line in front (no key, or nothing could be heard); nothing is saved."""
+    conn = _open(request)
+    try:
+        old = SetupState.model_validate_json(setup["state_json"])
+        session, ctx, _ = _setup_context(request, conn, setup["prescription_id"])
+        turn = current_turn(old, session, ctx)
+    finally:
+        conn.close()
+    turn = turn.model_copy(update={"say": [line(phrase_id, old.lang, ctx)]})
+    out = _turn_out(call_id, turn, setup["version"])
+    return {**out.model_dump(), "heard": None, "voice": "demo" if phrase_id == "voice_demo" else "failed"}
+
+
+@router.post("/api/calls/{call_id}/setup-voice", response_model=None)
+async def setup_voice(call_id: int, request: Request) -> dict[str, Any]:
+    """The patient held the mic on the setup call. The audio lives in memory only; the transcript is returned once as
+    `heard` and is never written anywhere (T-02.1-16). With no key Nadi says plainly that voice is not available and
+    nothing changes. The guards and their order are those of the test call's reply-voice (T-02.1-15)."""
+    state = request.app.state
+    if _declared_length(request) > MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Audio is larger than 2 MB.")
+
+    # Check the call before parsing the body, so a ringing or ended call never reads audio.
+    conn = _open(request)
+    try:
+        call, setup = _active_setup_call(request, conn, call_id)
+        language = call["language"]
+        conn.commit()  # an expired ring is saved
+    finally:
+        conn.close()
+
+    form = await request.form(max_files=1, max_fields=10)
+    try:
+        upload = form.get("audio")
+        if not isinstance(upload, UploadFile):
+            raise HTTPException(status_code=422, detail="Send the recording as multipart field 'audio'.")
+        try:
+            expected_version = int(str(form.get("expected_version", "")))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="expected_version is required") from None
+        audio = await upload.read(MAX_AUDIO_BYTES + 1)
+        if len(audio) > MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail="Audio is larger than 2 MB.")
+        mime = (upload.content_type or "").split(";", 1)[0].strip().lower()
+        ext = EXT_BY_MIME.get(mime)
+        if ext is None:
+            raise HTTPException(status_code=415, detail=f"Unsupported audio type {mime or '(none)'}.")
+    finally:
+        await form.close()
+
+    heard: str | None = None
+    unavailable = False
+    try:
+        transcript = await state.providers.stt.transcribe(
+            audio, file_name=f"rec.{ext}", content_type=mime, language_code=LANG_CODES[language]
+        )
+        if transcript is None:
+            unavailable = True  # no speech-to-text without a key: say so, never invent a transcript
+        else:
+            heard = transcript.text.strip()
+    except (SarvamError, ProviderUnavailable) as exc:
+        log.warning("setup voice not transcribed status=%s", getattr(exc, "status", type(exc).__name__))
+    finally:
+        del audio  # in memory only; nothing was ever written
+
+    if setup["version"] != expected_version:
+        raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
+    if unavailable or heard is None or len(heard) > MAX_ANSWER_CHARS:
+        # Not transcribed (or not something an answer can be): nothing is acted on.
+        return _voice_note_turn(request, call_id, setup, "voice_demo" if unavailable else "voice_failed")
+
+    conn = _open(request)
+    try:
+        _call, setup = _active_setup_call(request, conn, call_id)  # the call may have ended while it was transcribed
+        if setup["version"] != expected_version:
+            raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
+        old = SetupState.model_validate_json(setup["state_json"])
+        session, ctx, patient = _setup_context(request, conn, setup["prescription_id"])
+        new, turn, _may_ask_llm = apply_text(old, heard, session, ctx)
+        out = _apply_setup_step(
+            request, conn, call_id, old, new, turn, expected_version, (_meaning_label(old, new), "stt", None),
+            session, ctx, patient,
+        )
+    finally:
+        conn.close()
+    await rx._voice(request, out.say)
+    return {**out.model_dump(), "heard": heard, "voice": "ok"}
+
+
+def _meaning_label(old: SetupState, new: SetupState) -> str:
+    """What the spoken answer meant, for the call log: yes, no, not_now, time:HH:MM, unclear or repeat (never the words)."""
+    if new.outcome == "agreed" or (old.step == "consent" and new.step == "meal"):
+        return "yes"
+    if new.outcome == "refused":
+        return "no"
+    if new.outcome == "not_now":
+        return "not_now"
+    if new.meals != old.meals:
+        return "time:" + next(v for k, v in new.meals.items() if old.meals.get(k) != v)
+    return "unclear" if new.unclear > old.unclear else "repeat"
 
 
 # -- what the caregiver's dashboard shows about the setup call -------------------------------------------------

@@ -216,6 +216,9 @@ LEXICON_KEYS = (
     "ongoing", "also", "only", "negation", "yes", "forms",
 )  # fmt: skip
 _LEXICON_NUMBER_GROUPS = ("en", "hi_latin", "hi_deva")
+CLOCK_KEYS = (
+    "baje", "sava", "paune", "half_past", "quarter_past", "quarter_to", "am", "noon", "pm", "night", "filler",
+)  # fmt: skip
 
 
 def _word_list(name: str, where: str, words: Any) -> list[str]:
@@ -248,9 +251,14 @@ def _load_lexicon(data_dir: Path) -> dict[str, Any]:
         if not isinstance(block, dict) or not block:
             raise ReferenceDataError(name, f"{key!r} must be a non-empty object of value: [words]")
         cleaned[key] = {str(value): _word_list(name, f"{key}.{value}", words) for value, words in block.items()}
-    for key in ("units", "connectors", "gap", "negation_before", "negation_after", "stop", "saadhe"):  # optional helper words
+    for key in ("units", "connectors", "gap", "negation_before", "negation_after", "stop", "saadhe", "later"):  # optional
         if key in data:
             cleaned[key] = _word_list(name, key, data[key])
+    if "clock" in data:  # the spoken-time words (plan 02.1-06): a group of word lists, every one required
+        clock = data["clock"]
+        if not isinstance(clock, dict) or set(clock) != set(CLOCK_KEYS):
+            raise ReferenceDataError(name, f"'clock' needs exactly the lists {list(CLOCK_KEYS)}")
+        cleaned["clock"] = {key: _word_list(name, f"clock.{key}", clock[key]) for key in CLOCK_KEYS}
     for key, block in data.items():
         cleaned.setdefault(key, block)
     return cleaned

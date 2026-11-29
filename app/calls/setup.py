@@ -15,10 +15,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.calls.spoken_time import parse_meal_time
 from app.calls.turns import OptionOut, Say
 from app.rx.machine import InvalidInput, view
 from app.rx.model import Ctx, Medicine, Session
 from app.rx.readback import display_brand, join_and, line, sentence
+from app.rx.utterance import ParseCtx, normalise, parse
 
 __all__ = [
     "D06_DEFAULTS",
@@ -29,6 +31,7 @@ __all__ = [
     "SetupState",
     "SetupTurn",
     "apply_choice",
+    "apply_text",
     "current_turn",
     "ctx_with_meals",
     "explain_lines",
@@ -290,10 +293,87 @@ def apply_choice(state: SetupState, option_id: str, session: Session, ctx: Ctx) 
     # meal
     if option_id not in {option.id for option in meal_options(state)}:
         raise InvalidInput(f"{option_id!r} is not one of the options")
-    meal = MEALS[state.meal_index]
-    meals = {**state.meals, meal: option_id.removeprefix("time:")}
+    return _set_meal(state, option_id.removeprefix("time:"), session, ctx)
+
+
+def _set_meal(state: SetupState, hhmm: str, session: Session, ctx: Ctx) -> tuple[SetupState, SetupTurn]:
+    """Record this meal's time and ask the next meal, or tell the plan after the last one."""
+    meals = {**state.meals, MEALS[state.meal_index]: hhmm}
     if state.meal_index + 1 < len(MEALS):
         new = state.model_copy(update={"meals": meals, "meal_index": state.meal_index + 1, "unclear": 0})
         return new, _ask_meal(new, ctx)
     new = state.model_copy(update={"meals": meals, "step": "plan", "unclear": 0})
     return new, _plan_turn(new, session, ctx)
+
+
+# -- what the patient said (plan 02.1-06) ----------------------------------------------
+
+
+def _meaning(text: str, ctx: Ctx) -> str | None:
+    """yes, no, not_now or repeat when the words plainly say so, else None. Not now is checked before any no, and the
+    parser reads a negation first, so "abhi nahi" and "theek nahi hai" are never a yes (D-09, CR-01)."""
+    if not text:
+        return None
+    spoken = normalise(text).split()
+    for phrase in ctx.ref.lexicon.get("later", ()):
+        words = normalise(phrase).split()
+        if words and any(spoken[i : i + len(words)] == words for i in range(len(spoken) - len(words) + 1)):
+            return "not_now"
+    parsed = parse(text, ParseCtx(awaiting="summary", lexicon=ctx.ref.lexicon, intents=ctx.ref.intents))
+    return parsed.intent if parsed.intent in ("yes", "no", "repeat") else None
+
+
+def _ask_again(state: SetupState, ctx: Ctx) -> SetupTurn:
+    """The current question once more, short: the opening, the meal question, or only 'Shall I save this plan?'."""
+    if state.step == "consent":
+        return opening(state, ctx)
+    if state.step == "meal":
+        return _ask_meal(state, ctx)
+    return SetupTurn(say=[line("setup_ask_yes", state.lang, ctx)], options=_yes_no_options(state.lang))
+
+
+def _unclear(state: SetupState, ctx: Ctx, lead: Say | None = None) -> tuple[SetupState, SetupTurn]:
+    """Nothing is decided: the question is asked again and the count of unclear replies goes up. From the second one
+    on the taps are pointed out (D-09, CALL-10). An unclear reply never changes the step, a meal or the outcome."""
+    new = state.model_copy(update={"unclear": state.unclear + 1})
+    turn = _ask_again(new, ctx)
+    if lead is not None:
+        turn = turn.model_copy(update={"say": [lead]})
+    if new.unclear >= 2:
+        hint = "setup_tap_time_hint" if state.step == "meal" else "setup_tap_hint"
+        turn = turn.model_copy(update={"say": [*turn.say, line(hint, state.lang, ctx)]})
+    return new, turn
+
+
+def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tuple[SetupState, SetupTurn, bool]:
+    """Apply what the patient said or typed: (new state, what Nadi says, whether the meal-time fallback may be asked).
+
+    At the agreement and the plan question a yes is read from the words (not now first, a negation before any yes);
+    an empty or unclear reply is never a yes, a no or a not now. At a meal question the spoken time is read by
+    parse_meal_time and must come after the meal before it; nothing else changes anything. The third value is True
+    only for a meal answer that is not a yes, no or repeat and whose time the parser could not read (the live-only
+    fallback may then propose one; it is never applied without the patient's yes).
+    """
+    if state.step == "done":
+        raise InvalidInput("the setup call has ended")
+    said = text.strip() if isinstance(text, str) else ""
+    meaning = _meaning(said, ctx)
+    if meaning == "repeat":
+        return state, current_turn(state, session, ctx), False
+    if state.step in ("consent", "plan"):
+        if meaning in ("yes", "no", "not_now"):
+            new, turn = apply_choice(state, meaning, session, ctx)
+            return new, turn, False
+        new, turn = _unclear(state, ctx)
+        return new, turn, False
+    # meal
+    meal = MEALS[state.meal_index]
+    found = parse_meal_time(said, meal, ctx.ref.lexicon) if said else None
+    if found is None:
+        new, turn = _unclear(state, ctx)
+        return new, turn, bool(said) and meaning is None
+    if state.meal_index > 0 and _minutes(found) <= _minutes(state.meals[MEALS[state.meal_index - 1]]):
+        new, turn = _unclear(state, ctx, lead=line("setup_meal_again", state.lang, ctx, meal=line(f"meal_{meal}", state.lang, ctx).text))
+        return new, turn.model_copy(update={"options": meal_options(new)}), False
+    new, turn = _set_meal(state, found, session, ctx)
+    return new, turn, False

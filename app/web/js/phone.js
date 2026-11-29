@@ -234,22 +234,62 @@ function renderEnded(text) {
   idleLater();
 }
 
-// The setup call: one button per option the server offers, quoting the state version it is answering. No mic yet.
-async function renderActiveSetup(call, turn) {
+// The setup call: one button per option the server offers, quoting the state version it is answering, and the same
+// hold-to-talk mic as the other calls (D-10): the audio goes to /setup-voice and taps always work. `heard` is what the
+// patient said in the turn before, shown once.
+async function renderActiveSetup(call, turn, heard = null) {
   current = { id: call.id, state: "active", kind: "setup" };
   showChat(false);
   const card = setCard("call-card");
   card.append(node("h2", "", "In a call with Nadi"));
   const lines = node("div", "");
   card.append(lines);
+  if (heard) lines.append(node("p", "call-card__status", "You said: " + heard));
   const replies = node("div", "quick-replies");
   for (const option of turn.options || []) {
     replies.append(button(option.label, "btn--primary", () => onSetupReply(call, turn, option, card, lines, replies)));
+  }
+  let mic = null;
+  if (canRecord()) {
+    mic = node("button", "mic-btn", "Hold to talk");
+    mic.type = "button";
+    mic.disabled = true; // half-duplex: no recording while Nadi is speaking
+    const countdown = node("span", "countdown", "");
+    countdown.setAttribute("aria-live", "off");
+    replies.append(mic, countdown);
+    wireMic(call, mic, countdown, card, lines, replies, setupVoice(turn));
+  } else {
+    card.append(node("p", "hint", VOICE_HINT));
   }
   card.append(replies);
   const stillCurrent = () => current && current.id === call.id && current.state === "active" && current.turn === turn;
   current.turn = turn;
   await showAndSpeak(lines, turn.say, stillCurrent);
+  if (mic && stillCurrent()) mic.disabled = false;
+}
+
+// What wireMic sends and does with the answer on the setup call: the recording goes to /setup-voice with the state
+// version this turn is answering; the next turn (or the closing line) follows, with what was heard shown once.
+function setupVoice(turn) {
+  return {
+    send: async (call, recorded) => {
+      const form = new FormData();
+      form.append("audio", recorded.blob, "rec." + recorded.ext);
+      form.append("expected_version", String(turn.version));
+      const res = await fetch("/api/calls/" + call.id + "/setup-voice", { method: "POST", body: form });
+      if (!res.ok) throw new Error("setup-voice " + res.status);
+      return res.json();
+    },
+    done: async (call, next, lines, replies) => {
+      if (next.ended) {
+        lines.textContent = "";
+        if (next.heard) lines.append(node("p", "call-card__status", "You said: " + next.heard));
+        await finishCall(call, next, lines, replies);
+      } else {
+        await renderActiveSetup(call, next, next.heard);
+      }
+    },
+  };
 }
 
 async function onSetupReply(call, turn, option, card, lines, replies) {
@@ -380,8 +420,11 @@ async function sendVoice(call, recorded) {
   return res.json();
 }
 
+// What the plain test call does with a recording: upload it to /reply-voice and finish the call.
+const TEST_CALL_VOICE = { send: sendVoice, done: finishCall };
+
 // Hold to talk. `pressed` guards against releasing before the microphone has opened.
-function wireMic(call, mic, countdown, card, lines, replies) {
+function wireMic(call, mic, countdown, card, lines, replies, voice = TEST_CALL_VOICE) {
   let pressed = false;
   let recording = null;
   let starting = false; // true while startRecording is awaiting the microphone permission
@@ -441,8 +484,8 @@ function wireMic(call, mic, countdown, card, lines, replies) {
     setReplyControls(replies, true);
     sending = true;
     try {
-      const turn = await sendVoice(call, await controller.stop());
-      await finishCall(call, turn, lines, replies);
+      const turn = await voice.send(call, await controller.stop());
+      await voice.done(call, turn, lines, replies);
     } catch (err) {
       console.error(err);
       setReplyControls(replies, false);
