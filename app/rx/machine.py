@@ -16,6 +16,7 @@ from datetime import date
 from typing import Any
 
 from app.calls.turns import Say
+from app.refdata.loader import phrase
 from app.rx.doubt import DOSE_CHOICES, FOOD_CHOICES, NONE_OF_THESE, PATTERN_CHOICES, Option
 from app.rx.extraction import (
     Facts,
@@ -41,6 +42,8 @@ from app.rx.readback import (
     display_brand,
     dose_groups,
     dup_caution,
+    fill,
+    join_and,
     line,
     localise,
     option_label,
@@ -143,8 +146,10 @@ def new_session(
     provenance_line: str,
     cards: list[MedicineCard],
     ctx: Ctx,
+    mode: str = "readback",
 ) -> Session:
     return Session(
+        mode=mode,  # type: ignore[arg-type]
         prescription_id=prescription_id,
         lang=lang,
         source=source,  # type: ignore[arg-type]
@@ -364,14 +369,32 @@ def _unsupported_options(med: Medicine, lang: str) -> list[OptionOut]:
     return options
 
 
-def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[Say]:
+def _chat_name(session: Session, med: Medicine, ctx: Ctx) -> str:
+    """How the chat names a medicine whose name may be in doubt: never a doubtful brand or strength as fact."""
+    doubts = {d.field for d in medicine_doubts(med, ctx)} if med.status == "pending" else set()
+    if "brand" in doubts:
+        return fill(phrase(ctx.ref, session.lang, "chat_medicine_n"), number=med.position)
+    name = display_brand(med, ctx, omit_strength="strength" in doubts)
+    return name or fill(phrase(ctx.ref, session.lang, "chat_medicine_n"), number=med.position)
+
+
+def _chat_about(session: Session, med: Medicine, ctx: Ctx) -> Say:
+    return line("chat_about", session.lang, ctx, name=_chat_name(session, med, ctx))
+
+
+def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool, read_back: bool = False) -> list[Say]:
     """Decide what this medicine needs next, set `awaiting` and return the lines to say.
 
     first=True says the sentence (without doubtful fields) before the first question; later
     questions for the same medicine are asked on their own. Order: unsupported, doubts,
     missing duration, then the full read-back.
+
+    Chat mode (Phase 2.1, D-03) asks the same closed choices but never reads a medicine out: each question is
+    introduced by `chat_about` naming the medicine, and a medicine with no doubt, no missing duration and no pending
+    edit is confirmed silently. `read_back=True` forces the Phase 2 read-back (Undo, Keep it, reopen).
     """
     lang = session.lang
+    chat = session.mode == "chat"
     session.cursor = med.id
     if med.origin == "caregiver" and not text_of(med.fields["brand"].value):
         # A medicine the caregiver added and has not filled in yet: wait for the form (D-04).
@@ -391,7 +414,10 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[S
         if doubt.field == "brand" and not doubt.options:
             return _to_brand_free(session, med, ctx, reason="unmatched")
         lines: list[Say] = []
-        if first:
+        if chat:
+            if doubt.field != "brand":  # a brand question lists its own options by name
+                lines.append(_chat_about(session, med, ctx))
+        elif first:
             said = sentence(med, lang, ctx, omit={d.field for d in doubts})
             if said is not None:
                 lines.append(said)
@@ -406,9 +432,12 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[S
         return lines
     if needs_duration(med, ctx):
         lines = []
-        said = sentence(med, lang, ctx, omit={"duration_days"})
-        if said is not None:
-            lines.append(said)
+        if chat:
+            lines.append(_chat_about(session, med, ctx))
+        else:
+            said = sentence(med, lang, ctx, omit={"duration_days"})
+            if said is not None:
+                lines.append(said)
         lines.append(line("ask_duration", lang, ctx))
         session.awaiting = Awaiting(
             kind="duration",
@@ -417,6 +446,11 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool) -> list[S
             options=localise(duration_options(med, ctx), lang),
         )
         return lines
+    if chat and med.pending_edit is None and not read_back:
+        # Nothing here is in doubt: confirm without reading it out. The "Got it." is kept only right after an
+        # answer (first=False); arriving here silently from _advance says nothing for this medicine.
+        said_lines = _confirm(session, med, ctx, "chat")  # via "chat": nobody was read this medicine
+        return said_lines if not first else said_lines[1:]
     said = sentence(med, lang, ctx, ask=True)
     session.awaiting = Awaiting(kind="confirm", medicine_id=med.id, options=_confirm_options(med, lang))
     return [said] if said is not None else []
@@ -432,7 +466,15 @@ def _to_brand_free(session: Session, med: Medicine, ctx: Ctx, *, reason: str) ->
         reason=reason,
         options=_options(["keep", "remove"], session.lang),
     )
-    return _unmatched_lines(session, ctx)
+    return [*_chat_written(session, med, ctx), *_unmatched_lines(session, ctx)]
+
+
+def _chat_written(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
+    """In chat mode, "About <name as written>:" before the unmatched question (the name is only ever a slot value)."""
+    if session.mode != "chat":
+        return []
+    written = text_of(med.fields["brand"].value) or fill(phrase(ctx.ref, session.lang, "chat_medicine_n"), number=med.position)
+    return [line("chat_about", session.lang, ctx, name=written)]
 
 
 def _advance(session: Session, ctx: Ctx) -> list[Say]:
@@ -448,6 +490,13 @@ def _advance(session: Session, ctx: Ctx) -> list[Say]:
     session.cursor = None
     session.awaiting = Awaiting(kind="summary")
     lines: list[Say] = []
+    if session.mode == "chat":
+        # Chat says the caution once and nothing else: the plan is told on the setup call (D-03, D-05).
+        if not session.dup_cautioned:
+            shared = _duplicate_ingredients(session)
+            lines.extend(dup_caution(ingredient, count, session.lang, ctx) for ingredient, count in shared)
+            session.dup_cautioned = bool(shared)
+        return lines
     if _has_confirmed_sos(session) and not session.sos_explained:
         lines.append(line("sos_explain", session.lang, ctx))
         session.sos_explained = True
@@ -461,8 +510,31 @@ def _advance(session: Session, ctx: Ctx) -> list[Say]:
 def start(session: Session, ctx: Ctx) -> tuple[Session, RxTurn]:
     """Open the dialog: the intro, then the first medicine."""
     s = session.model_copy(deep=True)
+    if s.mode == "chat":
+        return s, _turn(s, ctx, _chat_start_lines(s, ctx))
     say = [line("rx_intro", s.lang, ctx), *_advance(s, ctx)]
     return s, _turn(s, ctx, say)
+
+
+def _is_open(med: Medicine, ctx: Ctx) -> bool:
+    """Whether Nadi must ask the sender about this medicine: unsupported, a doubt, or a missing or doubtful duration."""
+    if med.status != "pending":
+        return False
+    return med.unsupported_reason is not None or bool(medicine_doubts(med, ctx)) or needs_duration(med, ctx)
+
+
+def _chat_start_lines(s: Session, ctx: Ctx) -> list[Say]:
+    """What the chat says first: what was found (no doubtful value as fact), a heads-up if anything is open, then the first question."""
+    kept = sorted((m for m in s.medicines if m.status != "removed"), key=lambda m: m.position)
+    names = [_chat_name(s, m, ctx) for m in kept]
+    if len(kept) == 1:
+        found = line("chat_found_one", s.lang, ctx, names=names[0])
+    else:
+        found = line("chat_found_many", s.lang, ctx, count=len(kept), names=join_and(names, s.lang, ctx))
+    lines = [found]
+    if any(_is_open(m, ctx) for m in kept):
+        lines.append(line("chat_check", s.lang, ctx))
+    return [*lines, *_advance(s, ctx)]
 
 
 # -- applying answers ----------------------------------------------------------
@@ -559,7 +631,7 @@ def _undo(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
         raise InvalidInput("there is no change to undo")
     restored = Medicine.model_validate({**med.model_dump(), **med.pending_edit["snapshot"], "pending_edit": None})
     session.medicines[session.medicines.index(med)] = restored
-    return _prompt(session, restored, ctx, first=True)
+    return _prompt(session, restored, ctx, first=True, read_back=True)
 
 
 def _change_options(med: Medicine, field: str, ctx: Ctx) -> list[Option]:
@@ -629,7 +701,7 @@ def _on_intent(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
         med = _med(s, aw.medicine_id)
         if value == "unclear":
             return [line("not_caught", s.lang, ctx)]
-        return _remove(s, med, ctx) if value == "yes" else _prompt(s, med, ctx, first=True)  # only an explicit yes removes
+        return _remove(s, med, ctx) if value == "yes" else _prompt(s, med, ctx, first=True, read_back=True)  # only an explicit yes removes
     if aw.kind == "confirm" and aw.reason != "unsupported":
         med = _med(s, aw.medicine_id)
         if value == "unclear":
@@ -812,7 +884,7 @@ def _on_choice(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
     if aw.kind == "remove_confirm":
         if choice == "remove":
             return _remove(s, med, ctx)  # the tap on Remove is the explicit yes
-        return _prompt(s, med, ctx, first=True)  # "keep_medicine": nothing was removed, ask the medicine again
+        return _prompt(s, med, ctx, first=True, read_back=True)  # "keep_medicine": nothing was removed, ask the medicine again
     # confirm
     if aw.reason == "unsupported":
         if choice == "remove":
@@ -860,7 +932,7 @@ def reopen(session: Session, medicine_id: str, ctx: Ctx) -> tuple[Session, RxTur
         raise InvalidInput(f"{medicine_id} was removed")
     med.status = "pending"
     med.confirmed_via = None
-    say = _prompt(s, med, ctx, first=True)
+    say = _prompt(s, med, ctx, first=True, read_back=True)  # a reopened medicine is read back, in chat mode too
     return s, _turn(s, ctx, say)
 
 
@@ -868,17 +940,20 @@ def _current_lines(s: Session, ctx: Ctx) -> list[Say]:
     """What Nadi says to ask the current question again."""
     aw = s.awaiting
     if aw.kind in ("summary", "done"):
-        return [line("rx_summary", s.lang, ctx)]
+        return [] if s.mode == "chat" else [line("rx_summary", s.lang, ctx)]
     med = _med(s, aw.medicine_id)
+    chat = s.mode == "chat"
     if aw.kind == "field":
         assert aw.field is not None
-        return [ask(aw.field, aw.options, s.lang, ctx)]
+        asked = ask(aw.field, aw.options, s.lang, ctx)
+        return [_chat_about(s, med, ctx), asked] if chat and aw.field != "brand" else [asked]
     if aw.kind == "duration":
-        return [line("ask_duration", s.lang, ctx)]
+        asked = line("ask_duration", s.lang, ctx)
+        return [_chat_about(s, med, ctx), asked] if chat else [asked]
     if aw.kind == "change_field":
         return [line("ask_change_what", s.lang, ctx)]
     if aw.kind == "brand_free":
-        return _unmatched_lines(s, ctx)
+        return [*_chat_written(s, med, ctx), *_unmatched_lines(s, ctx)]
     if aw.kind == "remove_confirm":
         return [line("rx_remove_ask", s.lang, ctx, name=_title(med, ctx))]
     if aw.kind == "edit":

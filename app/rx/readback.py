@@ -182,6 +182,11 @@ def _join_and(parts: list[str], lang: str, ctx: Ctx) -> str:
     return f"{', '.join(parts[:-1])} {phrase(ctx.ref, lang, 'rb_and')} {parts[-1]}"
 
 
+def join_and(parts: list[str], lang: str, ctx: Ctx) -> str:
+    """"A, B and C" with the language's own 'and' (setup call and chat plan lines)."""
+    return _join_and(parts, lang, ctx)
+
+
 def _timing_parts(med: Medicine, lang: str, ctx: Ctx, omit: frozenset[str]) -> list[str]:
     f = facts(med, ctx)
     if "pattern" in omit:

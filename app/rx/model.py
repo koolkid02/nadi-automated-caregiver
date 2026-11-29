@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.calls.turns import Say
+from app.calls.turns import OptionOut, Say  # OptionOut lives in turns (TurnOut carries it) and is re-exported here
 from app.refdata.loader import ReferenceData
 from app.rx.matcher import BrandMatcher
 
@@ -52,11 +52,6 @@ class FieldState(BaseModel):
     @property
     def by_caregiver(self) -> bool:
         return self.source.startswith("caregiver")
-
-
-class OptionOut(BaseModel):
-    id: str
-    label: str
 
 
 class Awaiting(BaseModel):
@@ -100,6 +95,9 @@ class Session(BaseModel):
     awaiting: Awaiting = Field(default_factory=lambda: Awaiting(kind="summary"))
     sos_explained: bool = False
     dup_cautioned: bool = False
+    # "readback" is the Phase 2 caregiver read-aloud; "chat" (Phase 2.1) asks only the doubtful items. A session
+    # saved before this field existed has no key and loads as "readback".
+    mode: Literal["readback", "chat"] = "readback"
     version: int = 0
 
 

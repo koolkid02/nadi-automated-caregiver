@@ -113,3 +113,17 @@ CREATE TABLE IF NOT EXISTS medicines (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_medicines_active ON medicines (patient_id, active);
+
+-- Setup calls (plan 02.1-01). One row links a calls row to the prescription it sets up, with the call's state as one
+-- versioned document (app.calls.setup.SetupState), like prescriptions.session_json. A new table needs no migration
+-- on an existing volume. outcome is agreed, refused or not_now once the call ends.
+CREATE TABLE IF NOT EXISTS setup_calls (
+    call_id INTEGER PRIMARY KEY REFERENCES calls(id) ON DELETE CASCADE,
+    prescription_id TEXT NOT NULL REFERENCES prescriptions(id) ON DELETE CASCADE,
+    state_json TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 0,
+    outcome TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_setup_calls_prescription ON setup_calls (prescription_id);

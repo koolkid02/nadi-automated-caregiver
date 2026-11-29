@@ -6,7 +6,7 @@ plan audio_url is always None; plan 01-07 fills it from committed Bulbul mp3s.
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.refdata.loader import ReferenceData, phrase
 
@@ -18,6 +18,13 @@ class Say(BaseModel):
     lang: str
     audio_url: str | None = None
     phrase_id: str | None = None
+
+
+class OptionOut(BaseModel):
+    """One tap choice offered with a turn (setup call, Phase 2.1)."""
+
+    id: str
+    label: str
 
 
 class Received(BaseModel):
@@ -34,6 +41,9 @@ class TurnOut(BaseModel):
     quick_replies: list[str]
     ended: bool
     received: Received | None = None
+    # Phase 2.1 setup call: the tap choices and the state version a reply must quote. The test call leaves both empty.
+    options: list[OptionOut] = Field(default_factory=list)
+    version: int | None = None
 
 
 def _say(ref: ReferenceData, lang: str, phrase_id: str) -> Say:

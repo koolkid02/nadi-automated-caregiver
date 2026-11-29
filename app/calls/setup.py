@@ -1,0 +1,299 @@
+"""The setup call script: agreement, meal times, the plain-words explanation and the plan (D-05 to D-07, CALL-02, CALL-03).
+
+Everything here is pure: no clock, file, database or network. The call's state is one `SetupState`; `apply_choice`
+returns the next state and the turn Nadi says. Every line comes from data/phrases_{en,hi}.json through
+`readback.line` or `readback.fill`, so no model ever writes what the patient hears and an OCR brand is only ever a
+slot value (T-02.1-03). Nothing is named before the patient's yes (T-02.1-02).
+
+The plan told on the call is `machine.view(session, ctx)["summary"]`, the calculation `finalise_rows` saves, computed
+with the meal times the patient just gave, so what is said is what is saved. No line here says reminders or calls
+have started: dose calls ring from Phase 3, and the Yes line says only that the schedule is saved.
+"""
+
+from dataclasses import replace
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from app.calls.turns import OptionOut, Say
+from app.rx.machine import InvalidInput, view
+from app.rx.model import Ctx, Medicine, Session
+from app.rx.readback import display_brand, join_and, line, sentence
+
+__all__ = [
+    "D06_DEFAULTS",
+    "InvalidInput",
+    "MEALS",
+    "SETUP_KIND",
+    "SETUP_LABELS",
+    "SetupState",
+    "SetupTurn",
+    "apply_choice",
+    "current_turn",
+    "ctx_with_meals",
+    "explain_lines",
+    "meal_options",
+    "opening",
+    "plan_line",
+    "plan_message",
+]
+
+SETUP_KIND = "setup"
+MEALS: tuple[str, ...] = ("breakfast", "lunch", "dinner", "bedtime")
+D06_DEFAULTS: dict[str, str] = {"breakfast": "08:00", "lunch": "13:00", "dinner": "20:00", "bedtime": "22:00"}
+# Tap labels for the agreement and the plan question. Hindi is authored by Claude and not native-reviewed
+# (like the Hindi phrases).
+SETUP_LABELS: dict[str, dict[str, str]] = {
+    "en": {"yes": "Yes", "no": "No", "not_now": "Not now"},
+    "hi": {"yes": "हाँ", "no": "नहीं", "not_now": "अभी नहीं"},  # not native-reviewed
+}
+_ASK = {meal: f"setup_ask_{meal}" for meal in MEALS}
+_STEP_OFFSETS = (-30, 0, 30)  # suggested times around the profile time, in minutes
+_FALLBACK_OFFSETS = (30, 60, 90)  # when nothing after the previous meal is left
+_LAST_MINUTE = 23 * 60 + 59
+
+Outcome = Literal["agreed", "refused", "not_now"]
+
+
+class SetupState(BaseModel):
+    """One setup call. `step` is where the call is; `meals` holds the times given so far ("HH:MM")."""
+
+    prescription_id: str
+    lang: str
+    step: Literal["consent", "meal", "plan", "done"] = "consent"
+    meal_index: int = 0
+    meals: dict[str, str] = Field(default_factory=dict)
+    profile_meals: dict[str, str] = Field(default_factory=dict)
+    unclear: int = 0
+    outcome: Outcome | None = None
+
+
+class SetupTurn(BaseModel):
+    say: list[Say]
+    options: list[OptionOut] = Field(default_factory=list)
+    ended: bool = False
+    outcome: Outcome | None = None
+
+
+# -- times -----------------------------------------------------------------------
+
+
+def _minutes(hhmm: str) -> int:
+    hours, _, minutes = hhmm.partition(":")
+    return int(hours) * 60 + int(minutes)
+
+
+def _hhmm(total: int) -> str:
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+def _spoken(hhmm: str) -> str:
+    """7:30, 13:00: no leading zero."""
+    return f"{int(hhmm[:2])}:{hhmm[3:]}"
+
+
+def meal_options(state: SetupState) -> list[OptionOut]:
+    """The suggested times for the meal being asked: ids `time:HH:MM`, labels `H:MM`.
+
+    Built from the profile time, half an hour either side and the D-06 default, de-duplicated and sorted, and only
+    strictly after the meal already given, so no meal is ever planned at or before the one before it.
+    """
+    meal = MEALS[state.meal_index]
+    profile = state.profile_meals.get(meal) or D06_DEFAULTS[meal]
+    base = _minutes(profile)
+    candidates = {base + offset for offset in _STEP_OFFSETS} | {_minutes(D06_DEFAULTS[meal])}
+    previous = _minutes(state.meals[MEALS[state.meal_index - 1]]) if state.meal_index > 0 else -1
+    times = sorted(t for t in candidates if previous < t <= _LAST_MINUTE and t >= 0)
+    if not times:
+        times = sorted(t for t in (previous + offset for offset in _FALLBACK_OFFSETS) if t <= _LAST_MINUTE)
+    if not times and previous < _LAST_MINUTE:
+        times = [_LAST_MINUTE]  # last resort so the call can never dead-end late at night
+    return [OptionOut(id=f"time:{_hhmm(t)}", label=_spoken(_hhmm(t))) for t in times]
+
+
+def ctx_with_meals(state: SetupState, ctx: Ctx) -> Ctx:
+    """The Ctx the plan is computed with: the meal times given on this call, not the profile's."""
+    return replace(ctx, meals={**ctx.meals, **state.meals})
+
+
+# -- the plan --------------------------------------------------------------------
+
+
+def _groups(session: Session, ctx: Ctx) -> list[dict[str, Any]]:
+    """The summary's groups (what finalise_rows will save), by call time."""
+    summary = view(session, ctx)["summary"]
+    if summary is None:
+        raise ValueError("the setup call needs a prescription at its summary, with every medicine answered")
+    return summary["groups"]
+
+
+def _entries(groups: list[dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
+    return [(group["meal"], entry) for group in groups for entry in group["entries"]]
+
+
+def _when(meal: str, phase: str, lang: str, ctx: Ctx) -> str:
+    if phase == "at":
+        return line("setup_when_bedtime", lang, ctx).text
+    noun = line(f"meal_{meal}", lang, ctx).text
+    return line("setup_when_before" if phase == "before" else "setup_when_after", lang, ctx, meal=noun).text
+
+
+def _kept(session: Session) -> list[Medicine]:
+    return sorted((m for m in session.medicines if m.status != "removed"), key=lambda m: m.position)
+
+
+def plan_line(state: SetupState, session: Session, ctx: Ctx) -> Say | None:
+    """"I'll call you at 7:30 for Pan 40, before breakfast; at 8:30 for ...; and at 21:00 for ...", or None when no
+    medicine rings."""
+    lang = state.lang
+    plan_ctx = ctx_with_meals(state, ctx)
+    parts = [
+        line(
+            "setup_plan_part",
+            lang,
+            plan_ctx,
+            time=_spoken(entry["time"]),
+            names=join_and(entry["names"], lang, plan_ctx),
+            when=_when(meal, entry["phase"], lang, plan_ctx),
+        ).text
+        for meal, entry in _entries(_groups(session, plan_ctx))
+    ]
+    if not parts:
+        return None
+    if len(parts) > 1:
+        parts[-1] = f"{line('rb_and', lang, plan_ctx).text} {parts[-1]}"
+    return line("setup_plan", lang, plan_ctx, parts="; ".join(parts))
+
+
+def plan_message(session: Session, ctx: Ctx, patient_name: str) -> str:
+    """The same plan as one chat message, one line per call time (D-08). `ctx.meals` must be the call's meal times."""
+    lang = session.lang
+    lines = [line("chat_plan_header", lang, ctx, patient=patient_name).text]
+    for meal, entry in _entries(_groups(session, ctx)):
+        lines.append(
+            line(
+                "chat_plan_line",
+                lang,
+                ctx,
+                time=_spoken(entry["time"]),
+                names=join_and(entry["names"], lang, ctx),
+                when=_when(meal, entry["phase"], lang, ctx),
+            ).text
+        )
+    for med in _kept(session):
+        name = display_brand(med, ctx) or "Brand not read"
+        if med.unsupported_reason is not None:
+            lines.append(line("chat_plan_unsupported", lang, ctx, name=name).text)
+        elif med.is_sos:
+            lines.append(line("chat_plan_sos", lang, ctx, name=name).text)
+    return "\n".join(lines)
+
+
+# -- explaining each medicine ------------------------------------------------------
+
+
+def _purpose(med: Medicine, lang: str, ctx: Ctx) -> Say:
+    """A safe purpose from drugs.csv, or 'as advised by your doctor'. English only until plan 02.1-06 reviews Hindi."""
+    row = ctx.ref.drugs_by_brand.get((med.matched_brand or "").lower())
+    if row is not None and row.sensitivity == "none" and row.patient_purpose and lang == "en":
+        return line("setup_purpose", lang, ctx, purpose=row.patient_purpose)
+    return line("setup_advised", lang, ctx)
+
+
+def explain_lines(state: SetupState, session: Session, ctx: Ctx) -> list[Say]:
+    """Each kept medicine in plain words: when, how many, before or after food, and why (D-07)."""
+    lang = state.lang
+    lines: list[Say] = []
+    for med in _kept(session):
+        if med.unsupported_reason is not None:
+            brand = display_brand(med, ctx) or "Brand not read"
+            lines.append(line("unsupported_line", lang, ctx, brand=brand))
+            continue
+        said = sentence(med, lang, ctx, omit={"duration_days"})
+        if said is not None:
+            lines.append(said)
+        lines.append(_purpose(med, lang, ctx))
+    return lines
+
+
+# -- the call ---------------------------------------------------------------------
+
+
+def _yes_no_options(lang: str) -> list[OptionOut]:
+    labels = SETUP_LABELS.get(lang, SETUP_LABELS["en"])
+    return [OptionOut(id=option_id, label=labels[option_id]) for option_id in ("yes", "no", "not_now")]
+
+
+def opening(state: SetupState, ctx: Ctx) -> SetupTurn:
+    """The first thing said: who is calling, that it is an automated assistant, and the question. No medicine is named."""
+    return SetupTurn(say=[line("setup_open", state.lang, ctx)], options=_yes_no_options(state.lang))
+
+
+def _ask_meal(state: SetupState, ctx: Ctx) -> SetupTurn:
+    return SetupTurn(say=[line(_ASK[MEALS[state.meal_index]], state.lang, ctx)], options=meal_options(state))
+
+
+def _plan_turn(state: SetupState, session: Session, ctx: Ctx) -> SetupTurn:
+    lang = state.lang
+    plan_ctx = ctx_with_meals(state, ctx)
+    say = [line("setup_explain_intro", lang, plan_ctx), *explain_lines(state, session, plan_ctx)]
+    planned = plan_line(state, session, ctx)
+    if planned is not None:
+        say.append(planned)
+    for med in _kept(session):
+        if med.is_sos and med.unsupported_reason is None:
+            name = display_brand(med, plan_ctx) or "Brand not read"
+            say.append(line("setup_sos", lang, plan_ctx, name=name))
+    say.append(line("setup_ask_yes", lang, plan_ctx))
+    return SetupTurn(say=say, options=_yes_no_options(lang))
+
+
+def current_turn(state: SetupState, session: Session, ctx: Ctx) -> SetupTurn:
+    """The current step asked again, without changing anything (a reload or a 'repeat')."""
+    if state.step == "consent":
+        return opening(state, ctx)
+    if state.step == "meal":
+        return _ask_meal(state, ctx)
+    if state.step == "plan":
+        return _plan_turn(state, session, ctx)
+    return SetupTurn(say=[], ended=True, outcome=state.outcome)
+
+
+_OUTCOME_LINES: dict[str, tuple[Outcome, str]] = {
+    "yes": ("agreed", "setup_agreed"),
+    "no": ("refused", "setup_refused"),
+    "not_now": ("not_now", "setup_not_now"),
+}
+
+
+def _finish(state: SetupState, option_id: str, ctx: Ctx) -> tuple[SetupState, SetupTurn]:
+    outcome, phrase_id = _OUTCOME_LINES[option_id]
+    new = state.model_copy(update={"step": "done", "outcome": outcome, "unclear": 0})
+    return new, SetupTurn(say=[line(phrase_id, state.lang, ctx)], ended=True, outcome=outcome)
+
+
+def apply_choice(state: SetupState, option_id: str, session: Session, ctx: Ctx) -> tuple[SetupState, SetupTurn]:
+    """Apply one tapped (or spoken-and-understood) option. Raises InvalidInput for an id this step did not offer.
+
+    The agreement question only moves on with an explicit yes; no and not now end the call with their own outcome
+    (their effects are plan 02.1-03's). The plan question saves only on yes.
+    """
+    if state.step == "done":
+        raise InvalidInput("the setup call has ended")
+    if state.step in ("consent", "plan"):
+        if option_id not in ("yes", "no", "not_now"):
+            raise InvalidInput(f"{option_id!r} is not one of the options")
+        if option_id != "yes" or state.step == "plan":
+            return _finish(state, option_id, ctx)
+        new = state.model_copy(update={"step": "meal", "meal_index": 0, "unclear": 0})
+        return new, _ask_meal(new, ctx)
+    # meal
+    if option_id not in {option.id for option in meal_options(state)}:
+        raise InvalidInput(f"{option_id!r} is not one of the options")
+    meal = MEALS[state.meal_index]
+    meals = {**state.meals, meal: option_id.removeprefix("time:")}
+    if state.meal_index + 1 < len(MEALS):
+        new = state.model_copy(update={"meals": meals, "meal_index": state.meal_index + 1, "unclear": 0})
+        return new, _ask_meal(new, ctx)
+    new = state.model_copy(update={"meals": meals, "step": "plan", "unclear": 0})
+    return new, _plan_turn(new, session, ctx)
