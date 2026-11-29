@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: "02.1"
 current_phase_name: Chat + Call Setup
 status: executing
-stopped_at: Completed 02.1-02-PLAN.md
-last_updated: "2026-11-29T04:23:21.503Z"
+stopped_at: Completed 02.1-03-PLAN.md
+last_updated: "2026-11-29T04:32:34.302Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 02.1 execution started
-state_head: ed2b6195c560cbdca877bbbd93c7fbc8fffe59da
+state_head: 7b7a2e06a6a0d275c5d3d664fd9bd9b5c737d2a2
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 27
-  completed_plans: 22
+  completed_plans: 23
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 ## Current Position
 
 Phase: 02.1 (Chat + Call Setup) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
 Last activity: 2026-11-29 — Phase 02.1 execution started
 
@@ -87,6 +87,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P13 | 40min | 3 tasks | 12 files |
 | Phase 02.1 P01 | 55min | 3 tasks | 9 files |
 | Phase 2.1 P02 | 70min | 2 tasks | 7 files |
+| Phase 02.1 P03 | 35min | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -150,6 +151,9 @@ Recent decisions affecting current work:
 - [Phase 2.1]: Phase 2.1-02: placement checks run consent, already, busy; busy ignores this prescription's own open setup call
 - [Phase 2.1]: Phase 2.1-02: the Yes saves the schedule first, then the patient meal times, so a failed save leaves the profile untouched
 - [Phase 2.1]: Phase 2.1-02: the chat opens its own chat-mode session and never voices a line (respond voiced=False); chat line ids are version, phrase and text hash
+- [Phase 02.1]: No stops all calls via one app_state flag read by tick and placement; unreadable flag counts as stopped
+- [Phase 02.1]: Refusal flag, alert, call end and abandoned prescription are one transaction; photo deleted after commit and before events
+- [Phase 02.1]: Setup call card is shown without the caregiver-view consent; only demo Reset clears a No
 
 ### Pending Todos
 
@@ -178,6 +182,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T04:23:21.337Z
-Stopped at: Completed 02.1-02-PLAN.md
+Last session: 2026-11-29T04:32:34.136Z
+Stopped at: Completed 02.1-03-PLAN.md
 Resume file: None
