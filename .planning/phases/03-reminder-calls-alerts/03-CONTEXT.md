@@ -177,3 +177,7 @@ Goal: the simulated call feels like a real voice agent for the demo — quick, h
 - **D-P5 food question.** "What did you have?" is asked once and never re-asked: any reply, an unclear reply or silence goes straight to the warm line (or, for silence/unclear, straight to the medicine line). The meal question itself ("Did you have your lunch?") still gets one re-ask when unclear.
 - **D-02 amendment.** Dose replies are read through `normalise` plus the phrase lists (`intents_*.json`, `lexicon.json`) in `app/calls/dose.py`, not through `utterance.parse`, because `utterance.parse` counts "ok", "theek" and "ji" as yes, and a dose must never be recorded as taken from a hedge.
 - **Uncalled ring groups.** A dose time that passes with no call at all (app down, or another call active past the grace window) shows as "Not called" on Today's doses and does NOT count toward the missed-dose streak or raise an alert. Escalation counts only doses that were called and not confirmed (ESC-01 as written). Recorded as a known limit for the README.
+
+## D-P8 Simple patient UI comes next; 03-07 moved out (30 Nov, user decision)
+
+The user wants a WhatsApp-style patient UI for elderly users (Phase 3.1, inserted after Phase 3). Phase 3 finishes its backend plans (03-04, 03-05, 03-06, 03-08) first. Plan 03-07 (hands-free loop in the old phone screen) is moved to `.planning/backlog/` and is not part of Phase 3; hands-free listening is reconsidered inside the new UI. 03-08's end-of-phase checks absorb the live-voice checks 03-07 held.

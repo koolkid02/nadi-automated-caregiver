@@ -154,7 +154,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] 03-06-PLAN.md — Warning words on the setup and test calls, stop on the test call, WR-04 kind guards; no_speech, keyterms and timing on the setup call (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 03-07-PLAN.md — D-P7 hands-free loop: auto-listen, end-of-speech detection, no-speech timeout, Mic off, measured per-turn timing in Demo controls (wave 4)
+- ~~03-07 hands-free loop~~ — moved out 30 Nov (user decision): the new WhatsApp-style patient UI (Phase 3.1) replaces the old phone screen; plan kept in .planning/backlog/03-07-hands-free-loop-PLAN.md
 - [ ] 03-08-PLAN.md — Smoke across a container restart, plan-line truth (WR-08) and WR-09 pin, dose-call and conversation lines in the pregen set, developer Bulbul pregen checkpoint (wave 4)
 **UI hint**: yes
 
