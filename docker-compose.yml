@@ -2,13 +2,13 @@ services:
   nadi:
     build: .
     ports:
-      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8000}:8000"
     environment:
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       NADI_ENABLE_PROBE: ${NADI_ENABLE_PROBE:-false}
       NADI_DEBUG_VOICE: ${NADI_DEBUG_VOICE:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
       WEB_CONCURRENCY: "1"
     volumes:
       - nadi-data:/code/data/runtime

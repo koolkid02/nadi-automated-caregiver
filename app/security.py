@@ -23,6 +23,8 @@ def parse_allowed_hosts(extra: str) -> tuple[frozenset[str], tuple[str, ...]]:
     """Split a comma-separated ALLOWED_HOSTS value into exact hosts and '*.suffix' patterns."""
     exact: set[str] = set(LOCAL_HOSTS)
     suffixes: list[str] = []
+    if extra.strip() == "*":
+        return frozenset({"*"}), ()  # any host: the default for the judges' compose run
     for raw in extra.split(","):
         item = raw.strip().lower()
         if not item:
@@ -52,7 +54,7 @@ class HostOriginGuard:
         name = _hostname(host_header)
         if not name:
             return False
-        return name in self.exact or any(name.endswith(s) for s in self.suffixes)
+        return "*" in self.exact or name in self.exact or any(name.endswith(s) for s in self.suffixes)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):

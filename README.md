@@ -21,7 +21,7 @@ You need Docker. No API key and no environment file are needed.
 docker compose up --build
 ```
 
-The app is on port 8000 by default (`APP_PORT` changes the host port). The port is bound to 127.0.0.1, so it is reachable only from your own machine (`APP_BIND` changes that).
+The app is on port 8000 by default (`APP_PORT` changes the host port). The port is bound to all interfaces by default so the app opens by IP or domain. Set `APP_BIND=127.0.0.1` in `.env` to keep it on your own machine.
 
 1. Open http://localhost:8000/. With no profile saved the screen says "Nadi is not set up yet. Please ask your family to register you first." and shows a link, "Family: open setup".
 2. Follow that link (or open http://localhost:8000/setup). Fill in the patient name, patient phone, language, caregiver name and caregiver phone, tick both consent boxes (calls, and the caregiver view), and press "Save profile". The meal times already have defaults.
@@ -62,10 +62,10 @@ All eleven are in `.env.example`. Empty means "not set".
 |----------|---------|---------|---------|
 | `SARVAM_API_KEY` | empty | Switches the four capabilities from demo to live. Never logged or returned. | `app/config.py`, Compose |
 | `APP_PORT` | `8000` | Host port the app is published on (the container listens on 8000) | `docker-compose.yml` |
-| `APP_BIND` | `127.0.0.1` | Host address the port is bound to | `docker-compose.yml` |
+| `APP_BIND` | `0.0.0.0` | Host address the port is bound to | `docker-compose.yml` |
 | `NADI_ENABLE_PROBE` | `false` | `true` enables the `/probe` developer page | `app/config.py`, Compose |
 | `NADI_DEBUG_VOICE` | empty | Temporary, local only: `1` adds the first 40 characters of a spoken answer's transcript to the voice routes' log line (otherwise only its length, language and script) | `app/stt_answer.py`, Compose |
-| `ALLOWED_HOSTS` | empty | Extra Host names, comma-separated, for a tunnel such as `*.trycloudflare.com` | `app/config.py`, `app/security.py`, Compose |
+| `ALLOWED_HOSTS` | `*` (any) | Extra Host names, comma-separated, for a tunnel such as `*.trycloudflare.com` | `app/config.py`, `app/security.py`, Compose |
 | `LOG_LEVEL` | `info` | debug, info, warning or error | `app/config.py`, Compose |
 | `WEB_CONCURRENCY` | `1` (set by Compose) | Must stay 1: the scheduler and event bus are in-process, so a second worker would ring every call twice | `docker-compose.yml`, Dockerfile |
 | `NADI_DATA_DIR` | `data` | Reference data directory (internal) | `app/config.py` |
@@ -130,7 +130,7 @@ Review infos not yet triaged:
 
 ## Security and privacy
 
-- The demo has no authentication. The default bind is 127.0.0.1. A tunnel needs `ALLOWED_HOSTS`. The API returns full phone numbers (Phase 1 review IN-04).
+- The demo has no authentication. The default bind is 0.0.0.0 and `ALLOWED_HOSTS` accepts any host, so do not expose a demo that holds real patient data; set `APP_BIND=127.0.0.1` and a specific `ALLOWED_HOSTS` for anything beyond a demo. The API returns full phone numbers (Phase 1 review IN-04).
 - The prescription photo is deleted once the schedule is saved.
 - Aadhaar, PAN, ABHA, mobile numbers and the patient and caregiver names are removed before any text reaches the LLM.
 - No call audio or transcript is kept.
