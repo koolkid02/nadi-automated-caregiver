@@ -171,7 +171,7 @@ def setup_call_lines(data_dir: Path | str, lang: str) -> list[str]:
 
 
 _PLACEHOLDER_NAME = "Patient"  # the walk has no patient: the greeting that holds the name is dropped from the set
-_GREETING = "dose_greet"
+_GREETINGS = ("dose_greet", "dose_greet_morning")  # both hold the patient's name
 _DOSE_WINDOW = timedelta(days=3)
 
 
@@ -201,16 +201,13 @@ def _script_lines(script: dose.Script, ref: Any) -> list[str]:
     if conv.step == "meal":
         says.extend(dose.advance(conv, "unclear", script, ref).say)  # the meal re-ask
         says.extend(dose.advance(conv, "not_eaten", script, ref).say)
-        step = dose.advance(conv, "eaten", script, ref)  # then the one-time food question
-        says.extend(step.say)
-        ask_about(step.conv)
-        says.extend(dose.advance(step.conv, "food", script, ref).say)  # a reply to the food, then the medicines
-        step = dose.advance(step.conv, "skip", script, ref)
+        step = dose.advance(conv, "eaten", script, ref)  # then "Did you take your after-lunch medicines?"
         says.extend(step.say)
         conv = step.conv
     if conv.step == "meds":
         ask_about(conv)
-    return [say.text for say in says if say.phrase_id != _GREETING]
+    named = {g for g in _GREETINGS if "{name}" in ref.phrases[script.lang][g]}  # only a greeting with the name is dropped
+    return [say.text for say in says if say.phrase_id not in named]
 
 
 def dose_call_lines(data_dir: Path | str, lang: str) -> list[str]:
@@ -219,7 +216,7 @@ def dose_call_lines(data_dir: Path | str, lang: str) -> list[str]:
     For each sample the chat doubts are answered with `scripted_choice`, the setup call is agreed at the profile times,
     the saved rows give the ring groups of the next three days, and for each group the lines of the first call and of the
     call-back are built with dose.start and dose.advance: the opening or the meal question, the re-ask, the not-eaten
-    line, the food question and reply, the medicine line, and each medicine's which-one lines. The name-bearing greeting
+    line, the after-meal medicine question, the medicine line, and each medicine's which-one lines. The name-bearing greeting
     is never included. The text equals what the app speaks, so a committed file is found by the same key.
     """
     ref = get_reference_data(data_dir)

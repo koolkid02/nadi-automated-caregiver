@@ -49,33 +49,29 @@ def ring_dinner(client) -> tuple[int, dict]:
 # -- the tracer: greeting, meal question, Eaten, Skip, the medicines, Taken ---------------------------------------
 
 
-def test_the_after_dinner_call_asks_about_dinner_and_eaten_then_skip_lead_to_the_medicines(rx_open):
+def test_the_after_dinner_call_asks_about_dinner_and_eaten_leads_to_the_medicines(rx_open):
     client = open_chat_client(rx_open)
     call_id, turn = ring_dinner(client)
 
     assert phrases(turn) == ["dose_greet", "dose_meal_ask"]
-    assert turn["say"][0]["text"].startswith("Namaste ") and "Did you have your dinner?" == turn["say"][1]["text"]
+    assert turn["say"][0]["text"].startswith("Hello ") and "this is Nadi" in turn["say"][0]["text"] and "Did you have your dinner?" == turn["say"][1]["text"]
     patient = client.get("/api/patient").json()["patient"]
-    assert patient["name"] in turn["say"][0]["text"]
+    assert patient["name"].split()[0] in turn["say"][0]["text"]
     assert "dinner" in said(turn) and ids(turn) == ["eaten", "not_eaten"] and turn["version"] == 0
 
-    food = tap(client, call_id, turn, "eaten")
-    assert phrases(food) == ["dose_food_ask"] and said(food) == "What did you have?"
-    assert ids(food) == ["skip"] and food["ended"] is False and food["version"] == 1
-
-    meds = tap(client, call_id, food, "skip")
-    assert phrases(meds) == ["dose_meds"]
+    meds = tap(client, call_id, turn, "eaten")  # no "What did you have?" step: straight to the medicines
+    assert phrases(meds) == ["dose_meal_meds"]
     text = said(meds)
-    assert "Dolo 650" in text and "one tablet" in text and "after dinner" in text
-    assert text == "It's time for your medicines: Dolo 650, one tablet, after dinner. Have you taken them?"
-    assert ids(meds) == ["taken", "not_yet"] and meds["version"] == 2
+    assert "Dolo 650" in text and "one tablet" in text and "after-dinner" in text
+    assert text == "Did you take your after-dinner medicines? Dolo 650, one tablet"
+    assert ids(meds) == ["taken", "not_yet"] and meds["version"] == 1 and meds["ended"] is False
 
     done = tap(client, call_id, meds, "taken")
-    assert said(done) == "Thank you." and done["ended"] is True and done["options"] == []
+    assert said(done) == "Thank you. Good night!" and done["ended"] is True and done["options"] == []
     assert slot(client)["status"] == "taken"
     patients = rows(client, f"SELECT intent, intent_source, text FROM call_turns WHERE call_id = {call_id} AND speaker = 'patient' ORDER BY seq")
     assert [(p["intent"], p["intent_source"], p["text"]) for p in patients] == [
-        ("eaten", "tap", "Eaten"), ("skip", "tap", "Skip"), ("taken", "tap", "Taken"),
+        ("eaten", "tap", "Eaten"), ("taken", "tap", "Taken"),
     ]
 
 
@@ -126,20 +122,20 @@ def test_a_call_back_that_also_ends_without_taken_makes_the_slot_missed(rx_open)
 def test_the_before_food_call_opens_with_the_before_line_and_asks_no_meal_question(rx_open):
     client = open_chat_client(rx_open)
     call_id, turn = ring_dinner(client)
-    meds = tap(client, call_id, tap(client, call_id, turn, "eaten"), "skip")
+    meds = tap(client, call_id, turn, "eaten")
     tap(client, call_id, meds, "taken")
 
     ring = next_slot(client)  # Sun 07:30, before breakfast: Pan 40
     assert ring["rang"] is True and ring["jumped_to"]["label"] == "Before breakfast"
     before = answer(client, ring["call_id"])
-    assert phrases(before) == ["dose_before_open"] and ids(before) == ["taken", "not_yet"]
-    assert said(before) == "Hello, this is Nadi. Before your breakfast, please take Pan 40, one tablet. Have you taken them?"
+    assert phrases(before) == ["dose_before_open_morning"] and ids(before) == ["taken", "not_yet"]
+    assert said(before) == "Good morning, this is Nadi. Before your breakfast, please take Pan 40, one tablet. Have you taken them?"
     tap(client, ring["call_id"], before, "taken")
 
     after = next_slot(client)  # Sun 08:30, after breakfast: Dolo 650 asks about breakfast
     assert after["jumped_to"]["label"] == "After breakfast"
     turn = answer(client, after["call_id"])
-    assert phrases(turn) == ["dose_greet", "dose_meal_ask"] and "breakfast" in said(turn)
+    assert phrases(turn) == ["dose_greet_morning", "dose_meal_ask"] and "breakfast" in said(turn)
 
 
 # -- no_speech and the taps of the current question ----------------------------------------------------------------
@@ -161,9 +157,8 @@ def test_no_speech_twice_at_the_meal_question_goes_on_to_the_medicines(rx_open):
 def test_no_speech_at_the_food_question_goes_on_and_at_the_medicine_question_is_never_taken(rx_open):
     client = open_chat_client(rx_open)
     call_id, turn = ring_dinner(client)
-    food = tap(client, call_id, turn, "eaten")
-    meds = tap(client, call_id, food, "no_speech")
-    assert phrases(meds) == ["dose_meds"] and ids(meds) == ["taken", "not_yet"]  # the food question is never asked again
+    meds = tap(client, call_id, turn, "eaten")
+    assert phrases(meds) == ["dose_meal_meds"] and ids(meds) == ["taken", "not_yet"]
 
     again = tap(client, call_id, meds, "no_speech")
     assert phrases(again) == ["dose_ask_again"] and again["ended"] is False and ids(again) == ["taken", "not_yet"]
@@ -179,10 +174,7 @@ def test_a_tap_the_current_question_does_not_offer_is_refused(rx_open):
     call_id, turn = ring_dinner(client)
     for option in ("taken", "not_yet", "skip", "nonsense"):
         assert dose_reply(client, call_id, option, turn["version"]).status_code == 422, option
-    food = tap(client, call_id, turn, "eaten")
-    for option in ("eaten", "not_eaten", "taken", "not_yet"):
-        assert dose_reply(client, call_id, option, food["version"]).status_code == 422, option
-    meds = tap(client, call_id, food, "skip")
+    meds = tap(client, call_id, turn, "eaten")
     for option in ("eaten", "not_eaten", "skip"):
         assert dose_reply(client, call_id, option, meds["version"]).status_code == 422, option
     assert slot(client)["status"] == "calling"
@@ -199,9 +191,7 @@ def test_a_reload_mid_conversation_shows_the_same_lines_and_taps(rx_open):
     client = open_chat_client(rx_open)
     call_id, turn = ring_dinner(client)
     reloaded_matches(client, turn)
-    food = tap(client, call_id, turn, "eaten")
-    reloaded_matches(client, food)
-    meds = tap(client, call_id, food, "skip")
+    meds = tap(client, call_id, turn, "eaten")
     reloaded_matches(client, meds)
     unclear = tap(client, call_id, meds, "no_speech")
     reloaded_matches(client, unclear)
@@ -240,7 +230,7 @@ def test_first_step_and_start_for_every_kind_of_group():
         assert dose.first_step(sc) == "meds" and ph(dose.start(sc, REF).last) == ["dose_open"]
     # Before food: its own opening, never a meal question; the call-back and re-call open with dose_recall_open.
     before = script(item(food="AC"), meal="breakfast", phase="before")
-    assert dose.first_step(before) == "meds" and ph(dose.start(before, REF).last) == ["dose_before_open"]
+    assert dose.first_step(before) == "meds" and ph(dose.start(before, REF).last) == ["dose_before_open_morning"]
     for attempt_script in (script(attempt=2), script(item(food="AC"), meal="breakfast", phase="before", attempt=2)):
         assert dose.first_step(attempt_script) == "meds" and ph(dose.start(attempt_script, REF).last) == ["dose_recall_open"]
     # One after-food medicine among others is enough to ask.
@@ -252,7 +242,7 @@ def test_the_table_row_by_row():
     meal = dose.start(sc, REF)
 
     eaten = step(meal, "eaten", sc)
-    assert eaten.conv.step == "food" and ph(eaten.say) == ["dose_food_ask"] and eaten.outcome is None
+    assert eaten.conv.step == "meds" and ph(eaten.say) == ["dose_meal_meds"] and eaten.outcome is None
 
     gone = step(meal, "not_eaten", sc)
     assert gone.outcome == "not_eaten" and ph(gone.say) == ["dose_not_eaten"]
@@ -262,15 +252,8 @@ def test_the_table_row_by_row():
     second = step(first.conv, "no_speech", sc)
     assert second.conv.step == "meds" and second.conv.unclear == 0 and ph(second.say) == ["dose_meds"]
 
-    food = eaten.conv
-    spoken = step(food, "food", sc)
-    assert spoken.conv.step == "meds" and ph(spoken.say) == ["dose_food_reply", "dose_meds"]
-    for intent in ("skip", "no_speech", "unclear"):
-        went = step(food, intent, sc)
-        assert went.conv.step == "meds" and ph(went.say) == ["dose_meds"] and went.outcome is None, intent
-
-    meds = spoken.conv
-    assert step(meds, "taken", sc).outcome == "taken" and ph(step(meds, "taken", sc).say) == ["dose_taken"]
+    meds = eaten.conv
+    assert step(meds, "taken", sc).outcome == "taken" and ph(step(meds, "taken", sc).say) == ["dose_taken_night"]
     assert step(meds, "not_yet", sc).outcome == "not_yet" and ph(step(meds, "not_yet", sc).say) == ["dose_not_yet"]
     again = step(meds, "unclear", sc)
     assert again.conv.unclear == 1 and ph(again.say) == ["dose_ask_again"] and again.outcome is None
@@ -309,10 +292,8 @@ def test_which_one_explains_the_medicine_then_asks_the_current_question_again():
     # The next repeat says the explanation again (every new conv.last is the say just produced).
     assert ph(step(one.conv, "repeat", sc).say) == ph(one.say)
     # The question that follows is the current one: at the medicine question it is dose_ask_again.
-    meds = step(step(meal, "eaten", sc).conv, "skip", sc).conv
+    meds = step(meal, "eaten", sc).conv
     assert ph(step(meds, "which_one:0", sc).say)[-1] == "dose_ask_again"
-    food = step(meal, "eaten", sc).conv
-    assert ph(step(food, "which_one:all", sc).say)[-1] == "dose_food_ask"
 
 
 def test_an_unmatched_medicine_gets_no_more_details_and_a_sensitive_one_no_purpose():
@@ -334,24 +315,21 @@ def test_replay_rebuilds_the_conversation_from_the_stored_meanings():
     sc = script()
     conv = dose.replay(sc, [], REF)
     assert conv == dose.start(sc, REF)
-    assert dose.replay(sc, ["eaten"], REF).step == "food"
-    assert dose.replay(sc, ["eaten", "skip"], REF).step == "meds"
+    assert dose.replay(sc, ["eaten"], REF).step == "meds"
     assert dose.replay(sc, ["no_speech", "unclear"], REF).step == "meds"
     assert dose.replay(sc, ["unclear", "repeat"], REF).unclear == 1  # a repeat changes nothing
-    assert dose.replay(sc, ["eaten", "food", "unclear", "which_one:0"], REF).unclear == 1
+    assert dose.replay(sc, ["eaten", "unclear", "which_one:0"], REF).unclear == 1
     # Rows written by the safety path (03-02) change nothing; the intents of an ended call end in the closing lines.
     assert dose.replay(sc, ["warning"], REF) == dose.start(sc, REF)
-    ended = dose.replay(sc, ["eaten", "skip", "taken"], REF)
-    assert ph(ended.last) == ["dose_taken"]
+    ended = dose.replay(sc, ["eaten", "taken"], REF)
+    assert ph(ended.last) == ["dose_taken_night"]
 
 
 def test_step_options_and_labels():
     assert [o.id for o in dose.step_options("meal", "en")] == ["eaten", "not_eaten"]
     assert [o.label for o in dose.step_options("meal", "en")] == ["Eaten", "Not yet"]
-    assert [o.label for o in dose.step_options("food", "en")] == ["Skip"]
     assert [o.label for o in dose.step_options("meds", "en")] == ["Taken", "Not yet"]
     assert [o.label for o in dose.step_options("meal", "hi")] == ["खा लिया", "अभी नहीं"]
-    assert [o.label for o in dose.step_options("food", "hi")] == ["आगे बढ़ें"]
     assert dose.NO_SPEECH == "no_speech"
 
 
@@ -361,7 +339,7 @@ def test_every_conversation_phrase_exists_in_both_languages_with_the_same_slots(
 
     en, other = REF.phrases["en"], REF.phrases[lang]
     for phrase_id in (
-        "dose_greet", "dose_meal_ask", "dose_meal_ask_again", "dose_not_eaten", "dose_food_ask", "dose_food_reply",
+        "dose_greet", "dose_meal_ask", "dose_meal_ask_again", "dose_not_eaten", "dose_meal_meds",
         "dose_meds", "dose_before_open", "dose_about", "dose_about_unknown", "dose_confirm_taken",
         "meal_plain_breakfast", "meal_plain_lunch", "meal_plain_dinner",
     ):
@@ -431,12 +409,12 @@ def test_which_one_reads_a_question_and_a_medicine_name():
     assert dose.which_one("", list(two), REF) is None
 
 
-def test_at_the_meal_question_haan_goes_to_the_food_question_and_never_records_taken(rx_open):
+def test_at_the_meal_question_haan_goes_to_the_after_meal_medicines_and_never_records_taken(rx_open):
     client = open_chat_client(rx_open)
     use_stt(client, ScriptedSTT("haan"))
     call_id, turn = ring_dinner(client)
     done = spoke(client, call_id, turn)
-    assert done["ended"] is False and phrases(done) == ["dose_food_ask"] and ids(done) == ["skip"] and done["heard"] == "haan"
+    assert done["ended"] is False and phrases(done) == ["dose_meal_meds"] and ids(done) == ["taken", "not_yet"] and done["heard"] == "haan"
     assert slot(client)["status"] == "calling"
     assert [(p["intent"], p["intent_source"], p["text"]) for p in patient_rows(client, call_id)] == [("eaten", "stt", None)]
 
@@ -451,25 +429,15 @@ def test_at_the_meal_question_abhi_nahi_ends_the_call_with_the_call_back_line(rx
     assert slot(client)["status"] == "waiting"
 
 
-def test_at_the_food_question_any_words_get_the_warm_line_and_then_the_medicines(rx_open):
+def test_after_the_meal_answer_the_medicine_question_is_the_next_and_last_question(rx_open):
     client = open_chat_client(rx_open)
-    use_stt(client, ScriptedSTT("haan", "dal chawal"))
+    use_stt(client, ScriptedSTT("haan", "le li"))
     call_id, turn = ring_dinner(client)
-    food = spoke(client, call_id, turn)
-    done = spoke(client, call_id, food)
-    assert phrases(done) == ["dose_food_reply", "dose_meds"] and ids(done) == ["taken", "not_yet"]
-    assert [p["intent"] for p in patient_rows(client, call_id)] == ["eaten", "food"]
+    meds = spoke(client, call_id, turn)
+    done = spoke(client, call_id, meds)
+    assert done["ended"] is True and phrases(done) == ["dose_taken_night"]
+    assert [p["intent"] for p in patient_rows(client, call_id)] == ["eaten", "taken"]
     assert all(p["text"] is None for p in patient_rows(client, call_id))
-
-
-def test_an_empty_transcript_at_the_food_question_goes_straight_on_and_is_never_asked_again(rx_open):
-    client = open_chat_client(rx_open)
-    use_stt(client, ScriptedSTT("haan", ""))
-    call_id, turn = ring_dinner(client)
-    food = spoke(client, call_id, turn)
-    done = spoke(client, call_id, food)
-    assert phrases(done) == ["dose_meds"] and ids(done) == ["taken", "not_yet"] and done["heard"] is None
-    assert [(p["intent"], p["intent_source"]) for p in patient_rows(client, call_id)] == [("eaten", "stt"), ("no_speech", "silence")]
 
 
 def test_an_empty_transcript_at_the_meal_and_medicine_questions_keeps_the_voice_failed_line(rx_open):
@@ -478,7 +446,7 @@ def test_an_empty_transcript_at_the_meal_and_medicine_questions_keeps_the_voice_
     call_id, turn = ring_dinner(client)
     first = spoke(client, call_id, turn)
     assert first["voice"] == "failed" and ids(first) == ["eaten", "not_eaten"] and first["version"] == turn["version"]
-    meds = tap(client, call_id, tap(client, call_id, turn, "eaten"), "skip")
+    meds = tap(client, call_id, turn, "eaten")
     second = spoke(client, call_id, meds)
     assert second["voice"] == "failed" and ids(second) == ["taken", "not_yet"] and second["version"] == meds["version"]
     assert slot(client)["status"] == "calling"
@@ -499,7 +467,7 @@ def test_phir_se_at_the_medicine_question_says_the_same_lines_and_changes_nothin
     client = open_chat_client(rx_open)
     use_stt(client, ScriptedSTT("okay wait", "phir se", "phir se"))
     call_id, turn = ring_dinner(client)
-    meds = tap(client, call_id, tap(client, call_id, turn, "eaten"), "skip")
+    meds = tap(client, call_id, turn, "eaten")
     asked = spoke(client, call_id, meds)  # unclear: count 1
     assert phrases(asked) == ["dose_ask_again"]
     again = spoke(client, call_id, asked)
@@ -525,7 +493,7 @@ def test_dolo_kya_hai_names_the_brand_the_generic_and_the_purpose_then_asks_the_
     client = open_chat_client(rx_open)
     use_stt(client, ScriptedSTT("Dolo kya hai"))
     call_id, turn = ring_dinner(client)
-    meds = tap(client, call_id, tap(client, call_id, turn, "eaten"), "skip")
+    meds = tap(client, call_id, turn, "eaten")
     use_stt(client, ScriptedSTT("Dolo kya hai"))
     res = spoke(client, call_id, meds)
     assert phrases(res) == ["dose_about", "setup_purpose", "dose_ask_again"]
@@ -592,3 +560,24 @@ def test_haan_phir_se_at_the_meal_question_is_a_repeat_not_eaten(rx_open):
     res = spoke(client, call_id, turn)
     assert phrases(res) == ["dose_greet", "dose_meal_ask"] and ids(res) == ["eaten", "not_eaten"]
     assert patient_rows(client, call_id)[-1]["intent"] == "repeat"
+
+
+def test_morning_calls_open_with_good_morning_and_only_the_last_call_of_the_day_says_good_night():
+    morning = script(meal="breakfast")
+    assert ph(dose.start(morning, REF).last) == ["dose_greet_morning", "dose_meal_ask"]
+    assert dose.start(morning, REF).last[0].text == "Good morning Savitri, this is Nadi."
+    assert dose.start(script(meal="lunch"), REF).last[0].text == "Hello Savitri, this is Nadi."
+    assert dose.start(script(meal="dinner"), REF).last[0].text == "Hello Savitri, this is Nadi."
+    assert dose.start(script(item(food=None), meal="breakfast"), REF).last[0].text.startswith("Good morning, this is Nadi.")
+    hi = dose.start(script(meal="breakfast", lang="hi"), REF).last[0].text
+    assert hi == "सुप्रभात Savitri, मैं नाडी हूँ।"
+    for sc, closing in (
+        (script(meal="lunch"), "dose_taken"),
+        (script(meal="breakfast"), "dose_taken"),
+        (script(meal="dinner"), "dose_taken_night"),
+        (script(item(food=None), meal="bedtime", phase="at"), "dose_taken_night"),
+        (script(item(food="AC"), meal="dinner", phase="before"), "dose_taken"),
+    ):
+        assert ph(dose.advance(dose.Conv("meds", 0, ()), "taken", sc, REF).say) == [closing], sc
+    assert dose.advance(dose.Conv("meds", 0, ()), "taken", script(), REF).say[0].text == "Thank you. Good night!"
+    assert dose.advance(dose.Conv("meds", 0, ()), "taken", script(lang="hi"), REF).say[0].text == "धन्यवाद। शुभ रात्रि!"

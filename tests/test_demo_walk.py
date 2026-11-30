@@ -117,9 +117,9 @@ def test_the_setup_call_walk_never_says_a_chat_line():
 
 # -- the scripted dose calls (plan 03-08) ---------------------------------------------------
 
-DOSE_MEDS = "It's time for your medicines: Dolo 650, one tablet, after dinner. Have you taken them?"
+DOSE_MEDS = "Did you take your after-dinner medicines? Dolo 650, one tablet"
 DOSE_RECALL = "This is Nadi again. Have you taken your medicines now: Dolo 650, one tablet, after dinner?"
-PAN_BEFORE = "Hello, this is Nadi. Before your breakfast, please take Pan 40, one tablet. Have you taken them?"
+PAN_BEFORE = "Good morning, this is Nadi. Before your breakfast, please take Pan 40, one tablet. Have you taken them?"
 
 
 def test_english_dose_call_lines_hold_the_printed_samples_calls_and_their_conversation():
@@ -136,8 +136,7 @@ def test_english_dose_call_lines_hold_the_printed_samples_calls_and_their_conver
         assert expected in lines, expected
     generic = ref.drugs_by_brand["dolo 650"].generic_ingredients
     assert f"Dolo 650 is {generic}." in lines  # a medicine's which-one lines
-    assert ref.phrases["en"]["dose_food_ask"] in lines
-    assert ref.phrases["en"]["dose_food_reply"] in lines
+    assert not any("What did you have?" in t or "That sounds good." in t for t in lines)  # the food step is gone
 
 
 @pytest.mark.parametrize("lang", ["en", "hi"])
@@ -146,8 +145,9 @@ def test_dose_call_lines_have_every_slot_filled_none_repeat_and_no_greeting_or_c
     lines = dose_call_lines(DATA, lang)
     assert lines and len(lines) == len(set(lines))
     assert all("{" not in t and "}" not in t for t in lines)
-    greeting = re.compile("^" + re.sub(r"\\\{\w+\\\}", "(.+)", re.escape(ref.phrases[lang]["dose_greet"])) + "$")
-    assert not any(greeting.match(t) for t in lines), "the greeting holds the patient's name and is never pregenerated"
+    for greet in ("dose_greet", "dose_greet_morning"):
+        greeting = re.compile("^" + re.sub(r"\\\{\w+\\\}", "(.+)", re.escape(ref.phrases[lang][greet])) + "$")
+        assert not any(greeting.match(t) for t in lines), "the greeting holds the patient's name and is never pregenerated"
     chat = {text for pid, text in ref.phrases[lang].items() if pid.startswith("chat_")}
     assert chat.isdisjoint(lines)
     assert dose_call_lines(DATA, lang) == lines  # deterministic
@@ -171,12 +171,12 @@ def _walk_three_rings(client):
         assert res.status_code == 200, res.text
         turn = res.json()
         steps = [turn]
-        for option in ("eaten", "skip") if [o["id"] for o in turn["options"]] == ["eaten", "not_eaten"] else ():
+        for option in ("eaten",) if [o["id"] for o in turn["options"]] == ["eaten", "not_eaten"] else ():
             res = dose_reply(client, call_id, option, turn["version"])
             assert res.status_code == 200, res.text
             turn = res.json()
             steps.append(turn)
-        texts.extend(s["text"] for step in steps for s in step["say"] if s["phrase_id"] != "dose_greet")
+        texts.extend(s["text"] for step in steps for s in step["say"] if s["phrase_id"] not in ("dose_greet", "dose_greet_morning"))
         assert dose_reply(client, call_id, "taken", turn["version"]).status_code == 200
     return texts
 

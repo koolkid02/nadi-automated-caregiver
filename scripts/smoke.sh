@@ -306,15 +306,13 @@ for _ in range(4):  # at most one before-food ring comes before an after-food on
 else:
     raise AssertionError("no after-food dose call with the meal question rang")
 
-assert phrase_ids(turn) == ["dose_greet", "dose_meal_ask"], phrase_ids(turn)
+assert phrase_ids(turn) in (["dose_greet", "dose_meal_ask"], ["dose_greet_morning", "dose_meal_ask"]), phrase_ids(turn)
 meal_ask = turn["say"][1]
 turn = reply(call_id, turn, "eaten")
-assert phrase_ids(turn) == ["dose_food_ask"] and ids(turn) == ["skip"], (phrase_ids(turn), ids(turn))
-turn = reply(call_id, turn, "skip")
-assert phrase_ids(turn) == ["dose_meds"] and "Dolo 650" in turn["say"][0]["text"], turn["say"]
+assert phrase_ids(turn) == ["dose_meal_meds"] and "Dolo 650" in turn["say"][0]["text"], turn["say"]
 assert ids(turn) == ["taken", "not_yet"], ids(turn)
 turn = reply(call_id, turn, "taken")
-assert turn["ended"] is True and turn["say"][0]["text"] == "Thank you.", turn
+assert turn["ended"] is True and turn["say"][0]["text"] in ("Thank you.", "Thank you. Good night!"), turn
 
 status, today = call("GET", "/api/doses/today")
 assert status == 200, f"/api/doses/today answered {status}"

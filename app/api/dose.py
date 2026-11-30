@@ -250,8 +250,6 @@ def _heard_intent(heard: str | None, conv: dose.Conv, script: dose.Script, ref: 
     which = dose.which_one(heard, list(script.items), ref)
     if which is not None:
         return f"which_one:{which}"
-    if conv.step == "food":
-        return "food"  # any words at the food question are the answer
     if conv.step == "meds":
         return dose.dose_meaning(heard, ref)
     return dose.meal_meaning(heard, ref)
@@ -417,8 +415,8 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
             turn = _ended_turn(call_id, says, version + 1)
         else:
             script, conv = dose_store.conversation(conn, row, ref)
-            if heard is None and conv.step != "food":
-                no_words = True  # nothing was said: only the food question goes on without words
+            if heard is None:
+                no_words = True  # nothing was said
             else:
                 intent = llm_intent or _heard_intent(heard, conv, script, ref)
                 source = "silence" if heard is None else "llm" if llm_intent else "stt"

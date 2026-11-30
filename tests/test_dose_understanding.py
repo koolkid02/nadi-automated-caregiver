@@ -78,7 +78,7 @@ def at_meal(rx_open, *spoken, llm=None):
 
 def at_meds(rx_open, *spoken, llm=None):
     client, model, call_id, turn, stt = at_meal(rx_open, *spoken, llm=llm)
-    meds = tap(client, call_id, tap(client, call_id, turn, "eaten"), "skip")
+    meds = tap(client, call_id, turn, "eaten")
     return client, model, call_id, meds
 
 
@@ -131,7 +131,7 @@ def test_from_model_maps_only_a_valid_closed_answer(step, answer, expected):
 
 def test_a_model_taken_never_returns_an_outcome_and_a_second_one_points_out_the_taps():
     sc = script()
-    meds = dose.replay(sc, ["eaten", "skip"], REF)
+    meds = dose.replay(sc, ["eaten"], REF)
     first = dose.advance(meds, "taken_check", sc, REF)
     assert first.outcome is None and first.conv.step == "meds" and first.conv.unclear == 1
     assert [line.phrase_id for line in first.say] == ["dose_confirm_taken"]
@@ -151,7 +151,7 @@ def test_the_model_is_asked_once_for_an_unclear_reply_at_each_of_the_two_questio
     assert len(model.texts) == 1 and phrases(first) == ["dose_meal_ask_again"]
     assert model.texts[0].startswith("Question: Did you have your dinner?. Reply: ")
 
-    meds = tap(client, call_id, tap(client, call_id, first, "eaten"), "skip")
+    meds = tap(client, call_id, first, "eaten")
     again = spoke(client, call_id, meds)
     assert len(model.texts) == 2 and phrases(again) == ["dose_ask_again"]
     assert model.texts[1].startswith("Question: Have you taken your medicines? Please say taken, or not yet.. Reply: ")
@@ -173,16 +173,12 @@ def test_the_model_is_asked_once_for_an_unclear_reply_at_each_of_the_two_questio
         ("meds", "stop calling me"),
         ("meds", "repeat"),
         ("meds", "Dolo kya hai"),
-        ("food", "dal chawal"),
-        ("food", ""),
     ],
 )
-def test_the_model_is_never_asked_for_a_reply_the_words_understand_or_for_safety_or_the_food_question(rx_open, step, spoken):
+def test_the_model_is_never_asked_for_a_reply_the_words_understand_or_for_safety(rx_open, step, spoken):
     model = Model()
     client, model, call_id, turn, _stt = at_meal(rx_open, spoken, llm=model)
     if step == "meds":
-        turn = tap(client, call_id, tap(client, call_id, turn, "eaten"), "skip")
-    elif step == "food":
         turn = tap(client, call_id, turn, "eaten")
     assert spoke(client, call_id, turn)["voice"] == "ok"
     assert model.texts == []
@@ -208,10 +204,10 @@ def test_with_no_key_an_unclear_spoken_reply_is_the_ordinary_unclear_path(rx_ope
 # -- what a model answer does at the meal question -------------------------------------------------------------------
 
 
-def test_meal_question_model_eaten_goes_to_the_food_question_with_source_llm_and_no_text(rx_open):
+def test_meal_question_model_eaten_goes_to_the_after_meal_medicines_with_source_llm_and_no_text(rx_open):
     client, model, call_id, turn, _stt = at_meal(rx_open, ODD, llm=Model({"meaning": "eaten"}))
     done = spoke(client, call_id, turn)
-    assert phrases(done) == ["dose_food_ask"] and ids(done) == ["skip"] and done["heard"] == ODD
+    assert phrases(done) == ["dose_meal_meds"] and ids(done) == ["taken", "not_yet"] and done["heard"] == ODD
     assert [(p["intent"], p["intent_source"], p["text"]) for p in patient_rows(client, call_id)] == [("eaten", "llm", None)]
     assert slot(client)["status"] == "calling"
 
@@ -291,7 +287,7 @@ def test_a_model_taken_is_never_recorded_and_only_a_deterministic_yes_records_th
     assert (last["intent"], last["intent_source"], last["text"]) == ("taken_check", "llm", None)
 
     done = spoke(client, call_id, check)  # "haan": the whitelist reading, no model
-    assert done["ended"] is True and said(done) == "Thank you."
+    assert done["ended"] is True and said(done) == "Thank you. Good night!"
     assert slot(client)["status"] == "taken" and len(model.texts) == 1
     assert patient_rows(client, call_id)[-1]["intent_source"] == "stt"
 

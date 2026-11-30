@@ -19,11 +19,10 @@ from app.schedule.engine import RingGroup
 DOSE_KIND = "dose"
 DOSE_OPTIONS = ("taken", "not_yet")
 
-# The conversation steps of D-P5 (plan 03-05): the meal question, the one-time food question, the medicine question.
-Step = Literal["meal", "food", "meds"]
+# The conversation steps of D-P5 (plan 03-05): the meal question, then the medicine question (the "What did you have?" step was dropped).
+Step = Literal["meal", "meds"]
 STEP_OPTIONS: dict[str, tuple[str, ...]] = {
     "meal": ("eaten", "not_eaten"),
-    "food": ("skip",),
     "meds": ("taken", "not_yet"),
 }
 # A reply that means "nothing was said" (D-P7: sent by the phone's hands-free loop after its no-speech timeout). It is
@@ -137,7 +136,7 @@ def items_text(items: list[DoseItem], lang: str, ref: ReferenceData) -> str:
 
 def opening(items: list[DoseItem], meal: str, phase: str, attempt: int, lang: str, ref: ReferenceData) -> list[Say]:
     """The medicine question: dose_open on the first call, dose_recall_open on the re-call (D-01, D-03)."""
-    phrase_id = "dose_open" if attempt == 1 else "dose_recall_open"
+    phrase_id = "dose_recall_open" if attempt != 1 else "dose_open_morning" if _morning(meal) else "dose_open"
     return [
         _say(
             ref,
@@ -149,10 +148,23 @@ def opening(items: list[DoseItem], meal: str, phase: str, attempt: int, lang: st
     ]
 
 
-def closing(option_id: str, attempt: int, lang: str, ref: ReferenceData) -> list[Say]:
-    """What Nadi says as the call ends: Thank you after Taken, the re-call promise or the final goodbye after Not yet."""
+def _morning(meal: str) -> bool:
+    """Calls about breakfast are before noon: they open with Good morning (a fixed template, never a clock reading)."""
+    return meal == "breakfast"
+
+
+def _last_of_day(meal: str, phase: str) -> bool:
+    """The bedtime call and the after-dinner call are the last of the day: Taken ends with Good night."""
+    return meal == "bedtime" or (meal == "dinner" and phase == "after")
+
+
+def closing(
+    option_id: str, attempt: int, lang: str, ref: ReferenceData, meal: str = "", phase: str = ""
+) -> list[Say]:
+    """What Nadi says as the call ends: Thank you after Taken (Thank you, good night on the day's last call), the
+    re-call promise or the final goodbye after Not yet."""
     if option_id == "taken":
-        return [_say(ref, lang, "dose_taken")]
+        return [_say(ref, lang, "dose_taken_night" if _last_of_day(meal, phase) else "dose_taken")]
     return [_say(ref, lang, "dose_not_yet" if attempt == 1 else "dose_not_yet_final")]
 
 
@@ -323,7 +335,7 @@ def safety_lines(warning: bool, stop: bool, lang: str, ref: ReferenceData) -> li
 # -- the scripted conversation (plan 03-05, D-P5, CALL-04..06, CALL-09) ----------------------------------------------
 #
 # A dose call is a small state machine over what the patient meant: the after-food meal call asks about the meal first,
-# then the one-time food question, then the medicine question. Nothing is stored but the meaning of each turn
+# then the after-meal medicine question. Nothing is stored but the meaning of each turn
 # (call_turns.intent), so the conversation is rebuilt by replaying those meanings (replay). Pure: no clock, DB or network.
 
 
@@ -391,11 +403,22 @@ def _meds_line(script: Script, ref: ReferenceData) -> Say:
     )
 
 
+def _meal_meds_line(script: Script, ref: ReferenceData) -> Say:
+    """After "yes, I ate": "Did you take your after-lunch medicines? Dolo 650, one tablet"."""
+    return _say(
+        ref,
+        script.lang,
+        "dose_meal_meds",
+        meal=_ph(ref, script.lang, f"meal_{script.meal}"),  # the form that reads before "के बाद" in Hindi
+        items=items_text(list(script.items), script.lang, ref),
+    )
+
+
 def _before_open(script: Script, ref: ReferenceData) -> Say:
     return _say(
         ref,
         script.lang,
-        "dose_before_open",
+        "dose_before_open_morning" if _morning(script.meal) else "dose_before_open",
         meal=_ph(ref, script.lang, f"meal_{script.meal}"),
         items=items_text(list(script.items), script.lang, ref),
     )
@@ -405,7 +428,8 @@ def start(script: Script, ref: ReferenceData) -> Conv:
     """The call as it opens: greeting and meal question, or straight to the medicines (before-food, bedtime, re-call)."""
     step = first_step(script)
     if step == "meal":
-        last = [_say(ref, script.lang, "dose_greet", name=script.name), _meal_ask(script, ref)]
+        greet = "dose_greet_morning" if _morning(script.meal) else "dose_greet"
+        last = [_say(ref, script.lang, greet, name=(script.name.split() or [""])[0]), _meal_ask(script, ref)]
     elif script.attempt == 1 and script.phase == "before":
         last = [_before_open(script, ref)]
     else:
@@ -445,8 +469,6 @@ def _short_question(conv: Conv, script: Script, ref: ReferenceData) -> Say:
     """The current question again, short: after an explanation Nadi asks what it was asking."""
     if conv.step == "meal":
         return _meal_ask(script, ref)
-    if conv.step == "food":
-        return _say(ref, script.lang, "dose_food_ask")
     return _say(ref, script.lang, "dose_ask_again")
 
 
@@ -459,7 +481,7 @@ def _which_items(intent: str, script: Script) -> list[DoseItem]:
 
 
 def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData) -> Advance:
-    """The whole conversation table (D-P5). `intent` is what the patient meant: eaten, not_eaten, food, skip, taken,
+    """The whole conversation table (D-P5). `intent` is what the patient meant: eaten, not_eaten, taken,
     not_yet, taken_check, unclear, no_speech, repeat or which_one:<index|all>. An intent the current question does not
     offer counts as unclear, so no path can record a dose by accident (T-03-25, T-03-27)."""
     lang = script.lang
@@ -471,8 +493,8 @@ def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData) -> Adva
 
     if conv.step == "meal":
         if intent == "eaten":
-            say = [_say(ref, lang, "dose_food_ask")]
-            return Advance(Conv("food", 0, tuple(say)), say)
+            say = [_meal_meds_line(script, ref)]
+            return Advance(Conv("meds", 0, tuple(say)), say)
         if intent == "not_eaten":
             say = [_say(ref, lang, "dose_not_eaten", meal=_meal_noun(script, ref))]
             return Advance(replace(conv, last=tuple(say)), say, "not_eaten")
@@ -483,12 +505,8 @@ def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData) -> Adva
         say = [_say(ref, lang, "dose_meal_ask_again", meal=_meal_noun(script, ref))]
         return Advance(Conv("meal", unclear, tuple(say)), say)
 
-    if conv.step == "food":  # asked once, never again: whatever comes next goes on
-        say = [_say(ref, lang, "dose_food_reply"), _meds_line(script, ref)] if intent == "food" else [_meds_line(script, ref)]
-        return Advance(Conv("meds", 0, tuple(say)), say)
-
     if intent in ("taken", "not_yet"):
-        say = closing(intent, script.attempt, lang, ref)
+        say = closing(intent, script.attempt, lang, ref, script.meal, script.phase)
         return Advance(replace(conv, last=tuple(say)), say, intent)
     unclear = conv.unclear + 1
     if intent == TAKEN_CHECK:  # a model's "taken" is only ever a question: it never ends the call (T-03-25)

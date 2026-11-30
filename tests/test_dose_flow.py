@@ -106,24 +106,24 @@ def test_next_slot_rings_a_dose_call_that_names_the_medicines_and_taken_is_recor
     turn = reach_meds(client, ring["call_id"])
     text = said(turn)
     # Plan 03-05 (D-P5): an after-food meal call asks about the meal first, so the medicine line is dose_meds.
-    assert text == "It's time for your medicines: Dolo 650, one tablet, after dinner. Have you taken them?"
-    assert turn["say"][0]["phrase_id"] == "dose_meds"
-    assert turn["version"] == 2 and turn["ended"] is False and turn["state"] == "active"  # Eaten, then Skip
+    assert text == "Did you take your after-dinner medicines? Dolo 650, one tablet"
+    assert turn["say"][0]["phrase_id"] == "dose_meal_meds"
+    assert turn["version"] == 1 and turn["ended"] is False and turn["state"] == "active"  # Eaten
 
     queue = client.app.state.bus.subscribe()
     done = dose_reply(client, ring["call_id"], "taken", turn["version"])
     assert done.status_code == 200, done.text
     done = done.json()
     assert done["ended"] is True and done["state"] == "ended" and done["expects"] == "none" and done["options"] == []
-    assert said(done) == "Thank you."
+    assert said(done) == "Thank you. Good night!"  # after dinner is the last call of the day
 
     call = rows(client, f"SELECT state, outcome, kind, attempt_no FROM calls WHERE id = {ring['call_id']}")[0]
     assert (call["state"], call["outcome"], call["kind"], call["attempt_no"]) == ("ended", "taken", "dose", 1)
     slots = rows(client, "SELECT status, settled_at FROM dose_slots")
     assert len(slots) == 1 and slots[0]["status"] == "taken" and slots[0]["settled_at"]
     turns = rows(client, f"SELECT speaker, intent, intent_source, text FROM call_turns WHERE call_id = {ring['call_id']} ORDER BY seq")
-    assert [t["speaker"] for t in turns] == ["nadi", "patient", "nadi", "patient", "nadi", "patient", "nadi"]
-    assert (turns[5]["intent"], turns[5]["intent_source"], turns[5]["text"]) == ("taken", "tap", "Taken")
+    assert [t["speaker"] for t in turns] == ["nadi", "patient", "nadi", "patient", "nadi"]
+    assert (turns[3]["intent"], turns[3]["intent_source"], turns[3]["text"]) == ("taken", "tap", "Taken")
 
     # Commit first, publish second: the call ends, then the slot change is told.
     types = []
@@ -202,7 +202,7 @@ def test_a_hindi_profile_hears_the_hindi_medicine_line_and_sees_the_hindi_taps(r
     assert [o["label"] for o in turn["options"]] == ["ले ली", "अभी नहीं"]
     assert all(s["lang"] == "hi" for s in turn["say"])
     done = dose_reply(client, ring["call_id"], "taken", turn["version"]).json()
-    assert said(done) == "धन्यवाद।"
+    assert said(done) == "धन्यवाद। शुभ रात्रि!"  # the after-dinner call is the last of the day
 
 
 # -- (d) the test call is retired once a schedule exists -------------------------------------------

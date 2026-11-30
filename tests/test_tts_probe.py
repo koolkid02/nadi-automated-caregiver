@@ -301,13 +301,12 @@ def test_the_dry_run_generation_set_has_no_chat_phrase_and_every_setup_call_line
 
 PHASE3_SLOT_FREE = (
     "dose_taken",
+    "dose_taken_night",
     "dose_not_yet",
     "dose_not_yet_final",
     "dose_ask_again",
     "dose_tap_hint",
     "call_warning",
-    "dose_food_ask",
-    "dose_food_reply",
     "dose_confirm_taken",
 )
 

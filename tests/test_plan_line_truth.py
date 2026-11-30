@@ -54,9 +54,12 @@ def _rang(jumped_to: dict, medicine_line: str) -> tuple[int, frozenset[str], str
     """The (time, names, when) one dose call actually had: the ring time, the medicines named, the {when} said."""
     time = re.search(r"(\d+:\d\d) IST", jumped_to["at_label"]).group(1)
     names = frozenset(n for n in KNOWN_NAMES if n in medicine_line)
-    before = re.match(r"Hello, this is Nadi\. Before your (\w+), please take", medicine_line)
+    before = re.match(r"(?:Hello|Good morning), this is Nadi\. Before your (\w+), please take", medicine_line)
+    after_meal = re.search(r"Did you take your after-(\w+) medicines\?", medicine_line)
     if before:
         when = f"before {before.group(1)}"
+    elif after_meal:
+        when = f"after {after_meal.group(1)}"
     else:
         when = re.search(r", (after \w+|at bedtime)[.?]", medicine_line).group(1)
     return _minutes(time), names, when

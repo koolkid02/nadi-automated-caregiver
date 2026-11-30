@@ -44,7 +44,7 @@ def test_holding_the_mic_and_saying_haan_records_taken(rx_open):
     assert res.status_code == 200, res.text
     done = res.json()
     assert done["ended"] is True and done["voice"] == "ok" and done["heard"] == "haan"
-    assert said(done) == "Thank you."
+    assert said(done) == "Thank you. Good night!"
     assert done["version"] == turn["version"] + 1
 
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "taken"
