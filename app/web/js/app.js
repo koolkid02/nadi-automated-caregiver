@@ -8,7 +8,7 @@ export function route(pathname) {
   const caregiver = document.getElementById("caregiver-pane");
   if (caregiver) {
     if (pathname === "/dashboard") mountDashboard(caregiver);
-    else mountSetup(caregiver); // "/" and "/setup"
+    else mountSetup(caregiver); // "/caregiver" and "/setup"
   }
   const phonePane = document.getElementById("phone-pane");
   if (phonePane) mountPhone(phonePane, { fullScreen: pathname === "/phone" });

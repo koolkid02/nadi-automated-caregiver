@@ -12,9 +12,15 @@ def _page(name: str) -> FileResponse:
     return FileResponse(_WEB / name, media_type="text/html")
 
 
-# The caregiver pages share one shell; app.js picks the content from the path.
+# The first page is the patient's chat (same page as /app, see patient_app.py); the caregiver pages share one shell
+# and app.js picks the content from the path.
 @router.get("/", include_in_schema=False)
-def index() -> FileResponse:
+def home() -> FileResponse:
+    return _page("patient.html")
+
+
+@router.get("/caregiver", include_in_schema=False)
+def caregiver_page() -> FileResponse:
     return _page("index.html")
 
 

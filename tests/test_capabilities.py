@@ -99,6 +99,6 @@ def test_health_ok(client):
 
 
 def test_index_page_has_badge(client):
-    res = client.get("/")
+    res = client.get("/caregiver")
     assert res.status_code == 200
     assert 'id="mode-badge"' in res.text

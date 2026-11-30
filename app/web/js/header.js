@@ -10,6 +10,7 @@ const FALLBACK_LABELS = {
   llm: "LLM",
 };
 const NAV = [
+  ["Patient chat", "/"],
   ["Setup", "/setup"],
   ["Phone", "/phone"],
   ["Dashboard", "/dashboard"],
@@ -22,7 +23,7 @@ async function loadCapabilities() {
 }
 
 function activePath(pathname) {
-  return pathname === "/" ? "/setup" : pathname;
+  return pathname === "/caregiver" ? "/setup" : pathname;
 }
 
 function el(tag, className, text) {

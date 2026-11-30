@@ -67,7 +67,7 @@ def test_app_page_is_one_thread_with_a_dock_and_no_form_or_caregiver_pane(client
 
 
 def test_old_pages_are_unchanged(client):
-    for path in ("/", "/setup", "/dashboard"):
+    for path in ("/caregiver", "/setup", "/dashboard"):
         html = client.get(path).text
         assert 'id="caregiver-pane"' in html and 'id="phone-pane"' in html
     phone = client.get("/phone").text

@@ -1,13 +1,30 @@
 import pytest
 
 
-@pytest.mark.parametrize("path", ["/", "/setup", "/dashboard"])
+@pytest.mark.parametrize("path", ["/caregiver", "/setup", "/dashboard"])
 def test_caregiver_pages_have_both_panes(client, path):
     res = client.get(path)
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/html")
     assert 'id="caregiver-pane"' in res.text
     assert 'id="phone-pane"' in res.text
+
+
+@pytest.mark.parametrize("path", ["/", "/app"])
+def test_the_first_page_is_the_patient_chat(client, path):
+    res = client.get(path)
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("text/html")
+    html = res.text
+    assert 'id="pa-thread"' in html and 'id="pa-dock"' in html and 'id="pa-overlay"' in html
+    assert "/static/js/patient.js" in html
+    assert 'id="caregiver-pane"' not in html and 'id="phone-pane"' not in html
+    assert client.get("/").text == client.get("/app").text
+
+
+def test_the_old_first_page_is_the_caregiver_page(client):
+    html = client.get("/caregiver").text
+    assert 'id="caregiver-pane"' in html and 'id="mode-badge"' in html
 
 
 def test_phone_page_is_phone_only(client):
@@ -18,7 +35,7 @@ def test_phone_page_is_phone_only(client):
     assert 'id="caregiver-pane"' not in res.text
 
 
-@pytest.mark.parametrize("path", ["/", "/setup", "/dashboard", "/phone"])
+@pytest.mark.parametrize("path", ["/caregiver", "/setup", "/dashboard", "/phone"])
 def test_every_page_has_header_and_safe_title(client, path):
     html = client.get(path).text
     assert 'id="app-header"' in html
