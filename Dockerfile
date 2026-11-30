@@ -27,6 +27,8 @@ COPY data/ data/
 COPY scripts/ scripts/
 COPY tests/ tests/
 COPY pytest.ini pytest.ini
+# Only these named root files are copied, so the local secrets file can never enter a layer; the tests read them.
+COPY README.md CLAIMS.md .env.example docker-compose.yml ./
 
 USER nadi
 EXPOSE 8000
