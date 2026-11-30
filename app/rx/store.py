@@ -363,7 +363,7 @@ def active_prescription(conn: sqlite3.Connection, patient_id: int) -> dict[str, 
     """The newest prescription still open (extracting, confirming or failed) for this patient, else None."""
     row = conn.execute(
         "SELECT * FROM prescriptions WHERE patient_id = ? AND status IN ('extracting', 'confirming', 'failed') "
-        "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        "ORDER BY rowid DESC LIMIT 1",  # insertion order, not created_at: the app clock can be moved back (Demo Reset)
         (patient_id,),
     ).fetchone()
     return dict(row) if row is not None else None

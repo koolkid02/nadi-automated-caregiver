@@ -284,10 +284,14 @@ def _empty(request: Request | None = None, conn: sqlite3.Connection | None = Non
 
 
 def _newest_chat_row(conn: sqlite3.Connection) -> sqlite3.Row | None:
-    """The newest prescription the chat shows: waiting or saved."""
+    """The newest prescription the chat shows: waiting or saved.
+
+    Newest means last inserted (rowid), never created_at: the app clock can be moved back (Demo > Reset after Next slot),
+    and a plan saved while it was ahead would otherwise outrank every prescription sent after the reset.
+    """
     return conn.execute(
         "SELECT * FROM prescriptions WHERE patient_id = 1 AND status IN ('confirming', 'confirmed') "
-        "ORDER BY created_at DESC, rowid DESC LIMIT 1"
+        "ORDER BY rowid DESC LIMIT 1"
     ).fetchone()
 
 
