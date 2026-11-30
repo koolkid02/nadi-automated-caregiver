@@ -129,8 +129,26 @@ INTENT_PHRASES: dict[str, list[str]] = {
         "abhi kaun sa tablet", "abhi kya lena hai", "ab kaun si goli leni hai", "kaun si goli abhi",
         "अभी कौन सी गोली लेनी है", "अभी कौन सी दवा लेनी है", "अभी कौन सी दवाई लेनी है", "अभी कौन सी गोली",
         "अभी कौन सी दवा", "अभी कौन सी टैबलेट", "अभी क्या लेना है",
+        "what should i take now", "what do i have to take now", "what to take now", "which one now",
+        "which one do i take now", "what medicine should i take now", "what tablet should i take now",
+        "which do i take now", "what do i take right now", "what should i take right now",
+        "abhi kaunsi dawai", "abhi kaunsi goli", "abhi kaunsi dawai khani hai", "abhi kaun si dawai khani hai", "abhi kaunsi dawa", "ab kaunsi dawai",
+        "abhi kaunsi goli khani hai", "abhi kya khana hai", "abhi kaunsi dawai khaun", "abhi konsi dawai khani hai",
+        "अभी कौनसी दवा", "अभी कौनसी दवाई", "अभी कौन सी दवाई", "अभी कौन सी दवा खानी है", "अभी क्या खाना है",
     ],
     "next_call": [
+        "when can i get my call", "when do i get my call", "when will i get my call", "when is my call",
+        "when is the call", "when do you call", "when do you call me", "when will the call come", "when is the next one",
+        "when is my morning call", "when is my evening call", "when is my afternoon call", "when is my night call",
+        "when is my next reminder", "when is the next reminder", "when will my morning call come",
+        "my morning call", "my evening call", "my afternoon call", "my night call", "morning call", "evening call",
+        "next reminder", "my next reminder", "my next call", "my call",
+        "kab call aayega", "kab call aayegi", "kab call karoge", "agla call", "agli call", "mera call kab aayega",
+        "meri call kab aayegi", "mera next call kab hai", "subah ka call kab aayega", "subah ki call kab aayegi",
+        "shaam ka call kab aayega", "shaam ki call kab aayegi", "raat ka call kab aayega", "raat ki call kab aayegi",
+        "agla reminder kab", "agla reminder kab aayega", "next reminder kab", "mera call kab",
+        "अगली कॉल", "अगला कॉल", "मेरी कॉल कब आएगी", "मेरा कॉल कब आएगा", "सुबह की कॉल कब आएगी", "शाम की कॉल कब आएगी",
+        "रात की कॉल कब आएगी", "कब कॉल आएगी", "कब कॉल आएगा", "अगला रिमाइंडर कब", "मेरा अगला कॉल कब है",
         "when is my next call", "when is the next call", "when is next call", "when will you call",
         "when will you call me", "when will nadi call", "when will you call me next", "next call",
         "what time is my next call", "what time is the next call",
@@ -146,6 +164,13 @@ INTENT_PHRASES: dict[str, list[str]] = {
         "dobara plan batao", "meri dawai ka plan batao",
         "योजना दोबारा बताइए", "योजना दोबारा बताओ", "योजना बताइए", "योजना बताओ", "योजना", "प्लान बताइए",
         "प्लान बताओ", "प्लान दोबारा बताइए", "प्लान दोबारा",
+        "my medicines", "my medicine", "my tablets", "what are my medicines", "what medicines do i take",
+        "which medicines do i take", "what medicines am i taking", "read my plan", "read the plan",
+        "my medicine plan", "my medicine list", "medicine list", "list my medicines",
+        "meri dawaiyan batao", "meri dawai batao", "meri dawaiyan", "meri goliyan batao", "mere dawai batao",
+        "meri dawaiyan kaun si hain", "meri dawai kaun kaun si hain", "meri dawai ki list",
+        "मेरी दवाइयाँ बताओ", "मेरी दवाइयां बताओ", "मेरी दवाएँ बताइए", "मेरी दवाएं बताइए", "मेरी दवाइयाँ", "मेरी दवाइयां",
+        "मेरी दवा बताओ", "मेरी दवाई बताइए", "मेरी गोलियाँ बताओ",
     ],
 }
 _CHIP_IDS = {"which_now": "chat_ui_ask_now", "next_call": "chat_ui_ask_next", "repeat_plan": "chat_ui_ask_plan"}
@@ -153,7 +178,7 @@ _CHIP_IDS = {"which_now": "chat_ui_ask_now", "next_call": "chat_ui_ask_next", "r
 # Words that may stand around a medicine's name in "what is X for".
 _QUESTION_WORDS = frozenset(
     {"what", "is", "it", "this", "for", "the", "tablet", "medicine", "ka", "ki", "ke", "liye", "kisliye", "kya", "hai",
-     "kis", "why", "क्या", "है", "किसलिए", "के", "लिए", "का", "की", "यह", "ये", "क्यों", "दवा", "दवाई", "गोली"}
+     "kis", "why", "क्या", "है", "किस", "किसलिए", "के", "लिए", "का", "की", "यह", "ये", "क्यों", "दवा", "दवाई", "गोली"}
 )
 _WHAT_FOR_TRIGGERS = frozenset({"what", "for", "kya", "liye", "kisliye", "why", "क्या", "किसलिए", "लिए", "क्यों"})
 

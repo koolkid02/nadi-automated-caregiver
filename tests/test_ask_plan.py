@@ -78,6 +78,11 @@ def _due_group(rx_open):
         "abhi kaun si goli leni hai",
         "अभी कौन सी गोली लेनी है?",
         "अभी कौन सी दवा लेनी है",
+        "what do I take now",
+        "What should I take now?",
+        "abhi kaunsi dawai",
+        "abhi kaunsi dawai khani hai",
+        "अभी कौनसी दवा",
     ],
 )
 def test_which_now_intent(facts_en, text):
@@ -86,7 +91,21 @@ def test_which_now_intent(facts_en, text):
 
 @pytest.mark.parametrize(
     "text",
-    ["When is my next call?", "when will you call me", "agli call kab aayegi", "अगली कॉल कब आएगी?", "next call"],
+    [
+        "When is my next call?", "when will you call me", "agli call kab aayegi", "अगली कॉल कब आएगी?", "next call",
+        "when can I get my call, my morning call?",
+        "When is my call?",
+        "my morning call",
+        "my evening call",
+        "when is my morning call",
+        "next reminder",
+        "kab call aayega",
+        "agla call",
+        "subah ka call kab aayega",
+        "मेरी कॉल कब आएगी",
+        "सुबह की कॉल कब आएगी",
+        "अगला कॉल",
+    ],
 )
 def test_next_call_intent(facts_en, text):
     assert detect(text, facts_en, REF) == "next_call"
@@ -94,7 +113,15 @@ def test_next_call_intent(facts_en, text):
 
 @pytest.mark.parametrize(
     "text",
-    ["Repeat the plan", "repeat my plan", "tell me the plan", "plan batao", "योजना दोबारा बताइए", "plan dobara batao"],
+    [
+        "Repeat the plan", "repeat my plan", "tell me the plan", "plan batao", "योजना दोबारा बताइए", "plan dobara batao",
+        "my plan",
+        "tell me my medicines",
+        "what are my medicines",
+        "meri dawaiyan batao",
+        "मेरी दवाइयाँ बताओ",
+        "मेरी दवाएं बताइए",
+    ],
 )
 def test_repeat_plan_intent(facts_en, text):
     assert detect(text, facts_en, REF) == "repeat_plan"
@@ -110,6 +137,9 @@ def test_repeat_plan_intent(facts_en, text):
         "what is Pan 40 for",
         "what is Pan for",
         "what is paracetamol for",
+        "Dolo kis liye hai",
+        "Pan 40 kis liye hai",
+        "डोलो किस लिए है" if False else "Dolo 650 किस लिए है",
     ],
 )
 def test_what_for_intent_names_one_plan_medicine(facts_en, text):
