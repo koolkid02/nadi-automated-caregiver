@@ -205,11 +205,12 @@ export function mountPatientApp() {
     return row;
   }
 
-  function addMessage(message) {
+  // `quiet` draws the bubble without speaking it: a line that was already read out once, shown again in a rebuilt thread.
+  function addMessage(message, quiet) {
     if (seen.has(message.id)) return;
     seen.add(message.id);
     thread.append(bubble(message));
-    if (message.who === "nadi" && SPEAKABLE_KINDS.includes(message.kind)) {
+    if (!quiet && message.who === "nadi" && SPEAKABLE_KINDS.includes(message.kind)) {
       if (unlocked) enqueue(message);
       else pendingNewest = message;
     }
@@ -276,10 +277,13 @@ export function mountPatientApp() {
     thread.append(row);
   }
 
+  // A thread is rebuilt whenever a prescription (a sample, a photo) replaces the one shown, so the greeting is drawn again
+  // as the same first message. It is read out only at the start of a conversation (no prescription yet): once a prescription
+  // has been sent it is never spoken again (quick-confident: the user heard it repeated after each upload).
   function startThread(rxId) {
     clearThread();
     threadRx = rxId;
-    if (greeting) addMessage(greeting);
+    if (greeting) addMessage(greeting, rxId !== null);
   }
 
   // ---- the dock -----------------------------------------------------------
@@ -609,15 +613,28 @@ export function mountPatientApp() {
     drawDock();
   }
 
-  async function refresh() {
+  // Only the newest refresh draws: the events, a tap and a finished reading each start one, and an older answer that lands
+  // after a newer one would rebuild the thread from a stale state (and read the greeting out again). A stale refresh still
+  // resolves only once the newest one has drawn, so `refresh().then(...)` always sees the drawn state.
+  let refreshSeq = 0;
+  let newestRefresh = null;
+  async function load(ticket) {
     try {
       const state = await readJson(await fetch("/api/app/state"));
+      if (ticket !== refreshSeq) return;
       if (state.stage === "no_profile") askConfig = null;
       else await loadAskConfig();
+      if (ticket !== refreshSeq) return;
       draw(state);
     } catch (err) {
       console.error(err);
     }
+  }
+
+  function refresh() {
+    const run = load(++refreshSeq);
+    newestRefresh = run;
+    return run.then(() => (newestRefresh === run ? undefined : newestRefresh));
   }
 
   // ---- a photo ------------------------------------------------------------

@@ -12,6 +12,7 @@ import pytest
 from app.calls.dose import find_warning, wants_stop
 from app.refdata.loader import get_reference_data, phrase
 from app.rx.readback import fill
+from tests.test_dose_conversation import ring_dinner
 from tests.test_dose_flow import agree_setup, dose_reply, next_slot, reach_meds, rows, said
 from tests.test_dose_voice import CountingLLM, ring, turns_of, voice
 from tests.test_setup_flow import open_chat_client
@@ -152,14 +153,51 @@ def test_a_warning_on_the_re_call_leaves_the_slot_missed(rx_open):
     assert len(alerts(client, "warning")) == 2
 
 
-def test_a_taken_phrase_with_a_warning_word_is_never_taken(rx_open):
+def test_a_taken_phrase_with_a_warning_word_raises_the_alert_and_records_the_dose(rx_open):
+    # fix(quick-confident): both apply. This was "is_never_taken" before: a confident taken beside a warning word now
+    # records the dose too, and the 108 line and the caregiver alert are exactly as for a warning alone.
     client = open_chat_client(rx_open)
     use_stt(client, ScriptedSTT("haan le li, but chest pain"))
     call_id, turn = ring(client)
     done = voice(client, call_id, turn["version"]).json()
+    assert done["ended"] is True and [s["phrase_id"] for s in done["say"]] == ["call_warning"]
+    assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "taken"
+    assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "taken"
+    found = alerts(client, "warning")
+    assert len(found) == 1 and found[0]["message"] == WARNING_MESSAGE
+
+
+def test_i_took_it_but_i_feel_dizzy_records_the_dose_and_alerts_the_caregiver(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("I took it but I feel dizzy"))
+    call_id, turn = ring(client)
+    done = voice(client, call_id, turn["version"]).json()
+    assert done["ended"] is True and [s["phrase_id"] for s in done["say"]] == ["call_warning"]
+    assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "taken"
+    assert len(alerts(client, "warning")) == 1
+    patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][-1]
+    assert (patient_row["intent"], patient_row["text"]) == ("warning", None)  # the words are never stored
+
+
+def test_a_warning_at_the_meal_question_never_records_a_dose(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("I ate but I feel dizzy"))
+    call_id, turn = ring_dinner(client)
+    done = voice(client, call_id, turn["version"]).json()
+    assert [s["phrase_id"] for s in done["say"]] == ["call_warning"]
+    assert rows(client, "SELECT status FROM dose_slots")[0]["status"] != "taken"
+    assert len(alerts(client, "warning")) == 1
+
+
+def test_a_not_taken_phrase_with_a_warning_word_is_not_taken(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("I did not take them, I have chest pain"))
+    call_id, turn = ring(client)
+    done = voice(client, call_id, turn["version"]).json()
     assert [s["phrase_id"] for s in done["say"]] == ["call_warning"]
     assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "warning"
-    assert rows(client, "SELECT status FROM dose_slots")[0]["status"] != "taken"
+    assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "waiting"
+    assert len(alerts(client, "warning")) == 1
 
 
 def test_no_chest_pain_still_warns_on_the_call(rx_open):

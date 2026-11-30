@@ -4,8 +4,9 @@ POST /api/calls/{call_id}/dose-reply mirrors setup-reply: the body is closed, th
 reply quotes the version it answers, and the call is claimed first so only one request can end it. POST
 /api/calls/{call_id}/dose-voice is the same for a recording: the transcript is read by app/calls/dose.py dose_meaning (a
 whitelist, never a model) and is returned once as `heard`, never stored. Taken is recorded only from the Taken tap or a
-plain spoken taken on an active dose call: not from Not yet, silence, an unclear or hedged reply, a decline, a timeout,
-a stale version or a second reply.
+confident spoken taken (a positive signal and no hard veto) on an active dose call: not from Not yet, silence, an unclear
+reply, a decline, a timeout, a stale version or a second reply. A taken reply that also holds a warning word records the dose
+and raises the alert (both apply).
 """
 
 import asyncio
@@ -404,6 +405,13 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
             patient = get_patient(conn) or {"name": "", "language": lang}
             says = dose.safety_lines(warning, stop, lang, ref)
             outcome = "stopped" if stop else "warning"
+            if outcome == "warning":
+                # "I took it but I feel dizzy": the alert fires AND the dose is recorded. Only a confident taken at the
+                # medicine question counts (a stop, a hard veto, a question or a doubt never does), read by the same
+                # deterministic reader as any other reply.
+                script, conv = dose_store.conversation(conn, row, ref)
+                if conv.step == "meds" and _heard_intent(heard, conv, script, ref) == "taken":
+                    outcome = "taken"
 
             def write_safety(now_iso: str) -> Events:
                 written: Events = []

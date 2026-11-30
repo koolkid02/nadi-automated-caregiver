@@ -371,9 +371,11 @@ def patient_rows(client, call_id: int) -> list[dict]:
 EATEN = [
     "haan", "yes", "kha liya", "kha li", "had it", "I ate", "ho gaya", "हाँ", "खा लिया", "haan ji", "I had it",
     "ok", "theek hai", "Yes, you can. Haan.", "sure, please do", "haan ji bilkul", "हाँ जी ज़रूर",
+    # fix(quick-confident): "lekin", "maybe" and a medicine word are filler beside a positive signal (pinned unclear before)
+    "haan lekin", "yes maybe", "le li",
 ]
 NOT_EATEN = ["nahi", "abhi nahi", "not yet", "no", "baad mein", "नहीं", "अभी नहीं", "I have not eaten", "nahi khaya"]
-UNCLEAR_MEAL = ["haan lekin", "okay wait", "yes maybe", "le li", "", "   ", "hmm", "what", "hello"]
+UNCLEAR_MEAL = ["okay wait", "maybe", "", "   ", "hmm", "what", "hello"]
 
 
 @pytest.mark.parametrize("text", EATEN)
@@ -459,7 +461,7 @@ def test_an_empty_transcript_at_the_meal_and_medicine_questions_keeps_the_voice_
 
 def test_two_unclear_spoken_replies_at_the_meal_question_go_on_to_the_medicines(rx_open):
     client = open_chat_client(rx_open)
-    use_stt(client, ScriptedSTT("haan lekin", "okay wait"))
+    use_stt(client, ScriptedSTT("hmm", "okay wait"))
     call_id, turn = ring_dinner(client)
     first = spoke(client, call_id, turn)
     assert phrases(first) == ["dose_meal_ask_again"] and ids(first) == ["eaten", "not_eaten"]

@@ -22,11 +22,14 @@ TAKEN = [
     "kha li dawai", "dawai kha li hai", "haan ji, kha liya", "mene dawai le li, tabiyat theek hai",
     "हाँ मैंने दवाई ले ली", "दवाई ले ली है", "ले लिया", "खा ली दवा", "हाँ, मैंने ले लिया, अब ठीक लग रहा है",
     "haan ji bilkul", "yes yes", "Haan, le li, thank you",
+    # fix(quick-confident): "but", "lekin", "maybe" and "ruko" are filler, not vetoes, when a positive signal is there
+    "haan lekin", "yes but", "yes maybe", "maybe I took them", "shayad le li", "ruko, le li", "I took them, but", "ले ली लेकिन",
+    "शायद ले ली",
 ]
 NOT_YET = [
     "I haven't had my medicines yet", "I have not had my medicines", "I haven't taken them", "I didn't take them",
     "not yet", "not yet, I am eating first", "I will take them after dinner", "I'll take them later", "I will take them",
-    "I am going to take them", "I'm about to take them", "I will have them soon", "after I eat", "later please",
+    "I am going to take them", "I'm about to take them", "I will have them soon", "later please",
     "no, I forgot", "I forgot to take my medicines", "I want to skip it", "I took one but I did not take the other",
     "abhi nahi li", "abhi nahi", "nahi li dawai", "baad mein lunga", "khane ke baad lunga", "dawai bhool gaya",
     "bhool gayi, abhi leti hoon", "nahin, abhi nahi", "haan abhi nahi",
@@ -36,9 +39,10 @@ UNCLEAR = [
     "", "   ", "ok", "okay", "theek hai", "ji", "ठीक है", "hmm", "hello", "thank you", "what", "repeat", "kaun si dawai",
     "I'm feeling better", "I am feeling very well today", "the weather is nice",
     "I took them but I am not sure", "I don't remember", "I am not sure if I had my medicines", "pata nahi", "yaad nahi hai",
-    "haan lekin", "yes but", "yes maybe", "okay wait", "wait a minute", "maybe I took them", "shayad le li", "ruko, le li",
-    "did I take my medicines", "have I taken them", "should I take them", "kya maine le li", "I took them, but",
-    "ले ली लेकिन", "पता नहीं", "शायद ले ली",
+    "okay wait", "wait a minute", "maybe", "I think so", "ruko",
+    "did I take my medicines", "have I taken them", "should I take them", "kya maine le li", "पता नहीं",
+    # fix(quick-confident): "after I eat" has no positive signal and no hard veto word, so it is unclear, not not_yet
+    "after I eat",
 ]
 
 EATEN = [
@@ -47,19 +51,24 @@ EATEN = [
     "I finished", "I have finished my meal", "I have eaten", "yes I ate", "yes", "haan", "yes, I had my dinner and I feel fine",
     "khana kha liya", "haan khana kha liya", "maine khana kha liya", "kha liya", "kha li", "nashta kar liya", "kha chuka hoon",
     "ho gaya", "खाना खा लिया", "हाँ, मैंने खाना खा लिया", "खा लिया", "नाश्ता कर लिया", "खा चुकी हूं", "ok", "theek hai",
+    # fix(quick-confident): a medicine word, "but", "lekin" and "maybe" are filler at the meal question when a signal is there
+    "le li", "I took my medicines", "haan lekin", "yes but", "yes maybe", "maybe I had dinner", "shayad kha liya",
+    "kha liya lekin", "खा लिया लेकिन", "शायद खा लिया",
 ]
 NOT_EATEN = [
     "I haven't had my dinner", "I have not eaten", "I haven't eaten yet", "not yet", "no", "I will eat later",
     "I will have my lunch after some time", "I am going to eat soon", "I am about to eat", "I forgot to eat",
-    "I want to skip dinner", "later", "after some time", "not yet, I am cooking",
+    "I want to skip dinner", "later", "not yet, I am cooking",
     "abhi nahi khaya", "nahi khaya", "khana nahi khaya", "baad mein khaunga", "abhi khana nahi khaya", "khana bhool gaya",
     "नहीं खाया", "अभी नहीं", "खाना बाद में खाऊंगा", "नहीं", "nahi", "haan abhi nahi",
 ]
 UNCLEAR_MEAL = [
-    "", "   ", "hmm", "hello", "what", "thank you", "le li", "I took my medicines", "the weather is nice",
-    "haan lekin", "yes but", "yes maybe", "okay wait", "wait", "maybe I had dinner", "I had dinner but I am not sure",
-    "I don't remember", "not sure", "pata nahi", "yaad nahi", "shayad kha liya", "kha liya lekin", "ruko",
-    "did I have dinner", "have I eaten", "क्या मैंने खाया", "खा लिया लेकिन", "पता नहीं", "शायद खा लिया",
+    "", "   ", "hmm", "hello", "what", "thank you", "the weather is nice",
+    "okay wait", "wait", "I had dinner but I am not sure", "maybe", "I think so",
+    "I don't remember", "not sure", "pata nahi", "yaad nahi", "ruko",
+    "did I have dinner", "have I eaten", "क्या मैंने खाया", "पता नहीं",
+    # fix(quick-confident): "after some time" has no positive signal and no hard veto word, so it is unclear, not not_eaten
+    "after some time",
 ]
 
 

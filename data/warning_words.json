@@ -80,7 +80,9 @@
         "fainting",
         "passed out",
         "faint",
-        "blacked out"
+        "blacked out",
+        "dizzy",
+        "dizziness"
       ],
       "hi": [
         "behosh",

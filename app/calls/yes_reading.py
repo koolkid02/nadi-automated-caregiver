@@ -5,8 +5,9 @@ A reply is a yes when it holds at least one yes-signal and no hedge or negation 
 A hedge or negation word anywhere ("okay wait", "haan lekin", "yes maybe", "pata nahi", "no problem") makes the reply unclear
 or a No: a yes at the plan question saves the schedule and deletes the photo, so it is never guessed (WR-01, D-09).
 
-On a dose call "taken" uses it only as a plain-yes signal (app/calls/dose.py: a real yes word is also needed, so a bare "ok" or
-"theek hai" is never Taken) and only when no veto word is present: a hedge must never record a dose.
+On a dose call only the meal question uses it (app/calls/dose.py: a bare "ok" or "theek hai" counts as eaten there, which is
+harmless). "Taken" reads a real yes word or another positive signal itself, with no hedge list: a hard veto, not a hedge,
+blocks a dose (fix(quick-confident)).
 Nothing here calls a model and nothing keeps the words.
 """
 

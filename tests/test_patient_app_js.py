@@ -61,6 +61,16 @@ def test_patient_js_speaks_each_nadi_bubble_after_the_first_tap(client):
     assert "capture: true" in js and "once: true" in js  # nothing is spoken before the first tap anywhere
 
 
+def test_patient_js_reads_the_greeting_out_only_at_the_start_of_a_conversation(client):
+    """quick-confident: the greeting is redrawn as the same first message when a prescription rebuilds the thread, but it is
+    spoken only while no prescription exists, and only the newest refresh draws (a stale answer must not rebuild the thread)."""
+    js = source(client, "/static/js/patient.js")
+    assert "function addMessage(message, quiet)" in js and "!quiet && message.who" in js
+    assert "if (greeting) addMessage(greeting, rxId !== null);" in js
+    assert "if (ticket !== refreshSeq) return;" in js and "load(++refreshSeq)" in js
+    assert js.count("addMessage(greeting") == 1  # nothing else re-adds the greeting
+
+
 def test_patient_js_is_standalone(client):
     js = source(client, "/static/js/patient.js")
     for name in ("chat.js", "phone.js", "setup.js", "header.js"):

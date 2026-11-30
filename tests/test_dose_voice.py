@@ -64,6 +64,8 @@ TAKEN = [
     "haan", "haan ji", "ji haan", "le li", "le liya", "kha li", "maine le li", "yes", "yeah", "done", "taken",
     "I took it", "I have taken them", "yes please", "done, thanks", "haan, le li hai", "हाँ", "हां", "ले ली", "खा लिया",
     "जी हाँ", "Yes.",
+    # fix(quick-confident): "lekin" and "maybe" are filler beside a real yes (they were pinned unclear before)
+    "haan lekin", "yes maybe",
     # fix(quick-natural): a real yes word with no veto word is a plain yes (these three were pinned unclear by fix(quick-yes))
     "Yes, you can. Haan.", "haan ji bilkul", "हाँ जी ज़रूर",
 ]
@@ -72,7 +74,7 @@ NOT_YET = [
     "I haven't taken it", "I will take it later", "अभी नहीं", "बाद में", "haan abhi nahi",
 ]
 UNCLEAR = [
-    "ok", "okay", "theek hai", "haan lekin", "okay wait", "yes maybe", "hmm", "", "   ", "repeat", "which one",
+    "ok", "okay", "theek hai", "okay wait", "maybe", "hmm", "", "   ", "repeat", "which one",
     "thank you", "ji", "ठीक है", "what", "hello", "kaun si", "ok ji",
     "you can go ahead", "sure, please do",  # an acknowledgement is not an answer: a bare "ok" is never Taken
 ]
