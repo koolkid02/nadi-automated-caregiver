@@ -26,8 +26,9 @@ caps=$(curl -fsS "$BASE/api/capabilities")
 echo "$caps" | grep -q 'demo mode'
 test "$(echo "$caps" | grep -o '"mode":"demo"' | wc -l | tr -d ' ')" = "4"
 
-echo "check: GET /"
-curl -fsS "$BASE/" | grep -q 'id="mode-badge"'
+echo "check: GET /caregiver has the demo badge, GET / is the chat"
+curl -fsS "$BASE/caregiver" | grep -q 'id="mode-badge"'
+curl -fsS "$BASE/" | grep -q 'id="pa-thread"'
 
 echo "check: PUT /api/patient"
 curl -fsS -X PUT "$BASE/api/patient" \
@@ -402,7 +403,7 @@ def call(method, path, body=None):
         with urllib.request.urlopen(req, timeout=30) as resp:
             return resp.status, resp.read()
     except urllib.error.HTTPError as err:
-        return err.code, b""
+        return err.code, err.read()
 
 
 def call_json(method, path, body=None):
@@ -412,8 +413,11 @@ def call_json(method, path, body=None):
 
 phrases = json.load(open("data/phrases_en.json", encoding="utf-8"))
 
-status, page = call("GET", "/app")
-assert status == 200 and b'id="pa-thread"' in page, f"GET /app answered {status}"
+for path in ("/", "/app"):
+    status, page = call("GET", path)
+    assert status == 200 and b'id="pa-thread"' in page, f"GET {path} answered {status}"
+status, page = call("GET", "/caregiver")
+assert status == 200 and b'id="caregiver-pane"' in page, f"GET /caregiver answered {status}"
 
 status, _ = call_json("POST", "/api/demo/reset")
 assert status == 200, f"POST /api/demo/reset answered {status}"
@@ -428,8 +432,22 @@ assert status == 200, f"GET /api/app/state answered {status}"
 greeting = phrases["app_greeting"].replace("{name}", "Smoke Patient")
 assert state["messages"][0]["text"] == greeting, state["messages"][0]
 
+# The composer talks small talk: a bare greeting is answered by first name whether or not a plan is saved; before a plan
+# a mention of the doctor and anything else get the fixed get-well and help lines, after one they get the plan-scoped
+# fixed line. The typed medicine path never reads a greeting as a medicine.
+status, config = call_json("GET", "/api/app/ask-config")
+assert status == 200 and config["talk"] is True, (status, config)
+hello = phrases["smalltalk_greeting"].replace("{name}", "Smoke")
+status, answer = call_json("POST", "/api/app/ask", {"text": "Hi"})
+assert status == 200 and answer["kind"] == "talk" and answer["answer"] == hello, (status, answer)
+status, answer = call_json("POST", "/api/app/ask", {"text": "I went to the doctor"})
+want = (phrases["app_ask_fixed"], "fixed") if config["enabled"] else (phrases["smalltalk_health"], "talk")
+assert status == 200 and (answer["answer"], answer["kind"]) == want, (status, answer)
 status, answer = call_json("POST", "/api/app/ask", {"text": "can I take two tablets"})
-assert status == 200 and answer["kind"] == "fixed" and answer["answer"] == phrases["app_ask_fixed"], (status, answer)
+want = (phrases["app_ask_fixed"], "fixed") if config["enabled"] else (phrases["smalltalk_other"], "talk")
+assert status == 200 and (answer["answer"], answer["kind"]) == want, (status, answer)
+status, typed = call_json("POST", "/api/chat/typed", {"text": "Hi"})
+assert status == 422 and typed["detail"] == hello, (status, typed)
 
 status, answer = call_json("POST", "/api/app/ask", {"text": "I have chest pain"})
 assert status == 200 and answer["kind"] == "warning" and answer["answer"] == phrases["call_warning"], (status, answer)
@@ -446,7 +464,7 @@ if upcoming["groups"]:
 
 status, _ = call_json("POST", "/api/demo/reset")
 assert status == 200, f"POST /api/demo/reset answered {status}"
-print(f"  patient page, greeting, fixed line and warning line ok; repeat-the-plan {'ok' if plan_checked else 'skipped (no saved plan)'}")
+print(f"  chat home, greeting, small talk, typed-Hi guard and warning line ok; repeat-the-plan {'ok' if plan_checked else 'skipped (no saved plan)'}")
 PY
 
 echo "SMOKE OK"

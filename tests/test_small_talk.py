@@ -225,3 +225,14 @@ def test_the_ask_config_offers_the_composer_before_a_plan(rx_open):
 def test_the_ask_config_has_no_composer_without_a_profile(client):
     config = client.get("/api/app/ask-config").json()
     assert config["talk"] is False
+
+
+def test_a_bare_greeting_after_a_saved_plan_greets_back_and_other_questions_stay_plan_scoped(rx_open):
+    from tests.test_dose_flow import agree_setup
+
+    client = open_chat_client(rx_open)
+    agree_setup(client)
+    body = ask(client, "Hi")
+    assert (body["kind"], body["answer"]) == ("talk", "Hi Test! I'm Nadi. How can I help you today?")
+    fixed = ask(client, "can I take two tablets")
+    assert (fixed["kind"], fixed["answer"]) == ("fixed", "Please ask your doctor or family about that.")

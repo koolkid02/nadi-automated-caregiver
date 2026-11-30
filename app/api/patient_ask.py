@@ -158,6 +158,8 @@ async def answer_question(
                 if spoken == small_talk.MEDICINES:
                     return _reply("", lang, "medicines", heard, voice)
                 return _reply(small_talk.reply(spoken, lang, patient["name"], ref), lang, "talk", heard, voice)
+            if small_talk.is_greeting(text):  # a bare "hi" is not a question about the plan: greet back, no model call
+                return _reply(small_talk.reply(small_talk.GREETING, lang, patient["name"], ref), lang, "talk", heard, voice)
             facts = ask_plan.build_facts(rows, meal_times(patient), now, _due_group(conn), lang, ref)
             kind, answer = "", ""
     finally:

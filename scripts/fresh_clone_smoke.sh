@@ -47,8 +47,9 @@ caps=$(curl -fsS "$BASE/api/capabilities")
 echo "$caps" | grep -q 'demo mode'
 test "$(echo "$caps" | grep -o '"mode":"demo"' | wc -l | tr -d ' ')" = "4"
 
-echo "check: GET / has the demo badge"
-curl -fsS "$BASE/" | grep -q 'id="mode-badge"'
+echo "check: GET /caregiver has the demo badge, GET / is the chat"
+curl -fsS "$BASE/caregiver" | grep -q 'id="mode-badge"'
+curl -fsS "$BASE/" | grep -q 'id="pa-thread"'
 
 echo "check: samples"
 samples=$(curl -fsS "$BASE/api/samples")
