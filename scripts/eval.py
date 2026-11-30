@@ -14,15 +14,16 @@ local secrets file.
 """
 
 import argparse
+import asyncio
 import json
 import math
-import os
 import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from os import environ
 from pathlib import Path
 from typing import Any
 
@@ -30,15 +31,29 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from app.calls.bus import EventBus  # noqa: E402
 from app.clock import IST, Clock  # noqa: E402
 from app.config import Settings, has_sarvam_key  # noqa: E402
 from app.refdata.loader import ReferenceData, get_reference_data  # noqa: E402
+from app.providers.registry import build_providers  # noqa: E402
+from app.providers.sarvam.client import SarvamClient  # noqa: E402
+from app.providers.sarvam.tts import SarvamTTS  # noqa: E402
+from app.rx.llm_fallback import propose  # noqa: E402
 from app.rx.machine import Ctx, apply_input, finalise_rows, new_session, start  # noqa: E402
 from app.rx.matcher import BrandMatcher, normalise_brand  # noqa: E402
 from app.rx.demo_walk import DEMO_MEALS, DEMO_NOW  # noqa: E402
 from app.rx.model import Input  # noqa: E402
 from app.rx.utterance import ParseCtx, parse  # noqa: E402
-from app.samples import FIELDS, SAMPLES, MedicineCard, load_fixture, normalize_fixture  # noqa: E402
+from app.samples import (  # noqa: E402
+    FIELDS,
+    SAMPLES,
+    MedicineCard,
+    cards_from_response,
+    image_path,
+    load_fixture,
+    normalize_fixture,
+)
+from app.voice import LANG_CODES, VoiceConfig, load_voice_config  # noqa: E402
 from app.schedule.patterns import (  # noqa: E402
     parse_dose_count,
     parse_duration,
@@ -52,6 +67,15 @@ EVAL_DIR = DATA_DIR / "eval"
 SETUP_UTTERANCES = EVAL_DIR / "setup_utterances.json"
 TRUTH_FILE = EVAL_DIR / "extraction_truth.json"
 NEGATIVES_FILE = EVAL_DIR / "matcher_negatives.json"
+FALLBACK_FILE = EVAL_DIR / "fallback_utterances.json"
+
+# Hard caps on live calls (threat T-04-04); the script has no retry loops of its own.
+VISION_CAP = 3
+STT_CAP = 10
+TTS_CAP = 6
+FALLBACK_CAP = 20
+# Made-up identifiers handed to the scrubber, never a real person's: a name and a ten-digit number.
+FALLBACK_REDACT = ("Asha Verma", "9876501234")
 
 MODE_NO_KEY = "no-key (deterministic checks only; live sections not run)"
 MODE_LIVE = "live"
@@ -548,7 +572,7 @@ def parse_pytest_summary(text: str) -> TestRun:
 
 def run_pytest(paths: list[str]) -> TestRun:
     """Run pytest on `paths` in a subprocess with no key in its environment (so no test can reach the network)."""
-    env = {**os.environ, "SARVAM_API_KEY": "", "NADI_SCHEDULER_ENABLED": "false"}
+    env = {**environ, "SARVAM_API_KEY": "", "NADI_SCHEDULER_ENABLED": "false"}
     started = time.perf_counter()
     try:
         done = subprocess.run(
@@ -598,6 +622,278 @@ def matcher_section(
     return Section("EVAL-03 drug matcher negative set", lines, ok)
 
 
+# -- EVAL-02 LLM fallback and EVAL-04 latency (live only) ---------------------------------------------------------------
+
+NOT_RUN_REASON = "needs --live and a key"
+FALLBACK_TITLE = "EVAL-02 intents (LLM fallback)"
+LATENCY_TITLE = "EVAL-04 latency (live path)"
+STT_NOTE = (
+    "STT is timed on committed Bulbul clips from data/audio: synthetic speech, not a human voice, so the latency is "
+    "real but says nothing about recognition accuracy."
+)
+
+
+def load_fallback_entries(path: Path = FALLBACK_FILE) -> list[dict[str, Any]]:
+    return json.loads(path.read_text(encoding="utf-8"))["utterances"]
+
+
+class TimedLLM:
+    """Wraps the live LLM provider: times each successful call and counts the ones that raised, then lets them propagate."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+        self.durations_ms: list[float] = []
+        self.failures = 0
+
+    async def classify_json(self, **kwargs: Any) -> Any:
+        started = time.perf_counter()
+        try:
+            value = await self._inner.classify_json(**kwargs)
+        except BaseException:
+            self.failures += 1
+            raise
+        self.durations_ms.append((time.perf_counter() - started) * 1000)  # successful calls only
+        return value
+
+
+@dataclass
+class FallbackResult:
+    n: int = 0
+    correct: int = 0
+    wrong: int = 0
+    not_understood: int = 0
+    invented: int = 0
+    call_failed: int = 0
+    durations_ms: list[float] = field(default_factory=list)  # successful model calls only
+    failures: int = 0
+    details: list[str] = field(default_factory=list)
+
+
+async def run_fallback(
+    llm: Any, entries: list[dict[str, Any]], ref: ReferenceData, *, cap: int = FALLBACK_CAP
+) -> FallbackResult:
+    """Score the LLM fallback on utterances the deterministic parser does not understand, one call per entry.
+
+    Each entry is scored once: correct (the proposal equals the label), wrong (a different proposal), not understood
+    (no proposal where the label is an edit), invented (a proposal where the label is unclear) or call failed (the
+    provider raised). The reducer's own recheck and the read-back-for-a-yes step are covered by
+    tests/test_llm_fallback.py, so the check here accepts every proposal.
+    """
+    timed = TimedLLM(llm)
+    result = FallbackResult()
+    for entry in entries[: max(0, min(cap, FALLBACK_CAP))]:
+        failures_before = timed.failures
+        proposal = await propose(
+            timed,  # type: ignore[arg-type]
+            utterance=entry["text"],
+            awaiting=parse_ctx(ref, entry["ctx"]),
+            medicine=None,
+            redact=list(FALLBACK_REDACT),
+            validate=lambda _parsed: True,
+        )
+        result.n += 1
+        label = entry["expect"]
+        if timed.failures > failures_before:
+            result.call_failed += 1
+        elif label["intent"] == "unclear":
+            if proposal is None:
+                result.correct += 1
+            else:
+                result.invented += 1
+                result.details.append(f"invented {entry['id']} {entry['text']!r} -> {proposal}")
+        elif proposal is None:
+            result.not_understood += 1
+            result.details.append(f"not understood {entry['id']} {entry['text']!r}")
+        elif matches(proposal, label):
+            result.correct += 1
+        else:
+            result.wrong += 1
+            result.details.append(f"wrong {entry['id']} {entry['text']!r} -> {proposal} expected {label}")
+    result.durations_ms = list(timed.durations_ms)
+    result.failures = timed.failures
+    return result
+
+
+def fallback_section(result: FallbackResult | None, ready: int) -> Section:
+    if result is None:
+        return Section(
+            FALLBACK_TITLE,
+            [
+                f"not run: {NOT_RUN_REASON}. {ready} labelled utterances are ready in "
+                "data/eval/fallback_utterances.json; the deterministic parser scores 0 on them by construction."
+            ],
+        )
+    lines = [
+        "What this measures: the Sarvam-105B fallback (through the PII scrubber) on data/eval/fallback_utterances.json, "
+        "utterances the deterministic parser does not understand. The set is author-written, the Hindi is not "
+        "native-reviewed, and the labels were written before any run.",
+        f"n={result.n} correct={result.correct} wrong={result.wrong} not understood={result.not_understood} "
+        f"invented={result.invented} call failed={result.call_failed}",
+        "invented = a proposal where the right reading is unclear; wrong = a proposal that differs from the label.",
+        "A proposal is only ever applied as a pending edit that the caregiver must confirm; the reducer recheck and the "
+        "read-back are covered by tests/test_llm_fallback.py, not re-run here.",
+    ]
+    lines += [f"  {d}" for d in result.details]
+    return Section(FALLBACK_TITLE, lines)
+
+
+@dataclass
+class StageStat:
+    n: int = 0
+    ok: int = 0
+    failed: int = 0
+    durations_ms: list[float] = field(default_factory=list)  # successful calls only
+
+
+@dataclass
+class LatencyResult:
+    stages: dict[str, StageStat]
+    live_extraction: ExtractionResult | None = None
+    notes: list[str] = field(default_factory=list)
+
+
+async def _timed(stat: StageStat, call: Awaitable[Any]) -> Any:
+    """Await one call, recording it in `stat`; None when it failed (a failed call is a row, never a crash)."""
+    started = time.perf_counter()
+    stat.n += 1
+    try:
+        value = await call
+    except Exception:
+        stat.failed += 1
+        return None
+    if value is None:
+        stat.failed += 1
+        return None
+    stat.ok += 1
+    stat.durations_ms.append((time.perf_counter() - started) * 1000)
+    return value
+
+
+def pick_clips(manifest: dict[str, Any], audio_dir: Path, cap: int = STT_CAP) -> list[tuple[str, str, Path]]:
+    """The shortest committed English and Hindi lines that have a file: (key, language, path), alternating."""
+    by_lang: dict[str, list[tuple[int, str, Path]]] = {"en": [], "hi": []}
+    for key, entry in manifest.items():
+        lang, text = entry.get("lang"), str(entry.get("text", ""))
+        path = audio_dir / f"{key}.mp3"
+        if lang in by_lang and path.is_file() and "{" not in text:
+            by_lang[lang].append((len(text), key, path))
+    chosen: list[tuple[str, str, Path]] = []
+    queues = {lang: sorted(items) for lang, items in by_lang.items()}
+    while len(chosen) < cap and any(queues.values()):
+        for lang in ("en", "hi"):
+            if queues[lang] and len(chosen) < cap:
+                _length, key, path = queues[lang].pop(0)
+                chosen.append((key, lang, path))
+    return chosen
+
+
+def pick_phrases(manifest: dict[str, Any], cap: int = TTS_CAP) -> list[tuple[str, str]]:
+    """The shortest committed lines with no brace, English and Hindi alternating: (text, language)."""
+    by_lang: dict[str, list[tuple[int, str]]] = {"en": [], "hi": []}
+    for entry in manifest.values():
+        lang, text = entry.get("lang"), str(entry.get("text", ""))
+        if lang in by_lang and "{" not in text and "}" not in text:
+            by_lang[lang].append((len(text), text))
+    queues = {lang: sorted(set(items)) for lang, items in by_lang.items()}
+    chosen: list[tuple[str, str]] = []
+    while len(chosen) < cap and any(queues.values()):
+        for lang in ("en", "hi"):
+            if queues[lang] and len(chosen) < cap:
+                chosen.append((queues[lang].pop(0)[1], lang))
+    return chosen
+
+
+def make_tts_synth(settings: Settings, voice: VoiceConfig | None) -> Callable[[str, str], Awaitable[bytes]]:
+    """One direct Bulbul synthesis with the pinned voice, no cache write; the client lives for that call only."""
+
+    async def synth(text: str, lang: str) -> bytes:
+        if voice is None:
+            raise RuntimeError("voice.json could not be read")
+        async with SarvamClient(settings.sarvam_api_key.strip()) as client:
+            return await SarvamTTS(client).synthesize(
+                text, lang_code=LANG_CODES[lang], speaker=voice.speakers[lang], model=voice.model,
+                pace=voice.pace, codec=voice.codec,
+            )  # fmt: skip
+
+    return synth
+
+
+async def run_latency(
+    providers: Any,
+    ref: ReferenceData,
+    llm_durations_ms: list[float],
+    llm_failures: int,
+    *,
+    tts_synth: Callable[[str, str], Awaitable[bytes]],
+    data_dir: Path = DATA_DIR,
+) -> LatencyResult:
+    """Time vision, stt, llm and tts on the live path, within the caps; score the live photo output when there is one."""
+    stages = {name: StageStat() for name in ("vision", "stt", "llm", "tts")}
+    notes: list[str] = []
+    live_samples: list[SampleInput] = []
+    photos = [sid for sid, _label in SAMPLES if image_path(data_dir, sid).is_file()][:VISION_CAP]
+    for sample_id in photos:
+        image = image_path(data_dir, sample_id).read_bytes()
+        response = await _timed(stages["vision"], providers.vision.extract(image_bytes=image))
+        cards = cards_from_response(response) if response is not None else []
+        if cards:
+            live_samples.append(SampleInput(sample_id, cards, "live"))
+    audio_dir = data_dir / "audio"
+    manifest_file = audio_dir / "manifest.json"
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8")) if manifest_file.is_file() else {}
+    for key, lang, path in pick_clips(manifest, audio_dir):
+        await _timed(
+            stages["stt"],
+            providers.stt.transcribe(
+                path.read_bytes(), file_name=f"{key}.mp3", content_type="audio/mpeg", language_code=LANG_CODES[lang]
+            ),
+        )
+    for text, lang in pick_phrases(manifest):
+        await _timed(stages["tts"], tts_synth(text, lang))
+    llm = stages["llm"]
+    llm.ok, llm.failed = len(llm_durations_ms), llm_failures
+    llm.n = llm.ok + llm.failed
+    llm.durations_ms = list(llm_durations_ms)
+    if not photos:
+        notes.append("vision: not measured: no sample photos on this machine (data/samples/<id>.jpg)")
+    extraction = score_extraction(live_samples, load_truth(), ref) if live_samples else None
+    if photos and extraction is None:
+        notes.append("vision: every extraction failed, so there is no live accuracy to print")
+    return LatencyResult(stages, extraction, notes)
+
+
+def latency_section(result: LatencyResult | None) -> Section:
+    if result is None:
+        return Section(LATENCY_TITLE, [f"not run: {NOT_RUN_REASON}."])
+    lines = [
+        "What this measures: wall-clock time of one call per stage on the live path, one after another from this "
+        "machine (the Sarvam network is included). p50 and p95 are over successful calls (nearest rank); with n under "
+        f"20, p95 is the slowest call. {STT_NOTE}",
+        "",
+        "| stage | n | ok | failed | p50 ms | p95 ms |",
+        "|-------|---|----|--------|--------|--------|",
+    ]
+    for name, stat in result.stages.items():
+        p50, p95 = percentile(stat.durations_ms, 50), percentile(stat.durations_ms, 95)
+        lines.append(
+            f"| {name} | {stat.n} | {stat.ok} | {stat.failed} | "
+            f"{'-' if p50 is None else round(p50)} | {'-' if p95 is None else round(p95)} |"
+        )
+    lines += result.notes
+    if result.live_extraction is not None:
+        lines += ["", "Live photo accuracy (same scorer as EVAL-01):"]
+        lines += extraction_section(result.live_extraction).lines
+    return Section(LATENCY_TITLE, lines)
+
+
+async def run_live(
+    providers: Any, ref: ReferenceData, tts_synth: Callable[[str, str], Awaitable[bytes]]
+) -> tuple[FallbackResult, LatencyResult]:
+    fallback = await run_fallback(providers.llm, load_fallback_entries(), ref)
+    latency = await run_latency(providers, ref, fallback.durations_ms, fallback.failures, tts_synth=tts_synth)
+    return fallback, latency
+
+
 # -- the report -----------------------------------------------------------------------------------------------------
 
 
@@ -616,13 +912,21 @@ def ist_date_text() -> str:
     return Clock().now().astimezone(IST).strftime("%Y-%m-%d %H:%M IST")
 
 
-def build_sections(ref: ReferenceData, *, skip_tests: bool) -> list[Section]:
+def build_sections(
+    ref: ReferenceData,
+    *,
+    skip_tests: bool,
+    fallback: FallbackResult | None = None,
+    latency: LatencyResult | None = None,
+) -> list[Section]:
     extraction = score_extraction(fixture_samples(), load_truth(), ref)
     return [
         extraction_section(extraction),
         intents_section(run_intents(load_entries(), ref)),
+        fallback_section(fallback, len(load_fallback_entries())),
         tests_section(skip_tests),
         matcher_section(ref, load_negatives(), skip_tests),
+        latency_section(latency),
     ]
 
 
@@ -641,7 +945,16 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_NO_KEY
     mode = MODE_LIVE if args.live else MODE_NO_KEY
     ref = get_reference_data(DATA_DIR)
-    sections = build_sections(ref, skip_tests=args.skip_tests)
+    fallback = latency = None
+    if args.live:  # the only place a provider is built
+        settings = Settings()
+        providers = build_providers(settings, EventBus())
+        try:
+            voice: VoiceConfig | None = load_voice_config(DATA_DIR)
+        except (OSError, ValueError):
+            voice = None
+        fallback, latency = asyncio.run(run_live(providers, ref, make_tts_synth(settings, voice)))
+    sections = build_sections(ref, skip_tests=args.skip_tests, fallback=fallback, latency=latency)
     report = render_report(sections, mode, ist_date_text())
     print("\n".join(report.splitlines()[1:]))  # the terminal starts with the mode line
     if args.write:

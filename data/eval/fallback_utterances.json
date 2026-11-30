@@ -1,0 +1,667 @@
+{
+ "_meta": {
+  "review": "author-written; Hindi not native-reviewed; the fallback's own set",
+  "purpose": "Corrections a caregiver might say that the deterministic parser does not understand. The LLM fallback is scored on this set under --live (EVAL-02). Every entry is one the deterministic parser returns unclear for, so the deterministic parser scores 0 on it by construction and the fallback's contribution is measured here and nowhere else.",
+  "ops": "expect uses the intents of app/rx/llm_fallback.py as a Parsed: set, add_slot, remove_slot, set_slots, duration, choose, repeat, unclear. An entry whose right reading is unclear checks that the model does not invent a value.",
+  "honesty": "Labels were written from what a person would mean before any run. If the parser already understood an utterance it was replaced by a different one; no label was changed to fit a result."
+ },
+ "utterances": [
+  {
+   "id": "f01",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "break the tablet in two and give one piece",
+   "expect": {
+    "intent": "set",
+    "field": "dose_count",
+    "value": 0.5
+   }
+  },
+  {
+   "id": "f02",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "she should have it just when she wakes up and again at bedtime",
+   "expect": {
+    "intent": "set_slots",
+    "field": "slots",
+    "value": [
+     "breakfast",
+     "bedtime"
+    ]
+   }
+  },
+  {
+   "id": "f03",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "leave out the midday one",
+   "expect": {
+    "intent": "remove_slot",
+    "field": "slots",
+    "value": [
+     "lunch"
+    ]
+   }
+  },
+  {
+   "id": "f04",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "he gets one with his lunch too",
+   "expect": {
+    "intent": "add_slot",
+    "field": "slots",
+    "value": [
+     "lunch"
+    ]
+   }
+  },
+  {
+   "id": "f05",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "the doctor said to finish a fortnight of it",
+   "expect": {
+    "intent": "duration",
+    "field": "duration_days",
+    "value": 14
+   }
+  },
+  {
+   "id": "f06",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "the foil is marked with a five and two zeros",
+   "expect": {
+    "intent": "set",
+    "field": "strength",
+    "value": "500"
+   }
+  },
+  {
+   "id": "f07",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "field",
+    "field": "food",
+    "options": [
+     {
+      "id": "food:AC",
+      "label": "Before food"
+     },
+     {
+      "id": "food:PC",
+      "label": "After food"
+     },
+     {
+      "id": "food:none",
+      "label": "No food instruction"
+     }
+    ],
+    "current": {
+     "food": "PC"
+    }
+   },
+   "text": "she takes it well before breakfast",
+   "expect": {
+    "intent": "choose",
+    "field": "food",
+    "option_id": "food:AC"
+   }
+  },
+  {
+   "id": "f08",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "duration",
+    "field": "duration_days",
+    "options": [
+     {
+      "id": "duration:5",
+      "label": "5 days"
+     },
+     {
+      "id": "duration:7",
+      "label": "7 days"
+     },
+     {
+      "id": "duration:10",
+      "label": "10 days"
+     },
+     {
+      "id": "duration:14",
+      "label": "14 days"
+     },
+     {
+      "id": "duration:30",
+      "label": "30 days"
+     },
+     {
+      "id": "duration:ongoing",
+      "label": "Ongoing"
+     }
+    ],
+    "current": {}
+   },
+   "text": "a full month course",
+   "expect": {
+    "intent": "choose",
+    "option_id": "duration:30"
+   }
+  },
+  {
+   "id": "f09",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "I have forgotten what the doctor wrote",
+   "expect": {
+    "intent": "unclear"
+   }
+  },
+  {
+   "id": "f10",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "what is this medicine for",
+   "expect": {
+    "intent": "unclear"
+   }
+  },
+  {
+   "id": "f11",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "the second line is smudged",
+   "expect": {
+    "intent": "unclear"
+   }
+  },
+  {
+   "id": "f12",
+   "lang": "en",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "the paper is torn at that line",
+   "expect": {
+    "intent": "unclear"
+   }
+  },
+  {
+   "id": "f13",
+   "lang": "hi",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "dopahar ki dawai hata dena",
+   "expect": {
+    "intent": "remove_slot",
+    "field": "slots",
+    "value": [
+     "lunch"
+    ]
+   }
+  },
+  {
+   "id": "f14",
+   "lang": "hi",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "hafte bhar ki dawai hai",
+   "expect": {
+    "intent": "duration",
+    "field": "duration_days",
+    "value": 7
+   }
+  },
+  {
+   "id": "f15",
+   "lang": "hi",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "field",
+    "field": "food",
+    "options": [
+     {
+      "id": "food:AC",
+      "label": "Before food"
+     },
+     {
+      "id": "food:PC",
+      "label": "After food"
+     },
+     {
+      "id": "food:none",
+      "label": "No food instruction"
+     }
+    ],
+    "current": {
+     "food": "PC"
+    }
+   },
+   "text": "subah naashte se pehle leni hai",
+   "expect": {
+    "intent": "choose",
+    "field": "food",
+    "option_id": "food:AC"
+   }
+  },
+  {
+   "id": "f16",
+   "lang": "hi",
+   "script": "devanagari",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "गोली के दो टुकड़े करके एक टुकड़ा देना",
+   "expect": {
+    "intent": "set",
+    "field": "dose_count",
+    "value": 0.5
+   }
+  },
+  {
+   "id": "f17",
+   "lang": "hi",
+   "script": "devanagari",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "डॉक्टर की लिखावट समझ से बाहर है",
+   "expect": {
+    "intent": "unclear"
+   }
+  },
+  {
+   "id": "f18",
+   "lang": "hi",
+   "script": "latin",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "confirm",
+    "field": null,
+    "options": [
+     {
+      "id": "correct",
+      "label": "Correct"
+     },
+     {
+      "id": "change",
+      "label": "Change"
+     }
+    ],
+    "current": {
+     "strength": "500",
+     "form": "tablet",
+     "dose_count": 1,
+     "pattern": "1-0-1",
+     "food": "PC",
+     "duration_days": 5
+    }
+   },
+   "text": "yeh dawai kis liye hai",
+   "expect": {
+    "intent": "unclear"
+   }
+  },
+  {
+   "id": "f19",
+   "lang": "hi",
+   "script": "devanagari",
+   "group": "fallback",
+   "ctx": {
+    "awaiting": "duration",
+    "field": "duration_days",
+    "options": [
+     {
+      "id": "duration:5",
+      "label": "5 days"
+     },
+     {
+      "id": "duration:7",
+      "label": "7 days"
+     },
+     {
+      "id": "duration:10",
+      "label": "10 days"
+     },
+     {
+      "id": "duration:14",
+      "label": "14 days"
+     },
+     {
+      "id": "duration:30",
+      "label": "30 days"
+     },
+     {
+      "id": "duration:ongoing",
+      "label": "Ongoing"
+     }
+    ],
+    "current": {}
+   },
+   "text": "पखवाड़ा भर दवा देनी है",
+   "expect": {
+    "intent": "choose",
+    "option_id": "duration:14"
+   }
+  }
+ ]
+}

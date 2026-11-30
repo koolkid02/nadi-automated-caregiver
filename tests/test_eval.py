@@ -276,18 +276,307 @@ def test_skip_tests_runs_no_subprocess(monkeypatch):
     assert section.ok and "not run (--skip-tests)" in section.lines[0]
 
 
-def test_main_prints_the_four_deterministic_sections_in_order(capsys):
+def test_main_prints_the_six_sections_in_order_and_marks_the_live_ones_not_run(capsys):
     assert eval_script.main(["--skip-tests"]) == 0
     printed = capsys.readouterr().out
     heads = [line for line in printed.splitlines() if line.startswith("## EVAL-")]
-    assert [h.split(" (")[0] for h in heads][:4] == [
+    assert heads == [
         "## EVAL-01 extraction accuracy before and after confirmation",
-        "## EVAL-02 intents",
+        "## EVAL-02 intents (deterministic)",
+        "## EVAL-02 intents (LLM fallback)",
         "## EVAL-03 schedule tests",
         "## EVAL-03 drug matcher negative set",
+        "## EVAL-04 latency (live path)",
     ]
+    assert printed.count("not run: needs --live and a key") == 2
 
 
 def test_main_exits_1_when_a_deterministic_section_fails(monkeypatch):
     monkeypatch.setattr(eval_script, "tests_section", lambda skip: eval_script.Section("EVAL-03 schedule tests", ["x"], False))
     assert eval_script.main(["--skip-tests"]) == 1
+
+
+# -- EVAL-02 fallback and EVAL-04 latency, with fakes and no network ---------------------------------------------------
+
+import asyncio  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from app.rx.utterance import parse  # noqa: E402
+
+FALLBACK_FILE = ROOT / "data" / "eval" / "fallback_utterances.json"
+DUMMY_KEY = "dummy-eval-key-0123456789"
+
+
+@pytest.fixture(scope="module")
+def fb_entries():
+    return eval_script.load_fallback_entries()
+
+
+def test_the_fallback_set_is_a_real_hold_out_of_the_deterministic_parser(ref, fb_entries):
+    meta = json.loads(FALLBACK_FILE.read_text(encoding="utf-8"))["_meta"]
+    assert "not native-reviewed" in meta["review"] and "author-written" in meta["review"]
+    assert len(fb_entries) >= 15
+    assert sum(e["lang"] == "hi" for e in fb_entries) >= 6
+    assert sum(e["expect"]["intent"] == "unclear" for e in fb_entries) >= 4
+    assert len({e["id"] for e in fb_entries}) == len(fb_entries)
+    for entry in fb_entries:
+        parsed = parse(entry["text"], eval_script.parse_ctx(ref, entry["ctx"]))
+        assert parsed.intent == "unclear", f"{entry['id']} {entry['text']!r} is understood by the parser: {parsed}"
+
+
+def _model_answer(entry):
+    """What a perfect model says for one labelled entry (the label as the closed schema)."""
+    expect, ctx = entry["expect"], entry["ctx"]
+    intent = expect["intent"]
+    if intent == "unclear":
+        return {"op": "unclear", "field": None, "value": None}
+    if intent == "set":
+        return {"op": "set", "field": expect["field"], "value": expect["value"]}
+    if intent in ("add_slot", "remove_slot", "set_slots"):
+        return {"op": intent, "field": "slots", "value": expect["value"]}
+    if intent == "duration":
+        return {"op": "set", "field": "duration_days", "value": expect["value"]}
+    assert intent == "choose"
+    suffix = expect["option_id"].partition(":")[2]
+    return {"op": "set", "field": ctx["field"], "value": suffix if ctx["field"] == "food" else int(suffix)}
+
+
+class FakeLLM:
+    name = "fake-llm"
+    live = True
+
+    def __init__(self, answer, delay=0.002):
+        self.answer, self.delay, self.calls = answer, delay, 0
+
+    async def classify_json(self, *, system, text, schema, redact=(), max_tokens=None):
+        self.calls += 1
+        await asyncio.sleep(self.delay)
+        utterance = text.split("Caregiver said: ", 1)[1]
+        return self.answer(utterance)
+
+
+def _by_text(entries, fn):
+    table = {e["text"]: e for e in entries}
+    return lambda utterance: fn(table[utterance])
+
+
+def test_a_model_that_answers_as_labelled_gets_every_entry_correct(ref, fb_entries):
+    llm = FakeLLM(_by_text(fb_entries, _model_answer))
+    result = asyncio.run(eval_script.run_fallback(llm, fb_entries, ref))
+    assert result.n == len(fb_entries) == llm.calls
+    assert result.correct == result.n, result.details
+    assert len(result.durations_ms) == result.n and result.failures == 0
+    assert all(d > 0 for d in result.durations_ms)
+
+
+def test_invalid_json_counts_every_edit_as_not_understood_and_unclear_as_correct(ref, fb_entries):
+    llm = FakeLLM(lambda utterance: {"nonsense": True})
+    result = asyncio.run(eval_script.run_fallback(llm, fb_entries, ref))
+    edits = sum(e["expect"]["intent"] != "unclear" for e in fb_entries)
+    assert result.not_understood == edits
+    assert result.correct == result.n - edits
+    assert result.wrong == result.invented == 0
+
+
+def test_a_proposed_edit_for_an_unclear_entry_is_invented(ref, fb_entries):
+    llm = FakeLLM(lambda utterance: {"op": "set", "field": "strength", "value": 650})
+    result = asyncio.run(eval_script.run_fallback(llm, fb_entries, ref))
+    unclear = sum(e["expect"]["intent"] == "unclear" for e in fb_entries)
+    assert result.invented == unclear
+
+
+def test_a_wrong_edit_is_counted_wrong(ref, fb_entries):
+    entry = next(e for e in fb_entries if e["id"] == "f03")  # leave out the midday one: remove lunch
+    llm = FakeLLM(lambda utterance: {"op": "remove_slot", "field": "slots", "value": ["dinner"]})
+    result = asyncio.run(eval_script.run_fallback(llm, [entry], ref))
+    assert (result.wrong, result.correct) == (1, 0)
+
+
+def test_a_call_that_raises_is_a_failed_call_and_the_run_goes_on(ref, fb_entries):
+    def boom(utterance):
+        raise RuntimeError("503")
+
+    result = asyncio.run(eval_script.run_fallback(FakeLLM(boom), fb_entries[:3], ref))
+    assert result.call_failed == 3 and result.failures == 3 and result.durations_ms == []
+
+
+def test_the_fallback_never_makes_more_calls_than_the_cap(ref, fb_entries):
+    llm = FakeLLM(_by_text(fb_entries, _model_answer))
+    result = asyncio.run(eval_script.run_fallback(llm, fb_entries * 3, ref))
+    assert llm.calls == result.n == eval_script.FALLBACK_CAP
+    llm = FakeLLM(_by_text(fb_entries, _model_answer))
+    assert asyncio.run(eval_script.run_fallback(llm, fb_entries, ref, cap=4)).n == 4 == llm.calls
+
+
+def test_the_fallback_section_prints_the_four_counts_and_the_pending_edit_note(ref, fb_entries):
+    llm = FakeLLM(_by_text(fb_entries, _model_answer))
+    section = eval_script.fallback_section(asyncio.run(eval_script.run_fallback(llm, fb_entries, ref)), len(fb_entries))
+    text = "\n".join(section.lines)
+    assert section.title == "EVAL-02 intents (LLM fallback)"
+    for part in ("n=", "correct=", "wrong=", "not understood=", "invented=", "pending edit", "not native-reviewed"):
+        assert part in text
+    off = eval_script.fallback_section(None, 19)
+    assert "not run: needs --live and a key" in off.lines[0] and "19 labelled" in off.lines[0]
+
+
+class FakeVision:
+    name = "fake-vision"
+    live = True
+
+    def __init__(self, response=None, fail=False):
+        self.response, self.fail, self.calls = response, fail, 0
+
+    async def extract(self, *, sample_id=None, image_bytes=None):
+        self.calls += 1
+        await asyncio.sleep(0.002)
+        if self.fail:
+            raise RuntimeError("down")
+        assert image_bytes
+        return self.response
+
+
+class FakeSTT:
+    name = "fake-stt"
+
+    def __init__(self, fail=False):
+        self.fail, self.calls = fail, []
+
+    async def transcribe(self, audio, *, file_name, content_type, language_code, keyterms=None):
+        self.calls.append((file_name, language_code))
+        await asyncio.sleep(0.002)
+        if self.fail:
+            raise RuntimeError("down")
+        return SimpleNamespace(text="ok")
+
+
+def _fake_tts(fail=False, seen=None):
+    async def synth(text, lang):
+        if seen is not None:
+            seen.append((text, lang))
+        await asyncio.sleep(0.002)
+        if fail:
+            raise RuntimeError("down")
+        return b"audio"
+
+    return synth
+
+
+@pytest.fixture
+def lat_data(tmp_path):
+    data = tmp_path / "data"
+    (data / "samples").mkdir(parents=True)
+    (data / "audio").mkdir()
+    (data / "samples" / "printed.jpg").write_bytes(b"jpeg")
+    manifest = {}
+    for i, (lang, text) in enumerate(
+        [("en", "Thank you. Goodbye."), ("hi", "धन्यवाद"), ("en", "Hello there, this is Nadi."), ("hi", "नमस्ते नादी"),
+         ("en", "Take {name} now"), ("en", "x" * 40), ("hi", "शुभ दिन नादी यहाँ है")] * 3
+    ):  # fmt: skip
+        key = f"{i:016x}"
+        manifest[key] = {"lang": lang, "text": text}
+        (data / "audio" / f"{key}.mp3").write_bytes(b"mp3")
+    (data / "audio" / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return data
+
+
+def _printed_response():
+    return json.loads((ROOT / "data" / "samples" / "fixtures" / "printed.json").read_text(encoding="utf-8"))["response"]
+
+
+def test_latency_returns_n_ok_failed_and_percentiles_per_stage(ref, lat_data):
+    providers = SimpleNamespace(vision=FakeVision(_printed_response()), stt=FakeSTT())
+    seen = []
+    result = asyncio.run(
+        eval_script.run_latency(providers, ref, [10.0, 30.0, 20.0], 1, tts_synth=_fake_tts(seen=seen), data_dir=lat_data)
+    )
+    assert set(result.stages) == {"vision", "stt", "llm", "tts"}
+    vision, stt, llm, tts = (result.stages[k] for k in ("vision", "stt", "llm", "tts"))
+    assert (vision.n, vision.ok, vision.failed) == (1, 1, 0)
+    assert stt.n == stt.ok == eval_script.STT_CAP and stt.failed == 0
+    assert (llm.n, llm.ok, llm.failed) == (4, 3, 1)
+    assert eval_script.percentile(llm.durations_ms, 50) == 20.0
+    assert tts.n == tts.ok == eval_script.TTS_CAP
+    assert all("{" not in text for text, _lang in seen)
+    assert all(d > 0 for d in vision.durations_ms + stt.durations_ms + tts.durations_ms)
+    assert result.live_extraction is not None and result.live_extraction.source_kinds == ["live"]
+
+
+def test_latency_picks_english_and_hindi_clips_with_the_language_code(ref, lat_data):
+    providers = SimpleNamespace(vision=FakeVision(_printed_response()), stt=FakeSTT())
+    asyncio.run(eval_script.run_latency(providers, ref, [], 0, tts_synth=_fake_tts(), data_dir=lat_data))
+    assert {code for _name, code in providers.stt.calls} == {"en-IN", "hi-IN"}
+
+
+def test_a_provider_that_raises_is_a_failed_row_and_never_crashes_the_run(ref, lat_data):
+    providers = SimpleNamespace(vision=FakeVision(fail=True), stt=FakeSTT(fail=True))
+    result = asyncio.run(
+        eval_script.run_latency(providers, ref, [], 0, tts_synth=_fake_tts(fail=True), data_dir=lat_data)
+    )
+    for name in ("vision", "stt", "tts"):
+        stat = result.stages[name]
+        assert stat.n > 0 and stat.ok == 0 and stat.failed == stat.n
+    assert result.live_extraction is None
+    section = eval_script.latency_section(result)
+    assert section.ok  # a failed live call is a failed row, never an exit code by itself
+
+
+def test_no_photos_is_said_plainly(ref, lat_data):
+    (lat_data / "samples" / "printed.jpg").unlink()
+    providers = SimpleNamespace(vision=FakeVision(), stt=FakeSTT())
+    result = asyncio.run(eval_script.run_latency(providers, ref, [], 0, tts_synth=_fake_tts(), data_dir=lat_data))
+    assert result.stages["vision"].n == 0 and providers.vision.calls == 0
+    assert "not measured: no sample photos on this machine" in "\n".join(eval_script.latency_section(result).lines)
+
+
+def test_the_latency_table_names_synthetic_speech_and_the_small_n_rule(ref, lat_data):
+    providers = SimpleNamespace(vision=FakeVision(_printed_response()), stt=FakeSTT())
+    result = asyncio.run(eval_script.run_latency(providers, ref, [5.0], 0, tts_synth=_fake_tts(), data_dir=lat_data))
+    text = "\n".join(eval_script.latency_section(result).lines)
+    assert "| stage | n | ok | failed | p50 ms | p95 ms |" in text
+    assert "synthetic speech, not a human voice" in text
+    assert "p95 is the slowest call" in text
+    assert "Live photo accuracy" in text
+
+
+def test_a_key_in_the_environment_without_live_never_builds_a_provider(monkeypatch, tmp_path):
+    monkeypatch.setenv("SARVAM_API_KEY", DUMMY_KEY)
+
+    def boom(*args, **kwargs):
+        raise AssertionError("a provider was built without --live")
+
+    monkeypatch.setattr(eval_script, "build_providers", boom)
+    monkeypatch.setattr(eval_script, "make_tts_synth", boom)
+    assert eval_script.main(["--skip-tests", "--write", str(tmp_path / "r.md")]) == 0
+
+
+def test_the_report_and_the_written_file_never_carry_the_key(monkeypatch, tmp_path, capsys, fb_entries):
+    monkeypatch.setenv("SARVAM_API_KEY", DUMMY_KEY)
+    target = tmp_path / "live.md"
+    llm = FakeLLM(_by_text(fb_entries, _model_answer))
+    monkeypatch.setattr(
+        eval_script, "build_providers",
+        lambda settings, bus: SimpleNamespace(vision=FakeVision(_printed_response()), stt=FakeSTT(), llm=llm),
+    )  # fmt: skip
+    monkeypatch.setattr(eval_script, "make_tts_synth", lambda settings, voice: _fake_tts())
+    assert eval_script.main(["--live", "--skip-tests", "--write", str(target)]) == 0
+    printed = capsys.readouterr().out
+    assert DUMMY_KEY not in printed and DUMMY_KEY not in target.read_text(encoding="utf-8")
+
+
+def test_live_with_a_key_and_fakes_prints_six_headed_sections(monkeypatch, tmp_path, capsys, fb_entries):
+    monkeypatch.setenv("SARVAM_API_KEY", DUMMY_KEY)
+    llm = FakeLLM(_by_text(fb_entries, _model_answer))
+    monkeypatch.setattr(
+        eval_script, "build_providers",
+        lambda settings, bus: SimpleNamespace(vision=FakeVision(_printed_response()), stt=FakeSTT(), llm=llm),
+    )  # fmt: skip
+    monkeypatch.setattr(eval_script, "make_tts_synth", lambda settings, voice: _fake_tts())
+    target = tmp_path / "live.md"
+    assert eval_script.main(["--live", "--skip-tests", "--write", str(target)]) == 0
+    printed = capsys.readouterr().out
+    heads = [line for line in printed.splitlines() if line.startswith("## EVAL-")]
+    assert len(heads) == 6
+    assert "## EVAL-02 intents (LLM fallback)" in heads and "## EVAL-04 latency (live path)" in heads
+    assert "synthetic speech, not a human voice" in printed
+    assert "n=19 correct=19" in printed
+    assert target.read_text(encoding="utf-8").splitlines()[1] == "mode: live"
