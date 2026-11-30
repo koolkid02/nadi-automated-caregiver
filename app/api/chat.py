@@ -1032,6 +1032,8 @@ async def _setup_voice(call_id: int, request: Request, timing: dict[str, float])
             await rx._voice(request, out.say)
             return {**out.model_dump(), "heard": heard, "voice": "ok"}
         new, turn, may_ask_llm = apply_text(old, heard, session, ctx)
+        # The meaning only (yes, unclear, time:HH:MM...), the same label the call log stores; never the words.
+        log.info("setup-voice read step=%s intent=%s unclear=%d", old.step, _meaning_label(old, new), new.unclear)
         if may_ask_llm and state.providers.llm.live:
             proposal = await _propose_meal_time(request, heard, old, patient, ctx)
             if proposal is not None:

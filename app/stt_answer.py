@@ -45,9 +45,15 @@ def script_of(text: str) -> str:
     return "other"
 
 
-def log_transcript(route: str, sent: str, returned: str | None, text: str) -> None:
-    """One line per transcript. Never the key, never the audio; the words only under NADI_DEBUG_VOICE=1, 40 characters."""
-    line = f"stt {route} sent={sent} returned={returned} chars={len(text)} script={script_of(text)}"
+def log_transcript(route: str, sent: str, returned: str | None, text: str, audio_bytes: int = 0, mime: str = "") -> None:
+    """One line per transcript. Never the key, never the audio; the words only under NADI_DEBUG_VOICE=1, 40 characters.
+
+    `bytes` and `mime` say what the browser uploaded: a few hundred bytes is an empty recording, and a normal size with
+    chars=0 means Saaras accepted the clip and heard no words in it."""
+    line = (
+        f"stt {route} sent={sent} returned={returned} chars={len(text)} script={script_of(text)} "
+        f"bytes={audio_bytes} mime={mime.split(';', 1)[0].strip()}"
+    )
     if os.environ.get(DEBUG_ENV) == "1":
         line += f" head={text[:DEBUG_HEAD_CHARS]!r}"
     log.info(line)
@@ -79,5 +85,7 @@ async def transcribe_answer(
             audio, file_name=file_name, content_type=content_type, language_code=sent, keyterms=keyterms or None
         )
     if transcript is not None:
-        log_transcript(route, sent, getattr(transcript, "language_code", None), str(transcript.text or ""))
+        log_transcript(
+            route, sent, getattr(transcript, "language_code", None), str(transcript.text or ""), len(audio), content_type
+        )
     return transcript

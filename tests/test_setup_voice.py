@@ -608,5 +608,27 @@ def test_the_setup_route_logs_length_language_and_script_never_the_words(rx_open
     client, _stt, call_id, turn = at_agreement(rx_open, "Haan ji.")
     with caplog.at_level(logging.INFO, logger="nadi"):
         speak(client, call_id, turn["version"])
-    assert "stt setup-voice sent=unknown returned=unknown chars=8 script=latin" in caplog.text
+    assert "stt setup-voice sent=unknown returned=unknown chars=8 script=latin bytes=%d mime=audio/webm" % len(PAYLOAD) in caplog.text
+    assert "setup-voice read step=consent intent=yes unclear=0" in caplog.text
     assert "Haan" not in caplog.text
+
+
+BROWSER_AUDIO = {"audio": ("rec.webm", b"\x1aE\xdf\xa3" + b"opus-frames" * 300, "audio/webm")}  # what recorder.js uploads
+
+
+@pytest.mark.parametrize("said", ["haan.", "Haan.", "haan", "हाँ।"])
+def test_a_browser_recording_answered_haan_with_a_stop_moves_to_the_first_meal_question_not_setup_open(rx_open, said):
+    """The exact request recorder.js and call_overlay.js send (multipart `audio` as rec.webm, audio/webm, and the turn's
+    expected_version), a fake Saaras answering "haan." with its trailing full stop: the next question comes back."""
+    client, stt, call_id, turn = at_agreement(rx_open, said)
+    assert turn["say"][0]["phrase_id"] == "setup_open"
+    res = client.post(
+        f"/api/calls/{call_id}/setup-voice", files=BROWSER_AUDIO, data={"expected_version": str(turn["version"])}
+    )
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert out["voice"] == "ok" and out["heard"] == said
+    assert out["say"][0]["phrase_id"] == "setup_ask_breakfast"  # the first meal-time question, not setup_open again
+    assert out["version"] == turn["version"] + 1 and out["ended"] is False
+    assert all(o["id"].startswith("time:") for o in out["options"])
+    assert stt.calls[0]["size"] == len(BROWSER_AUDIO["audio"][1])  # the whole recording reached the speech-to-text

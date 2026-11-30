@@ -62,3 +62,12 @@ def test_the_recorder_ends_on_silence_and_never_uploads_a_short_or_mismatched_cl
     assert js.count("stopTracks(stream);\n    throw err;") == 2  # the pinned release-and-rethrow stays as it was
     voice = source(client, "/static/js/voice_io.js")
     assert "too_short" in voice
+
+
+def test_the_overlay_logs_the_size_of_what_it_uploads_and_never_a_word(client):
+    """An empty transcript counts as a quiet turn, so two of them pause listening: the console line says whether the clip
+    that was uploaded had any size (sizes and the mime type only)."""
+    js = source(client, "/static/js/call_overlay.js")
+    line = next(l for l in js.splitlines() if 'console.info("voice upload"' in l)
+    assert "recorded.blob.size" in line and "recorded.mimeType" in line and "recorded.durationMs" in line
+    assert "heard" not in line and "transcript" not in line

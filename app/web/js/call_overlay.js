@@ -434,6 +434,8 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
       const form = new FormData();
       form.append("audio", recorded.blob, "rec." + recorded.ext);
       form.append("expected_version", String(turn.version));
+      // Sizes only, never a word: a few hundred bytes would mean an empty recording (see the server's "stt ..." line).
+      console.info("voice upload", recorded.blob.size, "bytes", recorded.mimeType, recorded.durationMs, "ms");
       const res = await fetch(CALL_KINDS[current.kind].voice(call.id), { method: "POST", body: form });
       if (!res.ok) throw new Error("voice " + res.status);
       const next = await res.json();

@@ -102,7 +102,7 @@ def test_the_line_has_length_language_and_script_and_never_the_words_by_default(
     with caplog.at_level(logging.INFO, logger="nadi"):
         run(FakeSTT("Haan ji."), "en")
     line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("stt setup-voice"))
-    assert line == "stt setup-voice sent=unknown returned=hi-IN chars=8 script=latin"
+    assert line == "stt setup-voice sent=unknown returned=hi-IN chars=8 script=latin bytes=5 mime=audio/webm"
     assert "Haan" not in caplog.text
 
 
