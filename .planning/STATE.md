@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 03
 current_phase_name: Reminder Calls & Alerts
 status: verifying
-stopped_at: Completed 03.1-01-PLAN.md
-last_updated: "2026-11-29T20:10:16.205Z"
+stopped_at: Completed 03.1-02-PLAN.md
+last_updated: "2026-11-30T03:23:07.465Z"
 last_activity: 2026-11-29
 last_activity_desc: Phase 03 execution started
-state_head: 3fb8da213b7100cf91284a7da84b370bee4fe86a
+state_head: 6aa9af0ee3b70e8a2b620b55c6856726e641c221
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 37
-  completed_plans: 35
+  completed_plans: 36
   percent: 0
 ---
 
@@ -100,6 +100,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03 P06 | 1 session | 2 tasks | 4 files |
 | Phase 03 P08 | n/a | 3 tasks | 11 files |
 | Phase 03.1 P01 | n/a | 3 tasks | 9 files |
+| Phase 03.1 P02 | n/a | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -184,6 +185,7 @@ Recent decisions affecting current work:
 - [Phase 03]: 03-06: /reply and /reply-voice refuse non-test calls with 409 (WR-04 fixed); setup-reply no_speech is the unclear path
 - [Phase 03]: 03-08: dose-call Bulbul audio committed (tracked mp3s 206 -> 301); greeting 'Namaste {name}' stays browser-voice/caption only
 - [Phase 03.1]: Patient thread keeps only sender and doubt lines of the 02.1 chat; all else is fixed patient-voiced app_ templates; state reads never call live TTS
+- [Phase 03.1]: 03.1-02: call summaries are fixed templates rebuilt from the database, 'you took' only for outcome taken; summaries are not spoken
 
 ### Pending Todos
 
@@ -212,6 +214,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-29T20:10:15.890Z
-Stopped at: Completed 03.1-01-PLAN.md
+Last session: 2026-11-30T03:23:07.169Z
+Stopped at: Completed 03.1-02-PLAN.md
 Resume file: None
