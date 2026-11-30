@@ -64,7 +64,17 @@ from app.providers.base import ProviderUnavailable
 from app.providers.sarvam.client import SarvamError
 from app.refdata.loader import phrase
 from app.rx import store
-from app.rx.machine import MAX_MEDICINES, FinaliseError, InvalidInput, finalise_rows, new_session, start, typed_medicine
+from app.rx.machine import (
+    MAX_MEDICINES,
+    FinaliseError,
+    InvalidInput,
+    check_saveable,
+    finalise_rows,
+    new_session,
+    reask_incomplete,
+    start,
+    typed_medicine,
+)
 from app.rx.machine import view as machine_view
 from app.rx.model import Ctx, RxTurn, Session
 from app.rx.llm_fallback import LLM_TIMEOUT_SECONDS
@@ -174,9 +184,10 @@ def setup_turn(request: Request, conn: sqlite3.Connection, call: sqlite3.Row) ->
 async def place_setup_call(request: Request, rx_id: str) -> dict[str, Any]:
     """Place the setup call for a prescription with nothing left to ask: {placed, call_id, reason}.
 
-    Checks in order: a saved profile (409), call consent (no_consent), a setup call already open for this prescription
+    Checks in order: a saved profile (409), a plan that can be saved (incomplete: the dry run of the save, and the chat
+    asks the one question that is missing), call consent (no_consent), a setup call already open for this prescription
     (already), another call ringing or active (busy). Only then does it insert the calls row (kind setup, ringing) and
-    the setup_calls row, commit, and ring the simulated phone.
+    the setup_calls row, commit, and ring the simulated phone: the patient is never called for a plan that cannot be saved.
     """
     state = request.app.state
     conn = _open(request)
@@ -189,6 +200,13 @@ async def place_setup_call(request: Request, rx_id: str) -> dict[str, Any]:
         now = state.clock.now()
         expire_ringing(conn, state.bus, now)
         refused = {"placed": False, "call_id": None}
+        problem = check_saveable(session, rx.build_ctx(request, patient))
+        if problem is not None:
+            log.warning("setup call not placed, the schedule cannot be saved yet: %s", problem)
+            reopened = reask_incomplete(session, rx.build_ctx(request, patient))
+            if reopened is not None:
+                store.save_session(conn, rx_id, reopened[0], session.version, now.isoformat())
+            return {**refused, "reason": "incomplete"}
         if calls_stopped(conn) is not None:  # a stop the patient asked for on a dose or test call is in force: no setup call (D-P3)
             return {**refused, "reason": "calls_stopped"}
         if not patient["consent_calls"]:
@@ -462,7 +480,9 @@ def _require_chat(request: Request, rx_id: str) -> None:
 async def _after_turn(request: Request, turn: RxTurn, echo: str | None = None) -> dict[str, Any]:
     """The chat after a turn: when nothing is left to ask, Nadi places the setup call."""
     call = await place_setup_call(request, turn.prescription_id) if turn.status == "summary" else None
-    return _chat_response(request, turn.prescription_id, say=turn.say, call=call, echo=echo)
+    # An incomplete plan re-opens a question: the chat shows that question, not the empty summary turn.
+    say = None if call is not None and call["reason"] == "incomplete" else turn.say
+    return _chat_response(request, turn.prescription_id, say=say, call=call, echo=echo)
 
 
 @router.post("/api/chat/sample/{sample_id}")
@@ -804,7 +824,12 @@ def _apply_setup_step(
             rows = finalise_rows(session, ctx_with_meals(new, ctx))
             store.finalise(conn, rx_id, rows, now_iso)
         except (FinaliseError, store.RxStoreError) as exc:
-            log.warning("setup call could not save the schedule: %s", type(exc).__name__)
+            # A FinaliseError message names a brand and what is missing, never the patient.
+            log.warning(
+                "setup call could not save the schedule: %s: %s",
+                type(exc).__name__,
+                exc if isinstance(exc, FinaliseError) else "storage error",
+            )
             # Nothing was saved, so the stored state must not say "agreed" (the Setup card and the chat read it), and
             # the patient hears the failure line instead of an error.
             failed = new.model_copy(update={"outcome": None})

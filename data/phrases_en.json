@@ -89,6 +89,8 @@
   "chat_check": "I'm not sure about some of it, so I'll ask a few quick questions.",
   "chat_about": "About {name}:",
   "chat_medicine_n": "medicine {number}",
+  "chat_ask_when": "When do you take {name}?",
+  "chat_ask_days": "How many days should you take {name}?",
   "chat_all_clear": "Thank you, everything is clear.",
   "chat_calling": "Nadi is calling {patient} now to ask about meal times.",
   "chat_needs_consent": "{patient} has not said yes yet, so nothing is saved.",

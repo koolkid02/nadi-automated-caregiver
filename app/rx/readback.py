@@ -108,6 +108,42 @@ def localise(options: Iterable[Option], lang: str) -> list[OptionOut]:
     return [OptionOut(id=o.id, label=option_label(o.id, o.label, lang)) for o in options]
 
 
+# The chat never shows shorthand (1-0-1, BD, OD ...) as a button: it asks in plain words and each chip carries one of
+# the positional patterns (SOS for "only when needed"). Hindi labels are authored by Claude and not native-reviewed.
+CHAT_TIMING: tuple[tuple[str, dict[str, str]], ...] = (
+    ("1-0-0", {"en": "Morning", "hi": "सुबह"}),
+    ("0-1-0", {"en": "Afternoon", "hi": "दोपहर"}),
+    ("0-0-1", {"en": "Night", "hi": "रात"}),
+    ("1-0-1", {"en": "Morning and night", "hi": "सुबह और रात"}),
+    ("1-1-1", {"en": "3 times a day", "hi": "दिन में 3 बार"}),
+    ("SOS", {"en": "Only when needed", "hi": "सिर्फ़ ज़रूरत पड़ने पर"}),
+)
+# What a code read from the prescription is called by the chip that means the same (the read value is offered first).
+_CHAT_TIMING_OF = {"1-0-0": "1-0-0", "OD": "1-0-0", "0-1-0": "0-1-0", "0-0-1": "0-0-1", "HS": "0-0-1",
+                   "1-0-1": "1-0-1", "BD": "1-0-1", "1-1-1": "1-1-1", "TDS": "1-1-1", "SOS": "SOS"}  # fmt: skip
+CHAT_REMOVE_LABEL = {"en": "Remove this medicine", "hi": "इस दवा को हटाएं"}
+CHAT_DURATION: tuple[tuple[str, dict[str, str]], ...] = (
+    ("duration:5", {"en": "5 days", "hi": "5 दिन"}),
+    ("duration:7", {"en": "1 week", "hi": "1 हफ़्ता"}),
+    ("duration:30", {"en": "1 month", "hi": "1 महीना"}),
+    ("duration:ongoing", {"en": "Until the doctor says stop", "hi": "डॉक्टर के रोकने तक"}),
+)
+
+
+def chat_timing_options(lang: str, *, lead: str | None = None, removable: bool = False) -> list[OptionOut]:
+    """The plain-language timing chips; `lead` (a code read from the prescription) is listed first when a chip means it."""
+    chosen = _CHAT_TIMING_OF.get((lead or "").strip().upper())
+    rows = sorted(CHAT_TIMING, key=lambda row: row[0] != chosen)
+    out = [OptionOut(id=f"pattern:{code}", label=names.get(lang, names["en"])) for code, names in rows]
+    if removable:  # only a medicine that cannot be scheduled is offered for removal
+        out.append(OptionOut(id="remove", label=CHAT_REMOVE_LABEL.get(lang, CHAT_REMOVE_LABEL["en"])))
+    return out
+
+
+def chat_duration_options(lang: str) -> list[OptionOut]:
+    return [OptionOut(id=i, label=names.get(lang, names["en"])) for i, names in CHAT_DURATION]
+
+
 def _join_or(labels: Sequence[str], lang: str, ctx: Ctx) -> str:
     if len(labels) <= 1:
         return "".join(labels)

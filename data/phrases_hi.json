@@ -89,6 +89,8 @@
   "chat_check": "मुझे कुछ बातों पर पक्का भरोसा नहीं है, इसलिए मैं कुछ छोटे सवाल पूछूँगी।",
   "chat_about": "{name} के बारे में:",
   "chat_medicine_n": "दवा {number}",
+  "chat_ask_when": "{name} कब लेनी है?",
+  "chat_ask_days": "{name} कितने दिन लेनी है?",
   "chat_all_clear": "धन्यवाद, सब कुछ साफ़ है।",
   "chat_calling": "Nadi अभी {patient} को फ़ोन करके खाने के समय पूछ रही है।",
   "chat_needs_consent": "{patient} ने अभी हाँ नहीं कहा है, इसलिए कुछ सेव नहीं हुआ है।",

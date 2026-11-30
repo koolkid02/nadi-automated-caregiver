@@ -38,6 +38,8 @@ from app.rx.readback import (
     NOT_SCHEDULED_LINE,
     SOS_TIMES_LINE,
     ask,
+    chat_duration_options,
+    chat_timing_options,
     dates_line,
     display_brand,
     dose_groups,
@@ -73,6 +75,7 @@ __all__ = [
     "InvalidInput",
     "add_medicine",
     "apply_input",
+    "check_saveable",
     "edit_medicine",
     "finalise_rows",
     "is_locked",
@@ -81,6 +84,7 @@ __all__ = [
     "parse_ctx",
     "proposal_is_valid",
     "remove_medicine",
+    "reask_incomplete",
     "reopen",
     "start",
     "validate_edit",
@@ -400,6 +404,10 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool, read_back
         # A medicine the caregiver added and has not filled in yet: wait for the form (D-04).
         session.awaiting = Awaiting(kind="edit", medicine_id=med.id)
         return [line("ask_fill_in", lang, ctx)]
+    if med.unsupported_reason is not None and chat and med.unsupported_reason in CORRECTABLE_REASONS:
+        # The timing could not be read: the chat asks it in plain words (never 1-0-1 or BD). Remove is offered because
+        # a medicine whose timing is never given cannot be scheduled.
+        return _ask_when(session, med, ctx, reason="pattern_unreadable")
     if med.unsupported_reason is not None:
         # Nadi never schedules this (SCHED-05): keep it without reminders or remove it. "keep" is the id the
         # screen sends; the label says what it means. Only an unreadable pattern can be fixed, by picking
@@ -413,6 +421,8 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool, read_back
         doubt = doubts[0]
         if doubt.field == "brand" and not doubt.options:
             return _to_brand_free(session, med, ctx, reason="unmatched")
+        if chat and doubt.field == "pattern":
+            return _ask_when(session, med, ctx, reason=doubt.reason)
         lines: list[Say] = []
         if chat:
             if doubt.field != "brand":  # a brand question lists its own options by name
@@ -456,6 +466,55 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool, read_back
     return [said] if said is not None else []
 
 
+def _pattern_chips(session: Session, med: Medicine, ctx: Ctx, reason: str | None) -> list[OptionOut]:
+    """The plain-language timing chips for the chat. A barely legible read leads, so one tap keeps it."""
+    lead = facts(med, ctx).pattern.code if reason == "low_confidence" else None
+    return chat_timing_options(session.lang, lead=lead, removable=reason == "pattern_unreadable")
+
+
+def _ask_when(session: Session, med: Medicine, ctx: Ctx, *, reason: str) -> list[Say]:
+    """The chat's one plain timing question, "When do you take {name}?", with Morning / Afternoon / Night chips."""
+    session.cursor = med.id
+    session.awaiting = Awaiting(
+        kind="field", medicine_id=med.id, field="pattern", reason=reason, options=_pattern_chips(session, med, ctx, reason)
+    )
+    return [line("chat_ask_when", session.lang, ctx, name=_chat_name(session, med, ctx))]
+
+
+def _ask_days(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
+    """The chat's plain duration question for a plan that has none: 5 days / 1 week / 1 month / until the doctor says stop."""
+    session.cursor = med.id
+    session.awaiting = Awaiting(
+        kind="duration", medicine_id=med.id, field="duration_days", reason="duration_gap",
+        options=chat_duration_options(session.lang),
+    )  # fmt: skip
+    return [line("chat_ask_days", session.lang, ctx, name=_chat_name(session, med, ctx))]
+
+
+def _plan_gap(med: Medicine, ctx: Ctx) -> str | None:
+    """What stops a kept, scheduled medicine from being saved: "duration", "timing" or None (the _plan checks)."""
+    try:
+        _plan(med, ctx)
+    except FinaliseError:
+        return "duration" if facts(med, ctx).duration is None else "timing"
+    return None
+
+
+def _ask_gap(session: Session, ctx: Ctx) -> list[Say] | None:
+    """The first kept medicine whose plan could not be saved, asked as one plain question; None when every plan is whole.
+
+    The summary (and the setup call after it) must never be reached with a plan finalise_rows would refuse.
+    """
+    for med in sorted((m for m in session.medicines if m.status != "removed"), key=lambda m: m.position):
+        gap = _plan_gap(med, ctx)
+        if gap is None:
+            continue
+        med.status = "pending"  # asked again, then confirmed again by the answer
+        med.confirmed_via = None
+        return _ask_days(session, med, ctx) if gap == "duration" else _ask_when(session, med, ctx, reason="timing_gap")
+    return None
+
+
 def _to_brand_free(session: Session, med: Medicine, ctx: Ctx, *, reason: str) -> list[Say]:
     """The name is not on Nadi's list (or the caregiver said none of the suggestions): keep it as written or remove it."""
     session.cursor = med.id
@@ -487,6 +546,10 @@ def _advance(session: Session, ctx: Ctx) -> list[Say]:
     for med in session.medicines:
         if med.status == "pending":
             return _prompt(session, med, ctx, first=True)
+    if session.mode == "chat":
+        gap = _ask_gap(session, ctx)
+        if gap is not None:
+            return gap
     session.cursor = None
     session.awaiting = Awaiting(kind="summary")
     lines: list[Say] = []
@@ -663,11 +726,22 @@ def _start_change(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
 
 
 def _ask_new_value(session: Session, med: Medicine, field: str, ctx: Ctx) -> list[Say]:
+    if field == "pattern" and session.mode == "chat":
+        return _ask_when_change(session, med, ctx)
     options = localise(_change_options(med, field, ctx), session.lang)
     session.awaiting = Awaiting(
         kind="field", medicine_id=med.id, field=field, reason="caregiver_change", options=options
     )
     return [ask(field, options, session.lang, ctx)]
+
+
+def _ask_when_change(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
+    """A wish to change the timing in the chat: the same plain question, a pending edit like any other change."""
+    session.awaiting = Awaiting(
+        kind="field", medicine_id=med.id, field="pattern", reason="caregiver_change",
+        options=chat_timing_options(session.lang),
+    )  # fmt: skip
+    return [line("chat_ask_when", session.lang, ctx, name=_chat_name(session, med, ctx))]
 
 
 def _ask_remove(session: Session, med: Medicine, ctx: Ctx) -> list[Say]:
@@ -863,6 +937,8 @@ def _on_choice(s: Session, inp: Input, ctx: Ctx) -> list[Say]:
     source = f"caregiver_{inp.source}"
 
     if aw.kind == "field":
+        if choice == "remove" and aw.reason == "pattern_unreadable":
+            return _remove(s, med, ctx)
         if choice == NONE_OF_THESE.id:
             return _to_brand_free(s, med, ctx, reason="caregiver_change" if aw.reason == "caregiver_change" else "none_of_these")
         if aw.reason == "caregiver_change":
@@ -943,10 +1019,14 @@ def _current_lines(s: Session, ctx: Ctx) -> list[Say]:
         return [] if s.mode == "chat" else [line("rx_summary", s.lang, ctx)]
     med = _med(s, aw.medicine_id)
     chat = s.mode == "chat"
+    if aw.kind == "field" and chat and aw.field == "pattern":
+        return [line("chat_ask_when", s.lang, ctx, name=_chat_name(s, med, ctx))]
     if aw.kind == "field":
         assert aw.field is not None
         asked = ask(aw.field, aw.options, s.lang, ctx)
         return [_chat_about(s, med, ctx), asked] if chat and aw.field != "brand" else [asked]
+    if aw.kind == "duration" and aw.reason == "duration_gap":
+        return [line("chat_ask_days", s.lang, ctx, name=_chat_name(s, med, ctx))]
     if aw.kind == "duration":
         asked = line("ask_duration", s.lang, ctx)
         return [_chat_about(s, med, ctx), asked] if chat else [asked]
@@ -973,6 +1053,8 @@ def _awaiting_options(s: Session, med: Medicine, ctx: Ctx) -> list[OptionOut]:
     """
     aw = s.awaiting
     lang = s.lang
+    if aw.kind == "field" and aw.field == "pattern" and s.mode == "chat":
+        return _pattern_chips(s, med, ctx, aw.reason) if aw.reason != "caregiver_change" else chat_timing_options(lang)
     if aw.kind == "field":
         assert aw.field is not None
         if aw.reason == "caregiver_change":
@@ -981,6 +1063,8 @@ def _awaiting_options(s: Session, med: Medicine, ctx: Ctx) -> list[OptionOut]:
             if doubt.field == aw.field:
                 return localise(doubt.options, lang)
         return list(aw.options)  # the doubt is gone: leave the labels as they are rather than guess
+    if aw.kind == "duration" and aw.reason == "duration_gap":
+        return chat_duration_options(lang)
     if aw.kind == "duration":
         return localise(duration_options(med, ctx), lang)
     if aw.kind == "change_field":
@@ -1267,6 +1351,24 @@ def remove_medicine(session: Session, medicine_id: str, ctx: Ctx) -> tuple[Sessi
 
 def _iso(day: Any) -> str | None:
     return day.isoformat() if day is not None else None
+
+
+def check_saveable(session: Session, ctx: Ctx) -> str | None:
+    """The dry run of finalise_rows: why the schedule cannot be saved yet (a brand and a reason, never a patient), or None."""
+    try:
+        finalise_rows(session, ctx)
+    except FinaliseError as exc:
+        return str(exc)
+    return None
+
+
+def reask_incomplete(session: Session, ctx: Ctx) -> tuple[Session, RxTurn] | None:
+    """Re-open the chat at the first question that stands between this plan and a saved schedule; None if nothing can be asked."""
+    s = session.model_copy(deep=True)
+    say = _advance(s, ctx)
+    if s.awaiting.kind == "summary":
+        return None
+    return s, _turn(s, ctx, say)
 
 
 def finalise_rows(session: Session, ctx: Ctx) -> list[dict[str, Any]]:
