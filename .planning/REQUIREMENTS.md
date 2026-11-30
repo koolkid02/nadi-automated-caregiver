@@ -104,10 +104,10 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 ### Evaluation & Ship
 
-- [ ] **EVAL-01**: `scripts/eval.py` reports per-field extraction accuracy on the 3 sample prescriptions, before and after voice confirmation
-- [ ] **EVAL-02**: `scripts/eval.py` reports intent accuracy on 30 labelled utterances, deterministic and LLM fallback separately, with n stated
-- [ ] **EVAL-03**: Schedule tests and a drug-matcher negative set (sound-alike and subset names) pass in the eval run
-- [ ] **EVAL-04**: `scripts/eval.py` reports per-stage latency (p50/p95) on the live path
+- [x] **EVAL-01**: `scripts/eval.py` reports per-field extraction accuracy on the 3 sample prescriptions, before and after voice confirmation
+- [x] **EVAL-02**: `scripts/eval.py` reports intent accuracy on 30 labelled utterances, deterministic and LLM fallback separately, with n stated
+- [x] **EVAL-03**: Schedule tests and a drug-matcher negative set (sound-alike and subset names) pass in the eval run
+- [x] **EVAL-04**: `scripts/eval.py` reports per-stage latency (p50/p95) on the live path
 - [ ] **EVAL-05**: README is written, and a claims table maps every deck claim to the code or test that proves it
 
 ## v2 Requirements
@@ -243,10 +243,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-03 | Phase 03.1 | Complete |
 | UI-04 | Phase 03.1 | Complete |
 | UI-05 | Phase 03.1 | Complete |
-| EVAL-01 | Phase 4 | Pending |
-| EVAL-02 | Phase 4 | Pending |
-| EVAL-03 | Phase 4 | Pending |
-| EVAL-04 | Phase 4 | Pending |
+| EVAL-01 | Phase 4 | Complete |
+| EVAL-02 | Phase 4 | Complete |
+| EVAL-03 | Phase 4 | Complete |
+| EVAL-04 | Phase 4 | Complete |
 | EVAL-05 | Phase 4 | Pending |
 
 **Coverage:**

@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 03
-current_phase_name: Reminder Calls & Alerts
-status: verifying
-stopped_at: Completed 03.1-03-PLAN.md
-last_updated: "2026-11-30T04:09:48.120Z"
-last_activity: 2026-11-29
-last_activity_desc: Phase 03 execution started
-state_head: 46497e8ff542633bbdd343ee761888eb500510c7
+current_phase: 04
+current_phase_name: Ship
+status: executing
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-11-30T05:20:49.500Z"
+last_activity: 2026-11-30
+last_activity_desc: Phase 04 execution started
+state_head: f3a9b65b806cd4241a293a6b51d4141be9112623
 progress:
   total_phases: 6
   completed_phases: 0
-  total_plans: 37
-  completed_plans: 37
+  total_plans: 39
+  completed_plans: 38
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** Photo → voice confirmation → schedule. A caregiver photographs an Indian prescription, Nadi reads each medicine back aloud in Hindi or English, the caregiver confirms or corrects by voice, and a correct schedule comes out.
-**Current focus:** Phase 03 — Reminder Calls & Alerts
+**Current focus:** Phase 04 — Ship
 
 ## Current Position
 
-Phase: 03 (Reminder Calls & Alerts) — EXECUTING
-Plan: 8 of 8
-Status: Phase complete — ready for verification
-Last activity: 2026-11-29 — Phase 03 execution started
+Phase: 04 (Ship) — EXECUTING
+Plan: 2 of 2
+Status: Ready to execute
+Last activity: 2026-11-30 — Phase 04 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -102,6 +102,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03.1 P01 | n/a | 3 tasks | 9 files |
 | Phase 03.1 P02 | n/a | 3 tasks | 12 files |
 | Phase 03.1 P03 | n/a | 3 tasks | 14 files |
+| Phase 04 P01 | 45min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -188,6 +189,7 @@ Recent decisions affecting current work:
 - [Phase 03.1]: Patient thread keeps only sender and doubt lines of the 02.1 chat; all else is fixed patient-voiced app_ templates; state reads never call live TTS
 - [Phase 03.1]: 03.1-02: call summaries are fixed templates rebuilt from the database, 'you took' only for outcome taken; summaries are not spoken
 - [Phase 03.1]: Plan 03: ask answers go warning-first, then fixed intents (no key) or a scrubbed, token-capped, checked model reply, else the fixed line; SYSTEM_RULES avoids the word 'patient' so the scrubbed plan block is not refused
+- [Phase 04]: Eval truth written from SAMPLE_SCRIPTS.md before any score; comparison rules fixed instead of truth
 
 ### Pending Todos
 
@@ -216,6 +218,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-30T04:09:47.814Z
-Stopped at: Completed 03.1-03-PLAN.md
+Last session: 2026-11-30T05:20:48.994Z
+Stopped at: Completed 04-01-PLAN.md
 Resume file: None
