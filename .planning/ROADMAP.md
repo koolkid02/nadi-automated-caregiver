@@ -194,12 +194,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. A claims table maps every deck claim to the code or test that proves it, and any claim without proof is dropped from the deck
   4. A fresh clone from GitHub with no `.env` runs `docker compose up --build` and the full demo path works end to end: sample prescription, voice confirmation, welcome call, dose call, Ask Nadi and caregiver adherence
 **Workflow**: `/gsd-plan-phase 4 --skip-research --skip-verify`; interactive mode; fixes found after Phase 3 go through `/gsd-quick`. Deck and video are outside GSD.
-**Plans**: 1/2 plans executed in 2 waves (30 Nov, no research, no plan check; about 2 hours of execution before the 2 PM IST freeze; the one live-key step is the final checkpoint of 04-02)
+**Plans**: 2/2 plans executed in 2 waves (30 Nov, no research, no plan check; about 2 hours of execution before the 2 PM IST freeze; the one live-key step is the final checkpoint of 04-02)
 **Wave 1**
 - [x] 04-01-PLAN.md — Eval: `scripts/eval.py` (tracer: deterministic intents; then extraction before/after, matcher negatives, schedule tests; then the live LLM-fallback and p50/p95 sections built and tested with fakes) and the committed no-key `data/eval/RESULTS.md` (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 04-02-PLAN.md — Ship: README, claims table (CLAIMS.md), complete `.env.example`, secret scan of repo and history, fresh-clone smoke extended to the patient app and the eval, then one developer checkpoint for the live eval run (wave 2)
+- [x] 04-02-PLAN.md — Ship: README, claims table (CLAIMS.md), complete `.env.example`, secret scan of repo and history, fresh-clone smoke extended to the patient app and the eval, then one developer checkpoint for the live eval run (wave 2)
 
 ## Progress
 
@@ -212,6 +212,6 @@ Phases execute in numeric order: 1 → 2 → 2.1 → 3 → 4
 | 2. Setup Flow | 13/13 | In Progress | - |
 | 2.1. Chat + Call Setup (INSERTED) | 7/7 | In Progress | - |
 | 3. Reminder Calls & Alerts | 7/7 | In Progress | - |
-| 4. Ship | 1/2 | In Progress | - |
+| 4. Ship | 2/2 | In Progress | - |
 
 **Coverage:** 63/63 v1 requirements mapped (see REQUIREMENTS.md Traceability)

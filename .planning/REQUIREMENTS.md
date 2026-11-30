@@ -11,7 +11,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 
 - [x] **INFRA-01**: A judge can run `docker compose up` on a fresh clone with no `.env` and the app opens at `localhost:8000` in demo mode
 - [x] **INFRA-02**: User sees a mode badge showing which capabilities (vision, speech-to-text, text-to-speech, LLM) are live and which are demo
-- [ ] **INFRA-03**: `.env.example` and README list every environment variable; no secret is ever committed
+- [x] **INFRA-03**: `.env.example` and README list every environment variable; no secret is ever committed
 - [x] **INFRA-04**: Patients, schedules and adherence survive a container restart (SQLite on a Docker volume), and no dose call fires twice
 - [x] **INFRA-05**: Demo user can press "time travel" to jump to the next dose slot, and the real scheduler runs that slot
 
@@ -108,7 +108,7 @@ Requirements for the hackathon submission (code freeze 30 Nov 2026, 2 PM IST). E
 - [x] **EVAL-02**: `scripts/eval.py` reports intent accuracy on 30 labelled utterances, deterministic and LLM fallback separately, with n stated
 - [x] **EVAL-03**: Schedule tests and a drug-matcher negative set (sound-alike and subset names) pass in the eval run
 - [x] **EVAL-04**: `scripts/eval.py` reports per-stage latency (p50/p95) on the live path
-- [ ] **EVAL-05**: README is written, and a claims table maps every deck claim to the code or test that proves it
+- [x] **EVAL-05**: README is written, and a claims table maps every deck claim to the code or test that proves it
 
 ## v2 Requirements
 
@@ -176,7 +176,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | INFRA-01 | Phase 1 | Complete |
 | INFRA-02 | Phase 1 | Complete |
-| INFRA-03 | Phase 4 | Pending |
+| INFRA-03 | Phase 4 | Complete |
 | INFRA-04 | Phase 3 | Complete |
 | INFRA-05 | Phase 1 | Complete |
 | PROF-01 | Phase 1 | Complete |
@@ -247,7 +247,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EVAL-02 | Phase 4 | Complete |
 | EVAL-03 | Phase 4 | Complete |
 | EVAL-04 | Phase 4 | Complete |
-| EVAL-05 | Phase 4 | Pending |
+| EVAL-05 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 64 total

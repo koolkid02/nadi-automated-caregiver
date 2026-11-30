@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 04
 current_phase_name: Ship
-status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-11-30T05:20:49.500Z"
+status: verifying
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-11-30T06:36:13.580Z"
 last_activity: 2026-11-30
 last_activity_desc: Phase 04 execution started
-state_head: f3a9b65b806cd4241a293a6b51d4141be9112623
+state_head: 0eabd2593e200990d0087998b094b58f42e89037
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 39
-  completed_plans: 38
+  completed_plans: 39
   percent: 0
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 Phase: 04 (Ship) — EXECUTING
 Plan: 2 of 2
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-11-30 — Phase 04 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -103,6 +103,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 03.1 P02 | n/a | 3 tasks | 12 files |
 | Phase 03.1 P03 | n/a | 3 tasks | 14 files |
 | Phase 04 P01 | 45min | 3 tasks | 6 files |
+| Phase 04 P02 | 2 sessions | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -190,6 +191,7 @@ Recent decisions affecting current work:
 - [Phase 03.1]: 03.1-02: call summaries are fixed templates rebuilt from the database, 'you took' only for outcome taken; summaries are not spoken
 - [Phase 03.1]: Plan 03: ask answers go warning-first, then fixed intents (no key) or a scrubbed, token-capped, checked model reply, else the fixed line; SYSTEM_RULES avoids the word 'patient' so the scrubbed plan block is not refused
 - [Phase 04]: Eval truth written from SAMPLE_SCRIPTS.md before any score; comparison rules fixed instead of truth
+- [Phase 04]: CLAIMS C-23 carries live latency with n; vision accuracy stays not-claimed (n=0)
 
 ### Pending Todos
 
@@ -218,6 +220,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-30T05:20:48.994Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-11-30T06:36:13.025Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
