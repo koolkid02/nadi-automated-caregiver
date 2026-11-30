@@ -104,9 +104,13 @@ export function mountChat(el) {
     box.disabled = value;
   }
 
-  async function conflict(res) {
+  // A 409 is a stale chat, a call in progress, or (on typed medicines) a missing profile: the server's own sentence says
+  // which, so the typed route shows it instead of the stale-chat line.
+  async function conflict(res, showDetail) {
     const problem = await res.json().catch(() => null);
-    say(problem && problem.detail === WAIT_FOR_CALL ? WAIT_FOR_CALL : "This chat is out of date. Showing the latest.");
+    const detail = problem && typeof problem.detail === "string" ? problem.detail : null;
+    if (detail === WAIT_FOR_CALL || (showDetail && detail)) say(detail);
+    else say("This chat is out of date. Showing the latest.");
     await refresh();
   }
 
@@ -155,7 +159,7 @@ export function mountChat(el) {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (res.status === 409) {
-        await conflict(res);
+        await conflict(res, url === TYPED_URL);
         return;
       }
       if (res.status === 422) {
