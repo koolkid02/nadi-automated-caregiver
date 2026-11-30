@@ -171,7 +171,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. The setup call and every dose call ring as a full-screen WhatsApp-style incoming call in the same app; after a call, a one-line summary bubble appears in the chat
   4. After the schedule is saved, the chat shows a short plan summary, and the patient can ask questions; Nadi answers only within the saved plan (strongly prompted LLM with checks, fixed fallback line otherwise; no key: fixed answers)
   5. Large text and buttons, works at 375 px; the caregiver dashboard stays a separate page
-**Plans:** 2/3 plans executed in 3 waves (sequential: every plan after 01 extends the patient screen the one before built)
+**Plans:** 3/3 plans executed in 3 waves (sequential: every plan after 01 extends the patient screen the one before built)
 
 **Wave 1**
 - [x] 03.1-01-PLAN.md — Tracer: /app opens with Nadi's greeting by name; sample or camera photo; doubts as big taps; each Nadi bubble spoken; the setup call as a full-screen incoming call (wave 1)
@@ -180,7 +180,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] 03.1-02-PLAN.md — Dose calls on the same full-screen call, one-line call summaries, plan summary and invite, collapsed Demo menu (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 03.1-03-PLAN.md — Questions scoped to the saved plan: warning words first, no-key intents, checked model answers, chips, typed and spoken (wave 3)
+- [x] 03.1-03-PLAN.md — Questions scoped to the saved plan: warning words first, no-key intents, checked model answers, chips, typed and spoken (wave 3)
 
 ### Phase 4: Ship
 **Goal**: A judge can clone the public repo, run it with no keys, and check every claim in the deck against a number or test the code produces, all before the 2 PM IST code freeze on 30 Nov
