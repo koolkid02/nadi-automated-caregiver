@@ -51,7 +51,13 @@ class NullLLM:
     live = False
 
     async def classify_json(
-        self, *, system: str, text: str, schema: dict[str, Any], redact: Sequence[str] = ()
+        self,
+        *,
+        system: str,
+        text: str,
+        schema: dict[str, Any],
+        redact: Sequence[str] = (),
+        max_tokens: int | None = None,
     ) -> dict[str, Any]:
         raise ProviderUnavailable("LLM is off in this build")
 

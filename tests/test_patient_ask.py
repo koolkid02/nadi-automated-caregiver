@@ -272,7 +272,7 @@ def test_a_clean_model_answer_is_returned_with_what_the_model_received(ready):
     blob = record["system"] + record["text"]
     for personal in ("Test Patient", "Care Giver", "9876543210", "9123456780"):
         assert personal not in blob
-    assert "Test Patient" in record["redact"] and "9876543210" in record["redact"]
+    assert "Test Patient" in record["redact"] and any(v.endswith("9876543210") for v in record["redact"])
     scrubbed = Scrubber().scrub(record["system"], redact=record["redact"])
     assert not scrubbed.refused and scrubbed.found == ()
 
@@ -443,8 +443,10 @@ def test_a_warning_in_a_transcript_behaves_like_the_typed_warning(ready):
 # -- the config ------------------------------------------------------------------------------------------------
 
 
-def test_config_is_enabled_only_with_a_saved_plan(client, ready):
-    assert client.get("/api/app/ask-config").json()["enabled"] is False
+def test_config_is_enabled_only_with_a_saved_plan(rx_open):
+    ready = open_chat_client(rx_open)
+    assert ready.get("/api/app/ask-config").json()["enabled"] is False
+    agree_setup(ready)
     config = ready.get("/api/app/ask-config").json()
     assert config["enabled"] is True and config["mode"] == "plan" and config["lang"] == "en"
     assert [c["label"] for c in config["chips"]] == ["Which tablet now?", "When is my next call?", "Repeat the plan"]

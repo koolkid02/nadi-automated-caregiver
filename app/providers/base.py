@@ -56,9 +56,18 @@ class LLMProvider(Protocol):
     live: bool
 
     async def classify_json(
-        self, *, system: str, text: str, schema: dict[str, Any], redact: Sequence[str] = ()
+        self,
+        *,
+        system: str,
+        text: str,
+        schema: dict[str, Any],
+        redact: Sequence[str] = (),
+        max_tokens: int | None = None,
     ) -> dict[str, Any]:
-        """Classify `text` into `schema`. `redact` lists strings (names, phone numbers) that must never leave the app."""
+        """Classify `text` into `schema`. `redact` lists strings (names, phone numbers) that must never leave the app.
+
+        `max_tokens` is an optional cap on the reply length; None keeps the adapter's own default.
+        """
         ...
 
 

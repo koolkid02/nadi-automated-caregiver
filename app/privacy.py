@@ -197,9 +197,17 @@ class ScrubbedLLM:
         self.live = inner.live
 
     async def classify_json(
-        self, *, system: str, text: str, schema: dict[str, Any], redact: Sequence[str] = ()
+        self,
+        *,
+        system: str,
+        text: str,
+        schema: dict[str, Any],
+        redact: Sequence[str] = (),
+        max_tokens: int | None = None,
     ) -> dict[str, Any]:
         result = self._scrubber.scrub(text, redact=redact)
         if result.refused:
             raise ProviderUnavailable("refused: digits remain after scrubbing")
-        return await self.inner.classify_json(system=system, text=result.text, schema=schema)
+        if max_tokens is None:  # an inner provider without the keyword keeps working for every existing caller
+            return await self.inner.classify_json(system=system, text=result.text, schema=schema)
+        return await self.inner.classify_json(system=system, text=result.text, schema=schema, max_tokens=max_tokens)

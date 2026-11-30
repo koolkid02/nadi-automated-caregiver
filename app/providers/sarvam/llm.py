@@ -24,14 +24,20 @@ class SarvamLLM(_SarvamBase):
     live = True
 
     async def classify_json(
-        self, *, system: str, text: str, schema: dict[str, Any], redact: Sequence[str] = ()
+        self,
+        *,
+        system: str,
+        text: str,
+        schema: dict[str, Any],
+        redact: Sequence[str] = (),
+        max_tokens: int | None = None,
     ) -> dict[str, Any]:
         # `redact` is the ScrubbedLLM's business; this adapter only ever receives already-scrubbed text.
         body = {
             "model": MODEL,
             "temperature": TEMPERATURE,
             "reasoning_effort": None,  # thinking off: lower latency, and no reasoning tokens eating max_tokens
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": MAX_TOKENS if max_tokens is None else min(max_tokens, MAX_TOKENS),
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": text},
