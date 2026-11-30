@@ -375,9 +375,14 @@ def _unsupported_options(med: Medicine, lang: str) -> list[OptionOut]:
 
 def _chat_name(session: Session, med: Medicine, ctx: Ctx) -> str:
     """How the chat names a medicine whose name may be in doubt: never a doubtful brand or strength as fact."""
-    doubts = {d.field for d in medicine_doubts(med, ctx)} if med.status == "pending" else set()
+    found = medicine_doubts(med, ctx) if med.status == "pending" else []
+    doubts = {d.field for d in found}
     if "brand" in doubts:
-        return fill(phrase(ctx.ref, session.lang, "chat_medicine_n"), number=med.position)
+        # A name that was read but is not on the list is shown as read (it is kept as written); only a name with
+        # suggestions to choose from, or none read at all, is "medicine N" until it is settled.
+        unmatched = any(d.field == "brand" and not d.options for d in found)
+        written = text_of(med.fields["brand"].value) if unmatched else ""
+        return written or fill(phrase(ctx.ref, session.lang, "chat_medicine_n"), number=med.position)
     name = display_brand(med, ctx, omit_strength="strength" in doubts)
     return name or fill(phrase(ctx.ref, session.lang, "chat_medicine_n"), number=med.position)
 
@@ -420,6 +425,9 @@ def _prompt(session: Session, med: Medicine, ctx: Ctx, *, first: bool, read_back
     if doubts:
         doubt = doubts[0]
         if doubt.field == "brand" and not doubt.options:
+            if chat and text_of(med.fields["brand"].value):
+                # A readable name that is not on the list is kept as written, with no keep/remove question.
+                return _keep_unmatched(session, med, ctx, "caregiver_auto", None)
             return _to_brand_free(session, med, ctx, reason="unmatched")
         if chat and doubt.field == "pattern":
             return _ask_when(session, med, ctx, reason=doubt.reason)
@@ -525,6 +533,8 @@ def _to_brand_free(session: Session, med: Medicine, ctx: Ctx, *, reason: str) ->
         reason=reason,
         options=_options(["keep", "remove"], session.lang),
     )
+    if session.mode == "chat" and not text_of(med.fields["brand"].value):
+        return [line("chat_ask_name", session.lang, ctx, number=med.position)]  # nothing was read: ask the name once
     return [*_chat_written(session, med, ctx), *_unmatched_lines(session, ctx)]
 
 
@@ -1033,6 +1043,8 @@ def _current_lines(s: Session, ctx: Ctx) -> list[Say]:
     if aw.kind == "change_field":
         return [line("ask_change_what", s.lang, ctx)]
     if aw.kind == "brand_free":
+        if s.mode == "chat" and not text_of(med.fields["brand"].value):
+            return [line("chat_ask_name", s.lang, ctx, number=med.position)]
         return [*_chat_written(s, med, ctx), *_unmatched_lines(s, ctx)]
     if aw.kind == "remove_confirm":
         return [line("rx_remove_ask", s.lang, ctx, name=_title(med, ctx))]

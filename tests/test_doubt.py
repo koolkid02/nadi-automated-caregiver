@@ -205,9 +205,8 @@ def test_low_confidence_form_that_agrees_with_the_row_is_not_asked(run):
     assert only(run("Dolo 650", "650", form="tablet", conf={"form": 0.4}), "form") is None
 
 
-def test_missing_form_with_nothing_matched_is_asked(run):
-    d = only(run("Glucomet 500", form=None), "form")
-    assert d.reason == "missing" and d.options == FORM_CHOICES
+def test_missing_form_is_never_asked_it_is_defaulted(run):
+    assert only(run("Glucomet 500", form=None), "form") is None
 
 
 # ---- pattern -------------------------------------------------------------------------------

@@ -89,6 +89,7 @@
   "chat_check": "मुझे कुछ बातों पर पक्का भरोसा नहीं है, इसलिए मैं कुछ छोटे सवाल पूछूँगी।",
   "chat_about": "{name} के बारे में:",
   "chat_medicine_n": "दवा {number}",
+  "chat_ask_name": "दवा {number} का नाम क्या है?",
   "chat_ask_when": "{name} कब लेनी है?",
   "chat_ask_days": "{name} कितने दिन लेनी है?",
   "chat_all_clear": "धन्यवाद, सब कुछ साफ़ है।",

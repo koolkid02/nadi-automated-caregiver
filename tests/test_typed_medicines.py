@@ -116,7 +116,7 @@ DOUBTS = [
     ("Dolo 650 OD 5 days", [("m1", "dose_count")]),  # OD does not say how many tablets
     ("Ascoril LS syrup 2 tsp TDS", [("m1", "confirm")]),  # Nadi will not schedule a syrup
     ("Vitamin D weekly", [("m1", "confirm")]),  # weekly is not scheduled: kept without reminders or removed, nothing more to ask
-    ("Zorbex 1-0-1 5 days", [("m1", "brand_free"), ("m1", "form")]),  # an unlisted name is never guessed: kept as written, then its form is asked
+    ("Zorbex 1-0-1 5 days", []),  # an unlisted but readable name is kept as written without a question; its form defaults to tablet
     ("Dolo 650 BD 5 days, Pan 40 OD before food 14 days", [("m1", "dose_count"), ("m2", "brand"), ("m2", "dose_count")]),
 ]
 
@@ -216,3 +216,17 @@ def test_typed_py_is_pure_and_bounded():
     assert [m for m in modules if m.startswith(("app.db", "app.api", "app.providers"))] == []
     assert not [m for m in modules if m in ("datetime", "time", "requests", "httpx", "sqlite3")]
     assert MAX_TYPED_CHARS == 1000
+
+
+def test_an_unlisted_readable_name_is_kept_as_written_without_a_question_and_the_form_defaults_to_tablet(ctx):
+    session, turn = session_of("Zorbex 1-0-1 5 days", ctx)
+    said = {s.phrase_id for s in turn.say}
+    assert not {"rb_unmatched", "ask_unmatched_next", "ask_form"} & said
+    med = session.medicines[0]
+    assert text_of_brand(med).lower().startswith("zorbex") and med.matched_family is None
+    assert med.fields["form"].value == "tablet"
+    assert all("medicine 1" not in s.text for s in turn.say)
+
+
+def text_of_brand(med):
+    return str(med.fields["brand"].value)

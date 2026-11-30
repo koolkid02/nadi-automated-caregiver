@@ -156,12 +156,13 @@ def refresh(med: Medicine, ctx: Ctx) -> None:
             med.fields["strength"] = FieldState(
                 value=match.rows[0].strength, confidence=None, source=SOURCE_MATCH, original=strength.original
             )
-        form = med.fields["form"]
-        row_forms = {row.form.strip().lower() for row in match.rows}
-        if len(row_forms) == 1 and text_of(form.value) == "" and not form.by_caregiver:
-            med.fields["form"] = FieldState(
-                value=next(iter(row_forms)), confidence=None, source=SOURCE_MATCH, original=form.original
-            )
+    form = med.fields["form"]
+    if not form.by_caregiver and (text_of(form.value) == "" or form.source == SOURCE_MATCH):
+        # Never ask tablet or capsule: use the form drugs.csv lists for the matched medicine, else tablet. A default
+        # filled here is re-derived on every refresh, so choosing another brand never keeps the old brand's form.
+        row_forms = {row.form.strip().lower() for row in match.rows} if match.tier == "exact" else set()
+        default = "tablet" if not row_forms or "tablet" in row_forms else sorted(row_forms)[0]
+        med.fields["form"] = FieldState(value=default, confidence=None, source=SOURCE_MATCH, original=form.original)
 
     parsed = parse_pattern(text_of(med.fields["pattern"].value), ctx.ref.shorthand)
     med.is_sos = parsed.status == "sos"

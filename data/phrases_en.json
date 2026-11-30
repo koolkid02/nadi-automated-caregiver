@@ -89,6 +89,7 @@
   "chat_check": "I'm not sure about some of it, so I'll ask a few quick questions.",
   "chat_about": "About {name}:",
   "chat_medicine_n": "medicine {number}",
+  "chat_ask_name": "What is the name of medicine {number}?",
   "chat_ask_when": "When do you take {name}?",
   "chat_ask_days": "How many days should you take {name}?",
   "chat_all_clear": "Thank you, everything is clear.",

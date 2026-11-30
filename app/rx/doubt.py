@@ -170,7 +170,7 @@ def _strength_doubt(values: Mapping[str, Any], conf: float | None, match: Match,
 def _form_doubt(values: Mapping[str, Any], conf: float | None, match: Match) -> Doubt | None:
     form = _text(values.get("form")).casefold()
     if not form:
-        return Doubt("form", "missing", FORM_CHOICES) if match.tier != "exact" else None
+        return None  # a missing form is defaulted (drugs.csv form, else tablet), never asked
     if match.tier == "exact" and _low(conf):
         known = {match.drug.form.casefold()} if match.drug else {row.form.casefold() for row in match.rows}
         if form not in known:
