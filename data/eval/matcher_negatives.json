@@ -1,9 +1,1 @@
-{
-  "_meta": {
-    "source": "copied from tests/test_matcher.py (NOT_ON_THE_LIST, GENERIC_NAMES) as it stands",
-    "purpose": "Names that are not on the drug list: the matcher must return tier none with no candidate for each, so Nadi never guesses a medicine. Reused by EVAL-03."
-  },
-  "brands_not_on_the_list": ["Zyrtec", "Lipitor", "Tylenol", "Glucophage", "Norvasc", "Crestor", "Synthroid", "Panadol", "Brufen", "Voveran", "Disprin", "Sinarest", "Liv 52", "Volini", "Xyz"],
-  "generic_names": ["telmisartan", "metformin", "amlodipine", "paracetamol", "atorvastatin", "pantoprazole"],
-  "never_exact": ["Dulo 650"]
-}
+{"_meta": {"source": "copied from tests/test_matcher.py (NOT_ON_THE_LIST, GENERIC_NAMES) as it stands; common generics and brands became rows of drugs.csv, so only unlisted names remain here", "purpose": "Names that are not on the drug list: the matcher must return tier none with no candidate for each, so Nadi never guesses a medicine. Reused by EVAL-03."}, "brands_not_on_the_list": ["Zyrtec", "Nimulid", "Tylenol", "Glucophage", "Dolopar", "Gelusil", "Synthroid", "Panadol", "Benadryl", "Cheston Cold", "Vicks Action", "Sinarest", "Liv 52", "Volini", "Xyz"], "generic_names": ["ramipril", "nifedipine", "warfarin", "rifampicin", "enalapril", "tamsulosin"], "never_exact": ["Dulo 650"]}

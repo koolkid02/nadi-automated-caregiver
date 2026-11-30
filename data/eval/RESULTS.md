@@ -1,6 +1,6 @@
 # Nadi eval results
 mode: no-key (deterministic checks only; live sections not run)
-date: 2026-11-30 10:47 IST
+date: 2026-11-30 11:22 IST
 
 ## EVAL-01 extraction accuracy before and after confirmation
 
@@ -47,7 +47,7 @@ brands not on the list: 15/15 come back tier none with no candidate
 generic names: 6/6 come back tier none with no candidate
 misspelling never matched exactly (Dulo 650): 1/1
 sound-alike pairs in data/sound_alike.csv reported from both sides: 16/16 (8 pairs)
-tests/test_matcher.py: passed 97, failed 0, 0.1 s
+tests/test_matcher.py: passed 104, failed 0, 0.1 s
 
 ## EVAL-04 latency (live path)
 

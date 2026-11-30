@@ -31,7 +31,7 @@ def _script_brands():
 def test_drugs_csv_has_the_right_columns_and_at_least_the_phase_one_rows():
     fields, rows = _csv("drugs.csv")
     assert fields == DRUG_COLUMNS
-    assert 45 <= len(rows) <= 80
+    assert 45 <= len(rows) <= 300
     for row in rows:
         assert row["brand"] and row["generic_ingredients"] and row["source"]
         assert row["sensitivity"] in {"none", "sensitive"}

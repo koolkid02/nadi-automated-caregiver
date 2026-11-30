@@ -509,6 +509,8 @@ def _scan_off_plan_drugs(tokens: list[str], facts: PlanFacts, ref: ReferenceData
         if drug.brand.casefold() in on_plan:
             continue
         head = [w for w in _words(drug.brand) if not _is_number(w) and w not in _IGNORABLE]
+        if head and set(head) <= plan_generics:
+            continue  # a generic-name row (Pantoprazole 40) of an ingredient the plan already holds is not off the plan
         if head and tuple(head) not in plan_heads and _has_run(tokens, head):
             return True
         generic = {w for w in re.findall(r"[a-z]+", drug.generic_ingredients.casefold()) if len(w) >= 4 and w not in _UNITS}

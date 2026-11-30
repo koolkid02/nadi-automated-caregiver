@@ -83,10 +83,12 @@ def test_ingredient_names_splits_a_fixed_dose_combination():
 # ---- the closed world: variants, sound-alikes, negatives ------------------------------------
 
 NOT_ON_THE_LIST = [
-    "Zyrtec", "Lipitor", "Tylenol", "Glucophage", "Norvasc", "Crestor", "Synthroid",
-    "Panadol", "Brufen", "Voveran", "Disprin", "Sinarest", "Liv 52", "Volini", "Xyz",
+    "Zyrtec", "Nimulid", "Tylenol", "Glucophage", "Dolopar", "Gelusil", "Synthroid",
+    "Panadol", "Benadryl", "Cheston Cold", "Vicks Action", "Sinarest", "Liv 52", "Volini", "Xyz",
 ]  # fmt: skip
-GENERIC_NAMES = ["telmisartan", "metformin", "amlodipine", "paracetamol", "atorvastatin", "pantoprazole"]
+# Generic names that are NOT rows of drugs.csv. The common generics (paracetamol, metformin, ...) have rows of their own now.
+GENERIC_NAMES = ["ramipril", "nifedipine", "warfarin", "rifampicin", "enalapril", "tamsulosin"]
+LISTED_GENERICS = ["telmisartan", "metformin", "amlodipine", "paracetamol", "atorvastatin", "pantoprazole", "cetirizine"]
 
 
 @pytest.mark.parametrize("text", NOT_ON_THE_LIST)
@@ -100,6 +102,12 @@ def test_a_brand_not_on_the_list_is_never_exact(matcher, text):
 def test_negative_set_is_never_auto_resolved_to_a_row(matcher, text):
     m = matcher.match(text + " 10")
     assert m.tier != "exact" and m.drug is None
+
+
+@pytest.mark.parametrize("text", LISTED_GENERICS)
+def test_a_listed_generic_name_is_its_own_exact_row(matcher, text):
+    m = matcher.match(text)
+    assert m.tier == "exact" and m.family == text
 
 
 @pytest.mark.parametrize("text", GENERIC_NAMES)
