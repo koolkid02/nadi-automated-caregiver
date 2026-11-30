@@ -11,7 +11,7 @@ const START_STAGES = ["empty", "agreed"]; // where a new prescription can be sen
 const UPLOAD_URL = "/api/chat/upload";
 const POLL_MS = 2500; // the photo is read in the background: ask every 2-3 s
 const WORKING_LABEL = "Reading your prescription…";
-const SPEAKABLE_KINDS = ["text"];
+const SPEAKABLE_KINDS = ["text", "plan", "invite"];
 
 function node(tag, className, text) {
   const n = document.createElement(tag);
@@ -120,7 +120,16 @@ export function mountPatientApp() {
   // ---- the thread ---------------------------------------------------------
 
   function bubble(message) {
-    const row = node("div", "pa-msg " + (message.who === "nadi" ? "pa-msg--nadi" : "pa-msg--me"));
+    if (message.kind === "summary") {
+      // What a call recorded: one quiet line in the middle, never read aloud (the call was).
+      const line = node("div", "pa-msg pa-msg--summary");
+      const words = node("p", "pa-text", message.text);
+      if (message.lang) words.lang = message.lang;
+      line.append(words);
+      return line;
+    }
+    const plan = message.kind === "plan" ? " pa-msg--plan" : "";
+    const row = node("div", "pa-msg " + (message.who === "nadi" ? "pa-msg--nadi" : "pa-msg--me") + plan);
     const text = node("p", "pa-text", message.text);
     if (message.lang) text.lang = message.lang;
     row.append(text);

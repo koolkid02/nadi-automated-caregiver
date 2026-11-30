@@ -19,6 +19,15 @@ const CALL_KINDS = {
     voice: (id) => "/api/calls/" + id + "/setup-voice",
     own: ["agreed", "not_now", "setup_failed"],
   },
+  dose: {
+    subtitle: {
+      en: "Nadi is calling about your medicines",
+      hi: "Nadi आपकी दवाइयों के बारे में फ़ोन कर रही है",
+    },
+    reply: (id) => "/api/calls/" + id + "/dose-reply",
+    voice: (id) => "/api/calls/" + id + "/dose-voice",
+    own: ["taken", "not_yet", "not_eaten", "warning", "stopped"],
+  },
 };
 
 const LABELS = {

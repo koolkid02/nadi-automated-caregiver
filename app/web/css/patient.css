@@ -65,6 +65,22 @@ body.pa-body {
   border-top-right-radius: 4px;
 }
 
+.pa-msg--plan {
+  font-size: 22px;
+  border-left: 4px solid var(--accent);
+}
+
+/* What a call recorded: one quiet line in the middle of the thread. */
+.pa-msg--summary {
+  align-self: center;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 20px;
+  text-align: center;
+  max-width: 94%;
+}
+
 .pa-photo {
   display: block;
   max-width: 220px;

@@ -57,7 +57,7 @@ def test_patient_js_sends_a_camera_photo_and_polls_the_reading(client):
 def test_patient_js_speaks_each_nadi_bubble_after_the_first_tap(client):
     js = source(client, "/static/js/patient.js")
     assert "unlockAudio" in js and "pa-hear" in js
-    assert 'const SPEAKABLE_KINDS = ["text"];' in js
+    assert 'const SPEAKABLE_KINDS = ["text", "plan", "invite"];' in js
     assert "capture: true" in js and "once: true" in js  # nothing is spoken before the first tap anywhere
 
 
@@ -125,3 +125,33 @@ def test_patient_css_styles_the_incoming_call(client):
     assert "min-height: 72px" in block(css, ".pa-call-btn")
     assert "min-height: 64px" in block(css, ".pa-call-opt")
     assert "prefers-reduced-motion" in css
+
+
+# -- dose calls, summary and plan bubbles (plan 03.1-02) -------------------------------------------------
+
+
+def test_call_overlay_rings_dose_calls_on_the_same_screen(client):
+    js = source(client, "/static/js/call_overlay.js")
+    assert '"/dose-reply"' in js and '"/dose-voice"' in js
+    assert "Nadi is calling about your medicines" in js
+    own = js[js.index("dose: {") :]
+    own = own[own.index("own:") : own.index("]", own.index("own:"))]
+    for outcome in ("taken", "not_yet", "not_eaten", "warning", "stopped"):
+        assert '"' + outcome + '"' in own, outcome
+
+
+def test_patient_js_draws_summary_plan_and_invite_bubbles(client):
+    js = source(client, "/static/js/patient.js")
+    assert "pa-msg--summary" in js and "pa-msg--plan" in js
+    line = 'const SPEAKABLE_KINDS = ["text", "plan", "invite"];'
+    assert line in js
+    assert "summary" not in line
+    for prop in INJECTION:
+        assert prop not in js
+
+
+def test_patient_css_styles_summary_and_plan_bubbles(client):
+    css = source(client, "/static/css/patient.css")
+    assert "font-size: 20px" in block(css, ".pa-msg--summary")
+    assert "text-align: center" in block(css, ".pa-msg--summary")
+    assert "border-left: 4px solid var(--accent)" in block(css, ".pa-msg--plan")
