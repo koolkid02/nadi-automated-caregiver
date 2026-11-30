@@ -5,6 +5,7 @@ Mirror of app/calls/setup.py. Every line is a fixed template from data/phrases_{
 patient hears. The Hindi tap labels and lines are authored by Claude and not native-reviewed.
 """
 
+import re
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
@@ -213,23 +214,133 @@ def _later(spoken: list[str], ref: ReferenceData) -> bool:
     return _has(spoken, _intent_phrases(ref, "not_yet")) or _has(spoken, list(ref.lexicon.get("later", ())))
 
 
-def dose_meaning(text: str, ref: ReferenceData) -> str:
-    """taken, not_yet or unclear. Only a plain "taken" is taken (CALL-10, threat T-03-07).
+# -- natural-speech reading (fix(quick-natural)) ---------------------------------------------------------------------
+#
+# People answer "I had my medicines. I'm feeling better.", not a bare "taken". A reply is read by signal phrases plus a veto
+# list: filler words that are neither never block a meaning, but a veto word (a negation, a "later", a hedge, a doubt, a
+# question) means the reply is never a yes. A veto gives not_yet (not_eaten) or unclear, never taken (eaten) (CALL-10, T-03-07).
 
-    Empty is unclear. Any not_yet phrase, any lexicon "later" phrase or any negation word ("no", "nahi", "not") is not_yet:
-    a plain no has clearly not taken it, and a re-call is the safe, recoverable result. Taken needs every word to sit
-    inside a matched taken phrase or be a courtesy word. "ok", "theek hai", "haan lekin", "okay wait" and noise are
-    unclear and are asked again.
+
+def _norm_set(words: tuple[str, ...]) -> frozenset[str]:
+    return frozenset(normalise(word) for word in words)
+
+
+# "not sure", "don't remember", "pata nahi": the patient does not know. Checked before the negation words, which these hold.
+_UNSURE_PHRASES = (
+    "not sure", "not certain", "do not remember", "dont remember", "can not remember", "do not know", "dont know", "dunno",
+    "no idea", "pata nahi", "pata nahin", "nahi pata", "yaad nahi", "yaad nahin", "पता नहीं", "नहीं पता", "याद नहीं",
+)
+# Words that make a reply "not yet" (a negation, a later, a plan, a skip or a miss); the lexicon's negation words and the
+# not_yet / later phrases of the intents and lexicon are added at run time.
+_NOT_YET_WORDS = _norm_set(
+    (
+        "not", "nahi", "nahin", "nhi", "नहीं", "नही", "yet", "later", "will", "ll", "shall", "gonna", "soon", "after",
+        "afterwards", "abhi", "अभी", "baad", "बाद", "forgot", "forget", "forgotten", "bhool", "bhul", "bhoola", "bhooli", "भूल",
+        "भूला", "भूली", "skip", "skipped", "skipping", "never",
+    )
+)
+_NOT_YET_PHRASES = ("going to", "about to")
+# Hedges and questions: neither a yes nor a no, so unclear and asked again.
+_HEDGE_WORDS = _norm_set(
+    (
+        "but", "however", "except", "unless", "lekin", "magar", "par", "लेकिन", "मगर", "पर", "wait", "hold", "hang", "maybe",
+        "perhaps", "shayad", "शायद", "ruko", "ruk", "rukiye", "thehro", "रुको", "रुक", "रुकिए", "ठहरो",
+    )
+)
+_QUESTION_OPENERS = ("did i", "have i", "should i", "do i", "am i", "kya maine", "kya main", "क्या मैंने", "क्या मैं")
+
+# A taken-signal: "took", "taken", "le li", "kha liya", "dawai le li", "I did" (a plain yes is read below).
+_TAKEN_PHRASES = (
+    "took", "taken", "have taken", "i did", "yes i did", "done", "had them",
+    "le li", "le liya", "le lia", "le liye", "kha li", "kha liya", "kha lia", "dawai li", "dawa li", "dawai le li",
+    "ले ली", "ले लीं", "ले लिया", "खा ली", "खा लीं", "खा लिया", "दवाई ले ली", "दवा ले ली",
+)
+# "had my medicines", "had the tablets", "had all of my pills", "had the dose".
+_MEDICINE_NOUNS = _norm_set(
+    (
+        "medicine", "medicines", "medication", "medications", "tablet", "tablets", "pill", "pills", "capsule", "capsules",
+        "dose", "doses", "meds", "dawai", "dawa", "dawaiyan", "dawayein", "दवा", "दवाई", "दवाइयां", "गोली", "गोलियां", "them", "it",
+    )
+)
+_MEAL_NOUNS = _norm_set(
+    (
+        "breakfast", "lunch", "dinner", "supper", "meal", "meals", "food", "tiffin", "nashta", "nasta", "naashta", "khana",
+        "खाना", "नाश्ता", "it",
+    )
+)
+_DETERMINERS = _norm_set(
+    ("my", "the", "all", "both", "these", "those", "your", "our", "a", "an", "one", "two", "three", "some", "of", "just", "already", "mine")
+)
+# Yes words that stand for "I took them" when the question was "did you take your medicines?". "ok", "theek hai", "sure" and a
+# bare "ji" are acknowledgements, not an answer, so they never make Taken; "you can" and "please do" are not an answer either.
+_PLAIN_YES_WORDS = _norm_set(
+    (
+        "yes", "yeah", "yep", "yup", "haan", "haa", "han", "ha", "hanji", "haanji", "हाँ", "हां", "हा", "हांजी", "यस", "येस",
+        "bilkul", "बिलकुल", "बिल्कुल", "zaroor", "zarur", "jarur", "ज़रूर", "जरूर",
+    )
+)
+# Meal signals: "I ate", "just ate", "already had", "finished", "khana kha liya", "kha chuka", "ho gaya".
+_EATEN_PHRASES = (
+    "ate", "eaten", "i ate", "just ate", "already ate", "already had", "just had", "finished", "had it", "i have eaten",
+    "kha liya", "kha li", "kha lia", "khana kha liya", "kha chuka", "kha chuki", "kar liya", "ho gaya", "nashta kar liya",
+    "खा लिया", "खा ली", "खाना खा लिया", "खा चुका", "खा चुकी", "कर लिया", "हो गया", "नाश्ता कर लिया",
+)
+
+
+def _flat(text: str) -> list[str]:
+    """Normalised words with the inner dots and dashes split off: "haan-ji" is two words, "medicines." is "medicines"."""
+    return [word for token in _tokens(text or "") for word in re.split(r"[-./]+", token) if word]
+
+
+def _veto(flat: list[str], ref: ReferenceData) -> str | None:
+    """not_yet when a negation, "later", a plan or a miss was said; unclear for a doubt, a hedge or a question; else None.
+
+    A doubt ("not sure", "pata nahi") is checked first because it holds a negation word. Everything else in the reply
+    (filler, "I'm feeling better", a medicine name) is ignored.
     """
-    spoken = _tokens(text or "")
-    if not spoken:
+    if _has(flat, list(_UNSURE_PHRASES)):
         return "unclear"
-    if _later(spoken, ref) or set(spoken) & set(ref.lexicon.get("negation", ())):
+    negation = {normalise(word) for word in ref.lexicon.get("negation", ())}
+    if _later(flat, ref) or set(flat) & (_NOT_YET_WORDS | negation) or _has(flat, list(_NOT_YET_PHRASES)):
         return "not_yet"
-    covered: set[int] = set()
-    for start, end in _runs(spoken, _intent_phrases(ref, "taken")):
-        covered.update(range(start, end))
-    if covered and all(i in covered or word in _COURTESY for i, word in enumerate(spoken)):
+    if set(flat) & _HEDGE_WORDS or _has(flat, list(_QUESTION_OPENERS)):
+        return "unclear"
+    return None
+
+
+def _had(flat: list[str], nouns: frozenset[str]) -> bool:
+    """"had" followed, past up to four determiners, by one of `nouns` ("had my medicines", "had all of the pills")."""
+    for i, word in enumerate(flat):
+        if word != "had":
+            continue
+        j = i + 1
+        while j < len(flat) and j <= i + 4 and flat[j] in _DETERMINERS:
+            j += 1
+        if j < len(flat) and flat[j] in nouns:
+            return True
+    return False
+
+
+def _plain_yes(flat: list[str], ref: ReferenceData) -> bool:
+    """A yes-signal, no hedge (yes_reading) and at least one real yes word: "yes", "haan ji bilkul", never a bare "ok"."""
+    return says_yes(flat, ref.lexicon, ref.intents) and bool(set(flat) & _PLAIN_YES_WORDS)
+
+
+def dose_meaning(text: str, ref: ReferenceData) -> str:
+    """taken, not_yet or unclear: a taken-signal and no veto word is taken (CALL-10, threat T-03-07).
+
+    Taken-signals: "took", "taken", "had my medicines/tablets/pills/dose", "had them", "I did", "le li", "kha liya", a plain
+    yes. Veto words give not_yet or unclear and never taken: "not", "nahi", "haven't", "yet", "later", "will", "going to",
+    "after", "abhi", "baad", "forgot", "skip", "but", "lekin", "not sure", "pata nahi". Words that are neither (filler,
+    "I'm feeling better") never block. Empty, "ok", "theek hai", noise and a question are unclear and asked again.
+    """
+    flat = _flat(text)
+    if not flat:
+        return "unclear"
+    veto = _veto(flat, ref)
+    if veto:
+        return veto
+    if _has(flat, list(_TAKEN_PHRASES) + _intent_phrases(ref, "taken")) or _had(flat, _MEDICINE_NOUNS) or _plain_yes(flat, ref):
         return "taken"
     return "unclear"
 
@@ -259,25 +370,26 @@ def wants_stop(text: str, ref: ReferenceData) -> bool:
 
 
 def meal_meaning(text: str, ref: ReferenceData) -> str:
-    """eaten, not_eaten or unclear at the meal question (D-P5). The same whitelist technique as dose_meaning.
+    """eaten, not_eaten or unclear at the meal question (D-P5): the same signal-and-veto reading as dose_meaning.
 
-    Any not_eaten phrase, lexicon "later" phrase or negation word is not_eaten (a plain no has not eaten: a call-back is the
-    safe result). Eaten needs every word to sit inside a matched eaten phrase or be a courtesy word, or a yes-signal and no
-    hedge word (yes_reading: "ok", "theek hai", "yes, you can"). "haan lekin", "le li" (a medicine word), noise and empty are
-    unclear and are asked once more. Nothing here records a dose.
+    Eaten-signals: "I had my dinner/lunch/breakfast", "I ate", "just ate", "already had", "finished", "khana kha liya",
+    "kha liya", a plain yes, or any yes-signal and no hedge word (yes_reading: "ok", "theek hai", "yes, you can"). A veto word
+    ("not", "nahi", "yet", "later", "will", "after", "abhi", "baad", "forgot", "skip") gives not_eaten (a call-back is the safe
+    result); a hedge or doubt ("haan lekin", "okay wait", "not sure") is unclear. "le li" (a medicine word), noise and empty
+    are unclear and are asked once more. Nothing here records a dose.
     """
-    spoken = _tokens(text or "")
-    if not spoken:
+    flat = _flat(text)
+    if not flat:
         return "unclear"
-    if _has(spoken, _intent_phrases(ref, "not_eaten")) or _later(spoken, ref) or set(spoken) & set(ref.lexicon.get("negation", ())):
+    veto = _veto(flat, ref)
+    if veto == "unclear":
+        return "unclear"
+    if veto == "not_yet" or _has(flat, _intent_phrases(ref, "not_eaten")):
         return "not_eaten"
-    covered: set[int] = set()
-    for start, end in _runs(spoken, _intent_phrases(ref, "eaten")):
-        covered.update(range(start, end))
-    if covered and all(i in covered or word in _COURTESY for i, word in enumerate(spoken)):
+    if _has(flat, list(_EATEN_PHRASES) + _intent_phrases(ref, "eaten")) or _had(flat, _MEAL_NOUNS):
         return "eaten"
     # A yes-signal and no hedge ("Yes, you can. Haan.", "ok", "theek hai"): a wrong answer here is harmless. Never for "taken".
-    if says_yes(spoken, ref.lexicon, ref.intents):
+    if says_yes(flat, ref.lexicon, ref.intents):
         return "eaten"
     return "unclear"
 
