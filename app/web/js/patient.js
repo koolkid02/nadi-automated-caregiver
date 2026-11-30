@@ -5,6 +5,7 @@
 import { onEvent, onReconnect } from "./sse.js";
 import { unlockAudio, speak, stopSpeaking } from "./voice_io.js";
 import { mountCallOverlay } from "./call_overlay.js";
+import { mountDemoMenu } from "./patient_demo.js";
 
 const REFRESH_EVENTS = ["setup.changed", "call.ended", "schedule.changed", "calls.reset"];
 const START_STAGES = ["empty", "agreed"]; // where a new prescription can be sent
@@ -446,6 +447,7 @@ export function mountPatientApp() {
 
   // The setup call rings full screen on top of the thread; when it closes the thread shows how it ended.
   mountCallOverlay(document.getElementById("pa-overlay"), { onRing: silence, onCallEnded: refresh });
+  mountDemoMenu(document.getElementById("pa-header"), { onChange: refresh });
 
   for (const type of REFRESH_EVENTS) onEvent(type, refresh);
   onReconnect(refresh);

@@ -155,3 +155,35 @@ def test_patient_css_styles_summary_and_plan_bubbles(client):
     assert "font-size: 20px" in block(css, ".pa-msg--summary")
     assert "text-align: center" in block(css, ".pa-msg--summary")
     assert "border-left: 4px solid var(--accent)" in block(css, ".pa-msg--plan")
+
+
+# -- the Demo menu (plan 03.1-02, D-08) ------------------------------------------------------------------
+
+
+def test_patient_demo_js_is_text_only_and_uses_the_demo_routes(client):
+    js = source(client, "/static/js/patient_demo.js")
+    for prop in INJECTION:
+        assert prop not in js
+    assert "export function mountDemoMenu" in js
+    for route in ("/api/demo/time-travel", "/api/demo/reset", "/api/clock", "/api/capabilities"):
+        assert route in js, route
+    assert "clock.changed" in js
+    assert "aria-expanded" in js and "aria-controls" in js
+    assert "panel.hidden = true" in js
+    assert "Really reset?" in js
+    assert "For judges: these controls move the app clock to show the reminders. They are not part of the product." in js
+    for href in ('"/setup"', '"/dashboard"', '"/phone"'):
+        assert href in js, href
+    assert "header.js" not in js
+
+
+def test_patient_js_mounts_the_demo_menu(client):
+    js = source(client, "/static/js/patient.js")
+    assert "mountDemoMenu(" in js and "./patient_demo.js" in js
+
+
+def test_patient_css_styles_the_demo_menu(client):
+    css = source(client, "/static/css/patient.css")
+    for selector in (".pa-demo-toggle", ".pa-demo-panel", ".pa-toast"):
+        assert selector + " {" in css, selector
+    assert "dashed" in block(css, ".pa-demo-panel")
