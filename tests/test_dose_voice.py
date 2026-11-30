@@ -72,6 +72,7 @@ NOT_YET = [
 UNCLEAR = [
     "ok", "okay", "theek hai", "haan lekin", "okay wait", "yes maybe", "hmm", "", "   ", "repeat", "which one",
     "thank you", "ji", "ठीक है", "what", "hello", "kaun si", "ok ji",
+    "Yes, you can. Haan.", "you can go ahead", "sure, please do", "haan ji bilkul", "हाँ जी ज़रूर",  # fix(quick-yes): "Taken" stays strict
 ]
 
 

@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from app.calls.spoken_time import MEAL_WINDOWS, parse_meal_time
 from app.calls.turns import OptionOut, Say
+from app.calls.yes_reading import says_yes
 from app.rx.machine import InvalidInput, view
 from app.rx.model import Ctx, Medicine, Session
 from app.rx.readback import display_brand, join_and, line, sentence
@@ -356,30 +357,6 @@ def _plain_refusal(spoken: list[str]) -> bool:
     return bool(words & _REFUSAL_WORDS) and words <= (_REFUSAL_WORDS | _REFUSAL_COURTESY)
 
 
-# A yes is plain only when every word is a yes word (from the lexicon and the intents) or a courtesy word: "haan",
-# "haan ji", "theek hai", "yes please". "okay wait", "haan lekin", "yes maybe" and "haan haan ruko" hold a word that is
-# neither, so they are unclear: a yes at the plan question saves the schedule and deletes the photo (WR-01, D-09).
-# A greeting in front of the yes is only a greeting ("Hello, haan.", "हेलो, हाँ।"): on its own it is not a yes, the parser
-# has to read a yes word first.
-_YES_COURTESY = frozenset(
-    {
-        "hai", "है", "ho", "please", "pls", "sir", "madam",
-        "hello", "hallo", "hullo", "हेलो", "हैलो", "हलो", "namaste", "namaskar", "नमस्ते", "नमस्कार",
-    }
-)
-
-
-def _plain_yes(spoken: list[str], ctx: Ctx) -> bool:
-    known = set(_YES_COURTESY)
-    for phrase in ctx.ref.lexicon.get("yes", ()):
-        known.update(normalise(phrase).split())
-    for intents in (ctx.ref.intents or {}).values():
-        for phrase in intents.get("yes", ()):
-            known.update(normalise(phrase).split())
-    words = {word.strip("-./") for word in spoken} - {""}
-    return bool(words) and words <= known
-
-
 # A full stop or ellipsis between two letters is a word break, not part of a word. Only the yes/no reading uses this; a
 # meal time ("5 p.m.", "8.30") is read from the untouched text.
 _STT_DOTS = re.compile(r"(?<=[^\s\d.…])[.…]+(?=[^\s\d.…])")
@@ -400,9 +377,10 @@ def _meaning(text: str, ctx: Ctx) -> str | None:
     if _plain_refusal(spoken):
         return "no"
     parsed = parse(text, ParseCtx(awaiting="summary", lexicon=ctx.ref.lexicon, intents=ctx.ref.intents))
-    if parsed.intent == "yes":
-        return "yes" if _plain_yes(spoken, ctx) else None  # "okay wait", "haan lekin" are not a yes (WR-01)
-    return "repeat" if parsed.intent == "repeat" else None
+    if parsed.intent == "repeat":
+        return "repeat"
+    # A yes-signal and no hedge or negation word: "Yes, you can. Haan." is a yes, "okay wait" and "haan lekin" are not (WR-01)
+    return "yes" if says_yes(spoken, ctx.ref.lexicon, ctx.ref.intents) else None
 
 
 def _says_stop(spoken: str, ctx: Ctx) -> bool:
@@ -445,7 +423,7 @@ def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tupl
 
     A "stop calling me" phrase at any question ends the call as Not now (D-P6). At the agreement and the plan question a
     yes is read from the words (not now first, a negation before any yes): a no, read only from a plain refusal, is Not
-    now too, and a yes only from a plain yes. An empty or unclear reply ("no problem", "pata
+    now too, and a yes from at least one yes-signal and no hedge or negation word (yes_reading). An empty or unclear reply ("no problem", "pata
     nahi", "okay wait") is never a yes, a no or a not now. At a meal question the spoken time is read by
     parse_meal_time and must come after the meal before it; nothing else changes anything. The third value is True
     only for a meal answer that is not a yes, no or repeat and whose time the parser could not read (the live-only
@@ -468,7 +446,9 @@ def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tupl
         return new, turn, False
     # meal
     meal = MEALS[state.meal_index]
-    if meaning == "yes" and state.pending_time is not None:  # "Did you say 8:15?" - "haan": only now is it applied
+    # "Did you say 8:15?" - "haan": only now is it applied. A yes that also names a clock time ("haan, 9 baje") is that
+    # time, not the proposed one: filler is allowed in a yes now, so the words must not hide a different time.
+    if meaning == "yes" and state.pending_time is not None and parse_meal_time(said, meal, ctx.ref.lexicon) is None:
         new, turn = _set_meal(state, state.pending_time, session, ctx)
         return new, turn, False
     state = state.model_copy(update={"pending_time": None})  # anything but a yes drops a proposed time

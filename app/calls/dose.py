@@ -11,6 +11,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from app.calls.turns import OptionOut, Say
+from app.calls.yes_reading import says_yes
 from app.refdata.loader import ReferenceData, phrase
 from app.rx import readback
 from app.rx.utterance import normalise
@@ -261,8 +262,9 @@ def meal_meaning(text: str, ref: ReferenceData) -> str:
     """eaten, not_eaten or unclear at the meal question (D-P5). The same whitelist technique as dose_meaning.
 
     Any not_eaten phrase, lexicon "later" phrase or negation word is not_eaten (a plain no has not eaten: a call-back is the
-    safe result). Eaten needs every word to sit inside a matched eaten phrase or be a courtesy word. "ok", "haan lekin",
-    "le li" (a medicine word), noise and empty are unclear and are asked once more. Nothing here records a dose.
+    safe result). Eaten needs every word to sit inside a matched eaten phrase or be a courtesy word, or a yes-signal and no
+    hedge word (yes_reading: "ok", "theek hai", "yes, you can"). "haan lekin", "le li" (a medicine word), noise and empty are
+    unclear and are asked once more. Nothing here records a dose.
     """
     spoken = _tokens(text or "")
     if not spoken:
@@ -273,6 +275,9 @@ def meal_meaning(text: str, ref: ReferenceData) -> str:
     for start, end in _runs(spoken, _intent_phrases(ref, "eaten")):
         covered.update(range(start, end))
     if covered and all(i in covered or word in _COURTESY for i, word in enumerate(spoken)):
+        return "eaten"
+    # A yes-signal and no hedge ("Yes, you can. Haan.", "ok", "theek hai"): a wrong answer here is harmless. Never for "taken".
+    if says_yes(spoken, ref.lexicon, ref.intents):
         return "eaten"
     return "unclear"
 

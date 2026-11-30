@@ -138,6 +138,30 @@ def test_a_plain_yes_is_a_yes(ctx, step, said):
     assert read(ctx, step, said) == "yes"
 
 
+# A yes-signal and no hedge or negation word is a yes, whatever filler is around it (fix(quick-yes): live Saaras "Yes, you can. Haan.").
+NATURAL_YES = [
+    "Yes, you can. Haan.", "you can go ahead", "sure, please do", "haan ji bilkul", "हाँ जी ज़रूर", "yes that is fine", "yes, you can",
+    "go ahead", "please do", "of course", "of course you can", "do it", "haan zaroor", "bilkul ji", "जी बिल्कुल", "Yeah, go ahead please.",
+    "Okay, haan, do it.",
+]
+HEDGED_NATURAL = [
+    "no problem", "pata nahi", "haan nahi to", "I don't know", "not sure", "yes you can but wait", "you can't", "maybe you can",
+    "go ahead later", "haan baad mein", "शायद हाँ", "hello", "Dolo 650",
+]
+
+
+@pytest.mark.parametrize("step", ["consent", "plan"])
+@pytest.mark.parametrize("said", NATURAL_YES)
+def test_a_natural_yes_with_filler_is_a_yes(ctx, step, said):
+    assert read(ctx, step, said) == "yes"
+
+
+@pytest.mark.parametrize("step", ["consent", "plan"])
+@pytest.mark.parametrize("said", HEDGED_NATURAL)
+def test_a_natural_reply_with_a_hedge_or_without_a_yes_is_not_a_yes(ctx, step, said):
+    assert read(ctx, step, said) != "yes"
+
+
 @pytest.mark.parametrize("step", ["consent", "plan"])
 @pytest.mark.parametrize("said", HEDGED)
 def test_a_hedged_reply_is_unclear_not_a_yes(ctx, step, said):
@@ -173,6 +197,7 @@ STT_YES_SHAPES = [
     "हाँ।", "हां।", "हाँ", "हां", "हाँ!", "हाँ?", "हाँ…", "हां जी", "हाँ जी।", "हांजी", "हांजी।", "जी।", "जी हाँ।", "ठीक है।",
     "हां, ठीक है।", "हाँ हाँ।", "हाँ, हाँ।", "हा", "हा।", "ओके", "ओके।", "यस",
     "Hello, haan.", "Hello. Haan.", "हेलो, हाँ।", "Namaste, haan ji.",
+    "Yes, you can. Haan.", "You can go ahead.", "Sure, please do.", "Haan ji, bilkul.", "हाँ जी, ज़रूर।",
 ]
 STT_STILL_UNCLEAR = [
     "No problem.", "no problem", "Haan, lekin.", "haan lekin", "Haan lekin...", "हाँ, लेकिन।", "हाँ लेकिन", "Pata nahi.",

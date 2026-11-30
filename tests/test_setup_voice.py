@@ -125,7 +125,7 @@ def at_agreement(rx_open, *texts, language="en"):
     return client, stt, call_id, turn
 
 
-@pytest.mark.parametrize("said", ["theek hai", "okay", "haan ji", "yes", "हाँ", "haan, theek hai"])
+@pytest.mark.parametrize("said", ["theek hai", "okay", "haan ji", "yes", "हाँ", "haan, theek hai", "Yes, you can. Haan.", "you can go ahead", "sure, please do", "haan ji bilkul", "हाँ जी ज़रूर"])
 def test_a_spoken_yes_at_the_agreement_moves_to_the_meal_questions(rx_open, said):
     client, _stt, call_id, turn = at_agreement(rx_open, said)
     out = speak(client, call_id, turn["version"]).json()
@@ -133,7 +133,7 @@ def test_a_spoken_yes_at_the_agreement_moves_to_the_meal_questions(rx_open, said
     assert out["heard"] == said and out["ended"] is False
 
 
-@pytest.mark.parametrize("said", ["okay wait", "haan lekin", "yes maybe", "haan haan ruko"])
+@pytest.mark.parametrize("said", ["okay wait", "haan lekin", "yes maybe", "haan haan ruko", "pata nahi", "haan nahi to", "no problem"])
 def test_a_hedged_yes_at_the_agreement_is_unclear_and_does_not_start_the_interview(rx_open, said):
     client, _stt, call_id, turn = at_agreement(rx_open, said)
     out = speak(client, call_id, turn["version"]).json()
@@ -461,6 +461,16 @@ def test_the_fallback_proposes_a_time_and_only_the_patients_yes_stores_it(rx_ope
     assert len(llm.texts) == 1  # the model was not asked about the yes
 
 
+@pytest.mark.parametrize("reply, stored", [("Yes, you can. Haan.", "08:15"), ("sure, please do", "08:15"), ("haan, 9 baje", "09:00")])
+def test_a_natural_yes_accepts_the_proposed_time_unless_it_names_another(rx_open, rx_env, reply, stored):
+    """fix(quick-yes): filler is allowed in a yes, but a clock time spoken beside it is the time the patient means."""
+    client, _llm, call_id, turn = at_breakfast(rx_open, "nashte ke time", reply, llm=InnerLLM({"time": "08:15"}))
+    asked = speak(client, call_id, turn["version"]).json()
+    speak(client, call_id, asked["version"])
+    state = setup_state(rx_env, call_id)
+    assert state["meals"] == {"breakfast": stored} and state["pending_time"] is None
+
+
 def test_the_proposed_time_can_be_accepted_by_tap_and_another_tap_replaces_it(rx_open, rx_env):
     client, _llm, call_id, turn = at_breakfast(rx_open, "nashte ke time", llm=InnerLLM({"time": "08:15"}))
     asked = speak(client, call_id, turn["version"]).json()
@@ -573,7 +583,7 @@ def test_in_demo_mode_an_unreadable_meal_answer_is_asked_again_and_no_model_exis
 # -- what Saaras returns for a real recording: language hint, no brand names, the shapes it writes -----------------------
 
 
-@pytest.mark.parametrize("said", ["Haan.", "हाँ।", "Yes, haan.", "Okay.", "हां जी", "Haan haan.", "Theek hai."])
+@pytest.mark.parametrize("said", ["Haan.", "हाँ।", "Yes, haan.", "Okay.", "हां जी", "Haan haan.", "Theek hai.", "Yes, you can. Haan.", "You can go ahead."])
 def test_a_spoken_yes_in_the_shape_saaras_writes_it_starts_the_interview(rx_open, said):
     client, stt, call_id, turn = at_agreement(rx_open, said)
     out = speak(client, call_id, turn["version"]).json()

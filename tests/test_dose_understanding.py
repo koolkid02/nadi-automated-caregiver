@@ -29,7 +29,7 @@ from tests.test_dose_tick import slot
 from tests.test_setup_flow import open_chat_client
 from tests.test_setup_voice import AUDIO, ScriptedSTT, use_llm, use_stt
 
-ODD = "Test Patient ji bas abhi khatam kiya"  # nothing the word lists read, and it holds the patient's name
+ODD = "Test Patient bas abhi khatam kiya"  # nothing the word lists read, and it holds the patient's name (no "ji": since fix(quick-yes) a yes-signal plus filler is a yes at the meal question)
 
 
 class Model:

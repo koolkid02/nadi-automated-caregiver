@@ -366,9 +366,14 @@ def patient_rows(client, call_id: int) -> list[dict]:
     return rows(client, f"SELECT intent, intent_source, text FROM call_turns WHERE call_id = {call_id} AND speaker = 'patient' ORDER BY seq")
 
 
-EATEN = ["haan", "yes", "kha liya", "kha li", "had it", "I ate", "ho gaya", "हाँ", "खा लिया", "haan ji", "I had it"]
+# fix(quick-yes): the meal question reads a yes-signal and no hedge as eaten (a wrong answer here is harmless), so "ok" and
+# "theek hai" moved from UNCLEAR_MEAL to here. Taken on the medicine question stays strict (tests/test_dose_voice.py).
+EATEN = [
+    "haan", "yes", "kha liya", "kha li", "had it", "I ate", "ho gaya", "हाँ", "खा लिया", "haan ji", "I had it",
+    "ok", "theek hai", "Yes, you can. Haan.", "sure, please do", "haan ji bilkul", "हाँ जी ज़रूर",
+]
 NOT_EATEN = ["nahi", "abhi nahi", "not yet", "no", "baad mein", "नहीं", "अभी नहीं", "I have not eaten", "nahi khaya"]
-UNCLEAR_MEAL = ["ok", "haan lekin", "le li", "", "   ", "hmm", "theek hai", "what"]
+UNCLEAR_MEAL = ["haan lekin", "okay wait", "yes maybe", "le li", "", "   ", "hmm", "what", "hello"]
 
 
 @pytest.mark.parametrize("text", EATEN)
@@ -454,7 +459,7 @@ def test_an_empty_transcript_at_the_meal_and_medicine_questions_keeps_the_voice_
 
 def test_two_unclear_spoken_replies_at_the_meal_question_go_on_to_the_medicines(rx_open):
     client = open_chat_client(rx_open)
-    use_stt(client, ScriptedSTT("theek hai", "ok"))
+    use_stt(client, ScriptedSTT("haan lekin", "okay wait"))
     call_id, turn = ring_dinner(client)
     first = spoke(client, call_id, turn)
     assert phrases(first) == ["dose_meal_ask_again"] and ids(first) == ["eaten", "not_eaten"]
