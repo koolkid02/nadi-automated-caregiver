@@ -503,6 +503,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T09:25:18.246858+00:00"
   },
+  "2569bbf1d658ce70": {
+    "phrase_id": "dose_taken_night",
+    "lang": "en",
+    "text": "Thank you. Good night!",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:11.018587+00:00"
+  },
   "0d1334436aa5cce4": {
     "phrase_id": "dose_taken",
     "lang": "en",
@@ -548,24 +557,6 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:10.635190+00:00"
   },
-  "dd75d913753e8c03": {
-    "phrase_id": "dose_food_ask",
-    "lang": "en",
-    "text": "What did you have?",
-    "model": "bulbul:v3",
-    "speaker": "priya",
-    "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:10.982847+00:00"
-  },
-  "51102ef846efeab6": {
-    "phrase_id": "dose_food_reply",
-    "lang": "en",
-    "text": "That sounds good.",
-    "model": "bulbul:v3",
-    "speaker": "priya",
-    "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:11.306020+00:00"
-  },
   "b92389f6a1703e66": {
     "phrase_id": "dose_confirm_taken",
     "lang": "en",
@@ -583,6 +574,132 @@
     "speaker": "priya",
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:13.601949+00:00"
+  },
+  "62048c6128711d23": {
+    "phrase_id": "app_calling",
+    "lang": "en",
+    "text": "Thank you, everything is clear. I am calling you now to set up your reminders. Please answer the call.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:26.350314+00:00"
+  },
+  "96db8c6285c67da1": {
+    "phrase_id": "app_ready",
+    "lang": "en",
+    "text": "Thank you, everything is clear. Tap the button and I will call you to set up your reminders.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:27.657574+00:00"
+  },
+  "ab6538942d691fce": {
+    "phrase_id": "app_no_consent",
+    "lang": "en",
+    "text": "I cannot call you yet. Please ask your family to switch on calls for you.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:28.815000+00:00"
+  },
+  "fad9e909699ae1a9": {
+    "phrase_id": "app_not_now",
+    "lang": "en",
+    "text": "That is fine. Tap the button when you want me to call again.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:29.711159+00:00"
+  },
+  "f89acca92847e090": {
+    "phrase_id": "app_no_answer",
+    "lang": "en",
+    "text": "I could not reach you. Tap the button and I will call again.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:30.734535+00:00"
+  },
+  "a627fc108a2c3f3d": {
+    "phrase_id": "app_stopped",
+    "lang": "en",
+    "text": "You asked me to stop calling, so I will not call you.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:31.492462+00:00"
+  },
+  "3d7a27e560ce46f0": {
+    "phrase_id": "app_saved",
+    "lang": "en",
+    "text": "Your medicine plan is saved. Thank you.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:32.135546+00:00"
+  },
+  "e39393a45d0f88c8": {
+    "phrase_id": "app_plan_none",
+    "lang": "en",
+    "text": "You have no medicines to take at the moment.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:32.773548+00:00"
+  },
+  "28d70b4ceb43fca7": {
+    "phrase_id": "app_ask_fixed",
+    "lang": "en",
+    "text": "Please ask your doctor or family about that.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:33.452410+00:00"
+  },
+  "42527fae44e26b54": {
+    "phrase_id": "app_ask_nothing",
+    "lang": "en",
+    "text": "You have no medicines coming up.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:34.064754+00:00"
+  },
+  "3e8119d7d24829da": {
+    "phrase_id": "smalltalk_health",
+    "lang": "en",
+    "text": "I hope you feel better soon. Please send me a photo of your prescription.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:12.197799+00:00"
+  },
+  "2dee78b630629010": {
+    "phrase_id": "smalltalk_other",
+    "lang": "en",
+    "text": "I can help with your medicines. Please send a photo of your prescription, or type the medicine names.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:13.815296+00:00"
+  },
+  "4b25e91b5f8c03ff": {
+    "phrase_id": "app_type_message",
+    "lang": "en",
+    "text": "Type a message",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:14.259864+00:00"
+  },
+  "de6239cf3eedbc78": {
+    "phrase_id": "app_busy",
+    "lang": "en",
+    "text": "Please finish the prescription we are on first.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:14.994287+00:00"
   },
   "cd270b493e6ce9a0": {
     "phrase_id": "test_call",
@@ -1088,6 +1205,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T09:25:32.974998+00:00"
   },
+  "7e8eb3b62eee0af5": {
+    "phrase_id": "dose_taken_night",
+    "lang": "hi",
+    "text": "धन्यवाद। शुभ रात्रि!",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:15.529264+00:00"
+  },
   "dae6e5b6af5a2959": {
     "phrase_id": "dose_taken",
     "lang": "hi",
@@ -1133,24 +1259,6 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:17.766659+00:00"
   },
-  "29bd899fd1c81d3d": {
-    "phrase_id": "dose_food_ask",
-    "lang": "hi",
-    "text": "आपने क्या खाया?",
-    "model": "bulbul:v3",
-    "speaker": "ritu",
-    "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:18.279744+00:00"
-  },
-  "0f16817e165cea36": {
-    "phrase_id": "dose_food_reply",
-    "lang": "hi",
-    "text": "अच्छा, बहुत बढ़िया।",
-    "model": "bulbul:v3",
-    "speaker": "ritu",
-    "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:18.787221+00:00"
-  },
   "9665301f4c2ba7fb": {
     "phrase_id": "dose_confirm_taken",
     "lang": "hi",
@@ -1195,6 +1303,132 @@
     "speaker": "ritu",
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:21.990361+00:00"
+  },
+  "c8b68eab9595e198": {
+    "phrase_id": "app_calling",
+    "lang": "hi",
+    "text": "धन्यवाद, सब कुछ साफ़ है। मैं अभी आपको फ़ोन कर रही हूँ ताकि आपके रिमाइंडर तय हो सकें। कृपया फ़ोन उठाइए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:35.600261+00:00"
+  },
+  "89342a20c1a6c614": {
+    "phrase_id": "app_ready",
+    "lang": "hi",
+    "text": "धन्यवाद, सब कुछ साफ़ है। बटन दबाइए, मैं आपको फ़ोन करके रिमाइंडर तय करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:36.854955+00:00"
+  },
+  "9dd9540e1ec28615": {
+    "phrase_id": "app_no_consent",
+    "lang": "hi",
+    "text": "मैं अभी आपको फ़ोन नहीं कर सकती। कृपया अपने परिवार से फ़ोन चालू करने को कहिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:37.992045+00:00"
+  },
+  "4f99bc4608abbdaa": {
+    "phrase_id": "app_not_now",
+    "lang": "hi",
+    "text": "ठीक है। जब आप चाहें, बटन दबाइए, मैं फिर फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:38.945928+00:00"
+  },
+  "77e6a7590dce8879": {
+    "phrase_id": "app_no_answer",
+    "lang": "hi",
+    "text": "आपसे बात नहीं हो पाई। बटन दबाइए, मैं फिर फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:39.888954+00:00"
+  },
+  "71d173cfb4080e6d": {
+    "phrase_id": "app_stopped",
+    "lang": "hi",
+    "text": "आपने फ़ोन करना बंद करने को कहा था, इसलिए मैं फ़ोन नहीं करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:40.816001+00:00"
+  },
+  "06ed1fc649cc3c3d": {
+    "phrase_id": "app_saved",
+    "lang": "hi",
+    "text": "आपकी दवाइयों की योजना सेव हो गई है। धन्यवाद।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:41.722220+00:00"
+  },
+  "ce1d840033cde02e": {
+    "phrase_id": "app_plan_none",
+    "lang": "hi",
+    "text": "अभी आपकी कोई दवा लेने की बारी नहीं है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:42.344536+00:00"
+  },
+  "6da6ef4ca01966fa": {
+    "phrase_id": "app_ask_fixed",
+    "lang": "hi",
+    "text": "कृपया इसके बारे में अपने डॉक्टर या परिवार से पूछिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:43.139153+00:00"
+  },
+  "a2d7a7b240aa0d51": {
+    "phrase_id": "app_ask_nothing",
+    "lang": "hi",
+    "text": "आगे आपकी कोई दवा नहीं है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T04:13:43.648837+00:00"
+  },
+  "0efa188605f2639c": {
+    "phrase_id": "smalltalk_health",
+    "lang": "hi",
+    "text": "मुझे उम्मीद है आप जल्दी ठीक हो जाएँगे। कृपया मुझे अपनी पर्ची की फ़ोटो भेजिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:16.785871+00:00"
+  },
+  "80e504ea76648f0e": {
+    "phrase_id": "smalltalk_other",
+    "lang": "hi",
+    "text": "मैं आपकी दवाइयों में मदद कर सकती हूँ। कृपया अपनी पर्ची की फ़ोटो भेजिए, या दवाइयों के नाम लिखिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:18.268018+00:00"
+  },
+  "71ce8e2c32a87235": {
+    "phrase_id": "app_type_message",
+    "lang": "hi",
+    "text": "संदेश लिखिए",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:18.754749+00:00"
+  },
+  "e0f69f6140d0d946": {
+    "phrase_id": "app_busy",
+    "lang": "hi",
+    "text": "कृपया पहले जो पर्ची चल रही है उसे पूरा कर लीजिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T06:25:19.657981+00:00"
   },
   "17c205cadbac4f8f": {
     "phrase_id": "demo_line",
@@ -1655,14 +1889,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:25.980436+00:00"
   },
-  "fca205d176a8ed57": {
+  "3ffbd0b02e1ec06f": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "It's time for your medicines: Dolo 650, one tablet, after dinner. Have you taken them?",
+    "text": "Did you take your after-dinner medicines? Dolo 650, one tablet",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:27.382323+00:00"
+    "generated_at": "2026-11-30T06:25:21.251432+00:00"
   },
   "65fd08fb1fbe62cc": {
     "phrase_id": "demo_line",
@@ -1673,14 +1907,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:29.025902+00:00"
   },
-  "12d1ca95df29dfc8": {
+  "c42e982e6df473c5": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "Hello, this is Nadi. Before your breakfast, please take Pan 40, one tablet. Have you taken them?",
+    "text": "Good morning, this is Nadi. Before your breakfast, please take Pan 40, one tablet. Have you taken them?",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:30.978535+00:00"
+    "generated_at": "2026-11-30T06:25:23.120307+00:00"
   },
   "c1781259aa21729a": {
     "phrase_id": "demo_line",
@@ -1727,14 +1961,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:36.637193+00:00"
   },
-  "2bc37df9808e88e5": {
+  "d09570ea80077200": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "It's time for your medicines: Dolo 650, one tablet, after breakfast. Have you taken them?",
+    "text": "Did you take your after-breakfast medicines? Dolo 650, one tablet",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:38.401878+00:00"
+    "generated_at": "2026-11-30T06:25:24.947852+00:00"
   },
   "9da450d0edb23c7e": {
     "phrase_id": "demo_line",
@@ -1754,14 +1988,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:41.533950+00:00"
   },
-  "84d257401f26246e": {
+  "d44fd833868d2ae7": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "It's time for your medicines: Glycomet 500, one tablet, after dinner. Have you taken them?",
+    "text": "Did you take your after-dinner medicines? Glycomet 500, one tablet",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:43.122620+00:00"
+    "generated_at": "2026-11-30T06:25:26.575796+00:00"
   },
   "32326fb7809dfdea": {
     "phrase_id": "demo_line",
@@ -1808,14 +2042,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:50.773985+00:00"
   },
-  "5fbadeb73562cb69": {
+  "b052b7cb06a69bc2": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "It's time for your medicines: Glycomet 500, one tablet and Telma 40, one tablet, after breakfast. Have you taken them?",
+    "text": "Did you take your after-breakfast medicines? Glycomet 500, one tablet and Telma 40, one tablet",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:52.664414+00:00"
+    "generated_at": "2026-11-30T06:25:29.103533+00:00"
   },
   "8f47353a07b34f19": {
     "phrase_id": "demo_line",
@@ -1844,14 +2078,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:58.948929+00:00"
   },
-  "e5d7cb73978e112f": {
+  "1ab89dc4150387ff": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "It's time for your medicines: Augmentin 625 Duo, one tablet and Shelcal 500, one tablet, after dinner. Have you taken them?",
+    "text": "Did you take your after-dinner medicines? Augmentin 625 Duo, one tablet and Shelcal 500, one tablet",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:01.310958+00:00"
+    "generated_at": "2026-11-30T06:25:31.531821+00:00"
   },
   "f7aac3f3105a82f5": {
     "phrase_id": "demo_line",
@@ -1862,14 +2096,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:03.899902+00:00"
   },
-  "47f44b079678fd7f": {
+  "0093d6325201e159": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "Hello, this is Nadi. Before your breakfast, please take Pan-D, one capsule. Have you taken them?",
+    "text": "Good morning, this is Nadi. Before your breakfast, please take Pan-D, one capsule. Have you taken them?",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:05.454639+00:00"
+    "generated_at": "2026-11-30T06:25:33.116259+00:00"
   },
   "7cb76ab8d19dced2": {
     "phrase_id": "demo_line",
@@ -1889,14 +2123,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:08.129312+00:00"
   },
-  "cac05fc89b2b0dc5": {
+  "843ecd8d39726998": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "It's time for your medicines: Augmentin 625 Duo, one tablet, after breakfast. Have you taken them?",
+    "text": "Did you take your after-breakfast medicines? Augmentin 625 Duo, one tablet",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:09.852262+00:00"
+    "generated_at": "2026-11-30T06:25:34.976665+00:00"
   },
   "90148980eb66c297": {
     "phrase_id": "demo_line",
@@ -1934,14 +2168,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:14.379630+00:00"
   },
-  "89ab41e69e740215": {
+  "08c03bfe61761a3e": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "It's time for your medicines: Augmentin 625 Duo, one tablet, after lunch. Have you taken them?",
+    "text": "Did you take your after-lunch medicines? Augmentin 625 Duo, one tablet",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:15.839596+00:00"
+    "generated_at": "2026-11-30T06:25:37.011449+00:00"
   },
   "cc1f9a2dcb38edf8": {
     "phrase_id": "demo_line",
@@ -2411,14 +2645,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:21.857916+00:00"
   },
-  "5157b63f39e4b8ed": {
+  "5e86a730633ca01b": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "अब आपकी दवाइयों का समय है: Dolo 650, एक गोली, रात के खाने के बाद। क्या आपने ले ली हैं?",
+    "text": "क्या आपने रात के खाने के बाद की दवाइयाँ ले लीं? Dolo 650, एक गोली",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:23.283223+00:00"
+    "generated_at": "2026-11-30T06:25:38.343670+00:00"
   },
   "da33a356ac3bbac0": {
     "phrase_id": "demo_line",
@@ -2429,14 +2663,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:24.924847+00:00"
   },
-  "066e42e7d3d80f50": {
+  "acd0d479426513c3": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "नमस्ते, मैं Nadi बोल रही हूँ। नाश्ते से पहले कृपया ये दवाइयाँ लें: Pan 40, एक गोली। क्या आपने ले ली हैं?",
+    "text": "सुप्रभात, मैं Nadi बोल रही हूँ। नाश्ते से पहले कृपया ये दवाइयाँ लें: Pan 40, एक गोली। क्या आपने ले ली हैं?",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:26.477071+00:00"
+    "generated_at": "2026-11-30T06:25:40.413158+00:00"
   },
   "76fd6ee59b777b4b": {
     "phrase_id": "demo_line",
@@ -2483,14 +2717,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:31.339238+00:00"
   },
-  "b3b3a499bb31ff3e": {
+  "a67d6057d3b35f52": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "अब आपकी दवाइयों का समय है: Dolo 650, एक गोली, नाश्ते के बाद। क्या आपने ले ली हैं?",
+    "text": "क्या आपने नाश्ते के बाद की दवाइयाँ ले लीं? Dolo 650, एक गोली",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:32.711303+00:00"
+    "generated_at": "2026-11-30T06:25:41.770603+00:00"
   },
   "456c437961e9f694": {
     "phrase_id": "demo_line",
@@ -2510,14 +2744,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:35.124205+00:00"
   },
-  "153d29319ccb903a": {
+  "327070d042c5ab21": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "अब आपकी दवाइयों का समय है: Glycomet 500, एक गोली, रात के खाने के बाद। क्या आपने ले ली हैं?",
+    "text": "क्या आपने रात के खाने के बाद की दवाइयाँ ले लीं? Glycomet 500, एक गोली",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:37.208107+00:00"
+    "generated_at": "2026-11-30T06:25:43.262023+00:00"
   },
   "34556e3abd2b605f": {
     "phrase_id": "demo_line",
@@ -2564,14 +2798,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:43.466606+00:00"
   },
-  "9899b46610375cf6": {
+  "f7dd1333d543863f": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "अब आपकी दवाइयों का समय है: Glycomet 500, एक गोली और Telma 40, एक गोली, नाश्ते के बाद। क्या आपने ले ली हैं?",
+    "text": "क्या आपने नाश्ते के बाद की दवाइयाँ ले लीं? Glycomet 500, एक गोली और Telma 40, एक गोली",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:45.364086+00:00"
+    "generated_at": "2026-11-30T06:25:45.071304+00:00"
   },
   "658dc6b0d66d588a": {
     "phrase_id": "demo_line",
@@ -2600,14 +2834,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:51.196081+00:00"
   },
-  "542f0db25e4b6e6f": {
+  "135c0ad281f662ff": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "अब आपकी दवाइयों का समय है: Augmentin 625 Duo, एक गोली और Shelcal 500, एक गोली, रात के खाने के बाद। क्या आपने ले ली हैं?",
+    "text": "क्या आपने रात के खाने के बाद की दवाइयाँ ले लीं? Augmentin 625 Duo, एक गोली और Shelcal 500, एक गोली",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:53.326725+00:00"
+    "generated_at": "2026-11-30T06:25:47.158827+00:00"
   },
   "80836b54082f504b": {
     "phrase_id": "demo_line",
@@ -2618,14 +2852,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:55.608461+00:00"
   },
-  "accd2abfba659ae9": {
+  "ea36ed2a37ddcefb": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "नमस्ते, मैं Nadi बोल रही हूँ। नाश्ते से पहले कृपया ये दवाइयाँ लें: Pan-D, एक कैप्सूल। क्या आपने ले ली हैं?",
+    "text": "सुप्रभात, मैं Nadi बोल रही हूँ। नाश्ते से पहले कृपया ये दवाइयाँ लें: Pan-D, एक कैप्सूल। क्या आपने ले ली हैं?",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:57.189950+00:00"
+    "generated_at": "2026-11-30T06:25:49.030824+00:00"
   },
   "c604b1eb151e8b04": {
     "phrase_id": "demo_line",
@@ -2645,14 +2879,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:59.997137+00:00"
   },
-  "6fb6cebb97def44e": {
+  "8aee67eb4b3f3a57": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "अब आपकी दवाइयों का समय है: Augmentin 625 Duo, एक गोली, नाश्ते के बाद। क्या आपने ले ली हैं?",
+    "text": "क्या आपने नाश्ते के बाद की दवाइयाँ ले लीं? Augmentin 625 Duo, एक गोली",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:53:01.566008+00:00"
+    "generated_at": "2026-11-30T06:25:50.419248+00:00"
   },
   "8e75fc4d69862e50": {
     "phrase_id": "demo_line",
@@ -2690,14 +2924,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:53:06.634189+00:00"
   },
-  "14b0f44f4823ce81": {
+  "bfec80db5ea7c895": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "अब आपकी दवाइयों का समय है: Augmentin 625 Duo, एक गोली, दोपहर के खाने के बाद। क्या आपने ले ली हैं?",
+    "text": "क्या आपने दोपहर के खाने के बाद की दवाइयाँ ले लीं? Augmentin 625 Duo, एक गोली",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:53:08.202268+00:00"
+    "generated_at": "2026-11-30T06:25:52.188588+00:00"
   },
   "b2b93e11704abf4c": {
     "phrase_id": "demo_line",
