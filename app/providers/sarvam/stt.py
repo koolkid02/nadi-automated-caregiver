@@ -8,10 +8,13 @@ limited to 50 terms of at most 64 characters each (the deprecated `keyterm` and
 """
 
 import json
+import logging
 import time
 from dataclasses import dataclass
 
-from app.providers.sarvam.client import SarvamClient, json_body
+from app.providers.sarvam.client import SarvamClient, SarvamError, json_body
+
+log = logging.getLogger("nadi")
 
 STT_PATH = "/speech-to-text"
 MAX_KEYTERMS = 50
@@ -34,6 +37,18 @@ def _validate_keyterms(keyterms: list[str]) -> None:
             raise ValueError(f"keyterms: a term is {len(term)} characters, at most {MAX_KEYTERM_CHARS} allowed")
 
 
+def clean_keyterms(keyterms: list[str]) -> list[str]:
+    """The terms as Saaras wants them: trimmed, no empty entry, no repeat (ignoring case), in the order given."""
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for term in keyterms:
+        text = " ".join(str(term).split())
+        if text and text.casefold() not in seen:
+            seen.add(text.casefold())
+            cleaned.append(text)
+    return cleaned
+
+
 class SarvamSTT:
     def __init__(self, client: SarvamClient) -> None:
         self._client = client
@@ -50,15 +65,25 @@ class SarvamSTT:
         keyterms: list[str] | None = None,
     ) -> Transcript:
         data = {"model": model, "mode": mode, "language_code": language_code}
-        if keyterms:
-            _validate_keyterms(keyterms)
-            data["keyterms"] = json.dumps(keyterms, ensure_ascii=False)
+        terms = clean_keyterms(keyterms) if keyterms else []
+        if terms:
+            _validate_keyterms(terms)
+            data["keyterms"] = json.dumps(terms, ensure_ascii=False)
         # MediaRecorder reports "audio/webm;codecs=opus"; send only the base type.
         base_type = content_type.split(";", 1)[0].strip()
         started = time.perf_counter()
-        response = await self._client.request(
-            "POST", STT_PATH, data=data, files={"file": (file_name, audio, base_type)}
-        )
+        try:
+            response = await self._client.request(
+                "POST", STT_PATH, data=data, files={"file": (file_name, audio, base_type)}
+            )
+        except SarvamError as exc:
+            # Saaras's own reason (a short sentence about the request), so a 400 can be told apart from a bad
+            # recording. Never the audio, the keyterms or the transcript.
+            log.warning(
+                "saaras rejected the request status=%s code=%s message=%s mime=%s bytes=%d keyterms=%d",
+                exc.status, exc.code, exc.message[:300], base_type, len(audio), len(terms),
+            )
+            raise
         latency_ms = round((time.perf_counter() - started) * 1000)
         body = json_body(response)
         body = body if isinstance(body, dict) else {}
