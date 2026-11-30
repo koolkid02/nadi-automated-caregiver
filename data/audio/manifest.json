@@ -467,6 +467,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T09:25:14.179670+00:00"
   },
+  "4a6e71b44b713dd3": {
+    "phrase_id": "setup_tap_doubt_hint",
+    "lang": "en",
+    "text": "You can also tap an answer on the screen.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:11.586313+00:00"
+  },
   "37e4d06956753db4": {
     "phrase_id": "setup_agreed",
     "lang": "en",
@@ -575,23 +584,23 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:13.601949+00:00"
   },
-  "62048c6128711d23": {
+  "e6e3e043408105f2": {
     "phrase_id": "app_calling",
     "lang": "en",
-    "text": "Thank you, everything is clear. I am calling you now to set up your reminders. Please answer the call.",
+    "text": "Thank you for sending the prescription. You'll get a call shortly, and everything will be asked there.",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-30T04:13:26.350314+00:00"
+    "generated_at": "2026-11-30T15:04:13.157343+00:00"
   },
-  "96db8c6285c67da1": {
+  "91eba7c702d6a7f9": {
     "phrase_id": "app_ready",
     "lang": "en",
-    "text": "Thank you, everything is clear. Tap the button and I will call you to set up your reminders.",
+    "text": "Thank you for sending the prescription. Tap the button and I will call you, and everything will be asked there.",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-30T04:13:27.657574+00:00"
+    "generated_at": "2026-11-30T15:04:14.733539+00:00"
   },
   "ab6538942d691fce": {
     "phrase_id": "app_no_consent",
@@ -1169,6 +1178,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T09:25:28.707361+00:00"
   },
+  "a478821375b371d6": {
+    "phrase_id": "setup_tap_doubt_hint",
+    "lang": "hi",
+    "text": "आप स्क्रीन पर कोई जवाब भी टैप कर सकते हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:15.535708+00:00"
+  },
   "43f37ca9fc58fed1": {
     "phrase_id": "setup_agreed",
     "lang": "hi",
@@ -1304,23 +1322,23 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:21.990361+00:00"
   },
-  "c8b68eab9595e198": {
+  "cc93336b356d340f": {
     "phrase_id": "app_calling",
     "lang": "hi",
-    "text": "धन्यवाद, सब कुछ साफ़ है। मैं अभी आपको फ़ोन कर रही हूँ ताकि आपके रिमाइंडर तय हो सकें। कृपया फ़ोन उठाइए।",
+    "text": "पर्ची भेजने के लिए धन्यवाद। आपको थोड़ी देर में फ़ोन आएगा, और सब कुछ वहीं पूछा जाएगा।",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-30T04:13:35.600261+00:00"
+    "generated_at": "2026-11-30T15:04:16.864108+00:00"
   },
-  "89342a20c1a6c614": {
+  "b4a164d591467e68": {
     "phrase_id": "app_ready",
     "lang": "hi",
-    "text": "धन्यवाद, सब कुछ साफ़ है। बटन दबाइए, मैं आपको फ़ोन करके रिमाइंडर तय करूँगी।",
+    "text": "पर्ची भेजने के लिए धन्यवाद। बटन दबाइए, मैं आपको फ़ोन करूँगी और सब कुछ वहीं पूछा जाएगा।",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-30T04:13:36.854955+00:00"
+    "generated_at": "2026-11-30T15:04:18.427721+00:00"
   },
   "9dd9540e1ec28615": {
     "phrase_id": "app_no_consent",
@@ -1682,6 +1700,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:30.217096+00:00"
   },
+  "b18e7f15a4e5dd69": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "About Dolo:",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:18.875531+00:00"
+  },
   "43423aa532290690": {
     "phrase_id": "demo_line",
     "lang": "en",
@@ -1754,6 +1781,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T09:25:43.476556+00:00"
   },
+  "5f9e14c052fa379b": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "About Atorva 10:",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:19.404113+00:00"
+  },
   "4e73b49f76f24b2c": {
     "phrase_id": "demo_line",
     "lang": "en",
@@ -1807,6 +1843,42 @@
     "speaker": "priya",
     "pace": 0.9,
     "generated_at": "2026-11-29T09:25:50.421074+00:00"
+  },
+  "007e3a608f8a2f31": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "About Augmentin Duo:",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:20.024726+00:00"
+  },
+  "19510bb70907dfb5": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "When do you take Augmentin 625 Duo?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:21.002193+00:00"
+  },
+  "69e24f5ac5b075ba": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "About Augmentin 625 Duo:",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:21.922339+00:00"
+  },
+  "e3827969bf9e00db": {
+    "phrase_id": "demo_line",
+    "lang": "en",
+    "text": "About Pan-D:",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:22.399271+00:00"
   },
   "f3d55e3126a37c54": {
     "phrase_id": "demo_line",
@@ -2438,6 +2510,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-28T09:24:57.928343+00:00"
   },
+  "a422a964a82c7b50": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Dolo के बारे में:",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:22.880146+00:00"
+  },
   "9927179d962a9cc3": {
     "phrase_id": "demo_line",
     "lang": "hi",
@@ -2510,6 +2591,15 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T09:26:05.456675+00:00"
   },
+  "b14894213da7b9cd": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Atorva 10 के बारे में:",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:23.403478+00:00"
+  },
   "b94ae661b6405540": {
     "phrase_id": "demo_line",
     "lang": "hi",
@@ -2563,6 +2653,42 @@
     "speaker": "ritu",
     "pace": 0.9,
     "generated_at": "2026-11-29T09:26:12.249778+00:00"
+  },
+  "973e1f8ff7bdebc8": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Augmentin Duo के बारे में:",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:23.966937+00:00"
+  },
+  "c58b9539be0f0b4e": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Augmentin 625 Duo कब लेनी है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:24.738038+00:00"
+  },
+  "8597471a0692534c": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Augmentin 625 Duo के बारे में:",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:25.534780+00:00"
+  },
+  "334246a9a485e933": {
+    "phrase_id": "demo_line",
+    "lang": "hi",
+    "text": "Pan-D के बारे में:",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-11-30T15:04:26.120479+00:00"
   },
   "54516ac5848c445e": {
     "phrase_id": "demo_line",

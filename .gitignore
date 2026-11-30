@@ -23,3 +23,7 @@ data/samples/raw/
 
 # Probe scratch output
 scripts/probes/out/
+
+# Local planning workspace (not part of the product)
+.planning/
+.claude/

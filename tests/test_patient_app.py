@@ -249,7 +249,6 @@ def test_a_cached_audio_file_becomes_the_bubbles_audio_url(rx_open):
     voice = load_voice_config(settings.nadi_data_dir)
     key = speech_key(voice, "en", CALLING_EN)
     to_calling(client)
-    assert app_state(client)["messages"][-1]["audio_url"] is None
     cached = settings.nadi_runtime_dir / "tts_cache" / f"{key}.mp3"
     cached.parent.mkdir(parents=True, exist_ok=True)
     cached.write_bytes(b"ID3")

@@ -63,7 +63,7 @@ python scripts/prepare_samples.py        # or run it in the image, see below
 bash scripts/probes/run.sh scripts/probes/probe_docai.py
 ```
 
-The probe writes `data/samples/fixtures/{printed,neat,messy}.json` and a GO or FALLBACK result into `.planning/phases/01-skeleton-demo-mode/01-PROBES.md`. The key is read from the environment and is never printed or stored.
+The probe writes `data/samples/fixtures/{printed,neat,messy}.json` and a GO or FALLBACK result into `docs/PROBES.md`. The key is read from the environment and is never printed or stored.
 
 To run the prepare step inside the image instead of on your machine:
 

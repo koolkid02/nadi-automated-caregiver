@@ -35,7 +35,7 @@ if git grep -nE 'SARVAM_API_KEY=[A-Za-z0-9]' >/dev/null; then
   echo "FAIL: a key value is committed" >&2
   exit 1
 fi
-if git grep -n 'api-subscription-key' -- data '.planning/phases/*/01-PROBES.md' >/dev/null 2>&1; then
+if git grep -n 'api-subscription-key' -- data 'docs/PROBES.md' >/dev/null 2>&1; then
   echo "FAIL: the credential header name is in a committed demo file" >&2
   exit 1
 fi

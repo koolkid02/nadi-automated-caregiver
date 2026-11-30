@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run a script inside the app image with the repo folders bind-mounted, so the
-# script can read data/ and write fixtures and .planning/ results on your disk.
+# script can read data/ and write fixtures and docs/ results on your disk.
 #
 # usage: bash scripts/probes/run.sh <script.py> [args]
 #   e.g. bash scripts/probes/run.sh scripts/probes/probe_docai.py
@@ -21,5 +21,5 @@ docker compose run --rm -T --no-deps \
   -v "$PWD/app:/code/app" \
   -v "$PWD/data:/code/data" \
   -v "$PWD/scripts:/code/scripts" \
-  -v "$PWD/.planning:/code/.planning" \
+  -v "$PWD/docs:/code/docs" \
   nadi python "$script" "$@"

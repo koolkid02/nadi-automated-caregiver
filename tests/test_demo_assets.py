@@ -19,7 +19,7 @@ from app.voice import load_voice_config, speech_key
 DATA = Path("data")
 AUDIO = DATA / "audio"
 MANIFEST = AUDIO / "manifest.json"
-PROBES_MD = Path(".planning/phases/01-skeleton-demo-mode/01-PROBES.md")  # not in the image: skip there
+PROBES_MD = Path("docs/PROBES.md")  # not in the image: skip there
 SAMPLE_IDS = [sid for sid, _label in SAMPLES]
 DOCAI_PROBE = "the Document AI probe (scripts/probes/probe_docai.py)"
 PHOTO_STEP = "the sample photos (prepare_samples.py)"

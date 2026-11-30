@@ -29,7 +29,7 @@ from app.providers.sarvam.docai import (
     run_extract,
 )
 
-DEFAULT_PROBES_FILE = ".planning/phases/01-skeleton-demo-mode/01-PROBES.md"
+DEFAULT_PROBES_FILE = "docs/PROBES.md"
 PROBES_HEADING = "# Phase 1 — Day-1 live probe results"
 NO_KEY_MESSAGE = (
     "SARVAM_API_KEY is not set — put it in .env and run: "

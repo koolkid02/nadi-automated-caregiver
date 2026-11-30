@@ -106,7 +106,7 @@ The utterance sets were written by the parser's author, so their scores are regr
 - "Stop calling me" typed or spoken into the question box is not a call stop (CALL-11 is on calls); it gets the fixed line.
 - The mic appears on the patient screen only after a plan is saved.
 - Fixed lines may carry committed Bulbul audio, but answers themselves are browser voice only.
-- The Day-1 live probes for Document AI and Saaras were skipped and are pending (01-PROBES). The three sample prescriptions are hand-written fixtures and no sample photos are in the repo; the demo labels them "Hand-written fixture (not recorded output)".
+- The Day-1 live probes for Document AI and Saaras were skipped and are pending (docs/PROBES.md). The three sample prescriptions are hand-written fixtures and no sample photos are in the repo; the demo labels them "Hand-written fixture (not recorded output)".
 - `data/drugs.csv` has 223 medicines (common generics and brands). The rows are team-entered and not clinically reviewed.
 - The setup call's Yes saves the schedule and the meal times in two transactions, a recorded known limit (WR-09, D-P4, pinned by `tests/test_plan_line_truth.py`).
 - PII scrubber: an identifier spoken as number words is not detected.
