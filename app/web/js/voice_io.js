@@ -243,7 +243,11 @@ export function holdToTalk(button, { maxMs = 15000, onTick, onAudio, onError, on
       if (onAudio) await onAudio(recorded);
     } catch (err) {
       console.error(err);
-      fail("Could not send the voice answer. Try again or tap a reply.");
+      fail(
+        err && err.message === "too_short"
+          ? "That was too short. Hold the button while you speak."
+          : "Could not send the voice answer. Try again or tap a reply.",
+      );
     } finally {
       sending = false;
     }

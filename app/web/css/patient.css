@@ -445,3 +445,12 @@ body.pa-body a:hover { color: var(--accent-dark); }
 .pa-mic.mic-btn--recording { background: var(--danger); border-color: var(--danger); color: #fff; }
 .pa-call-opt:disabled, .pa-mic:disabled { opacity: 0.6; cursor: default; }
 .pa-call-count { font-size: 18px; text-align: center; }
+
+/* Voice-first calls: the patient just speaks; the taps are a quiet backup below the mic. */
+.pa-call-chips { display: flex; flex-direction: column; gap: 8px; }
+.pa-call-chips[hidden] { display: none; }
+.pa-call-opt--small { min-height: 44px; font-size: 17px; font-weight: 600; background: #FFFFFF; color: var(--accent); }
+.pa-call-listening { margin: 0; min-height: 28px; font-size: 22px; font-weight: 700; text-align: center; color: var(--accent); }
+.pa-mic--listening { background: var(--accent); color: #fff; animation: pa-listen-pulse 1.4s ease-in-out infinite; }
+@keyframes pa-listen-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { .pa-mic--listening { animation: none; } }

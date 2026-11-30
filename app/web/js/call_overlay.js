@@ -3,7 +3,7 @@
 // It reuses the setup-call routes and the phone doorbell unchanged. Every string from the server is untrusted: DOM is
 // built with createElement/textContent only.
 import { onEvent, onReconnect } from "./sse.js";
-import { canRecord } from "./recorder.js";
+import { canRecord, startRecording } from "./recorder.js";
 import { unlockAudio, speak, stopSpeaking, holdToTalk } from "./voice_io.js";
 
 // What each kind of call says and which routes it uses. `own` are the outcomes this screen's own reply produces: the
@@ -43,6 +43,12 @@ const LABELS = {
 const VOICE_HINT = "Voice needs localhost or HTTPS — tap a reply instead";
 const NOTICE = "Could not send that. Showing where the call is.";
 const MAX_RECORD_MS = 15000;
+const SILENCE_MS = 700; // voice-first: this long a quiet after speech ends the answer
+const NO_SPEECH_MS = 7000; // voice-first: no speech this long sends the no_speech reply
+const QUIET_LIMIT = 2; // two quiet or failed turns in a row pause listening
+const NO_SPEECH_OPTION = "no_speech";
+const LISTENING = "Listening…";
+const TAP_TO_TALK = "Tap the mic to talk";
 const ENDED_MS = 2500;
 const DECLINED_MS = 1200;
 
@@ -98,13 +104,39 @@ function label(key, lang) {
 }
 
 export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
-  let current = null; // {id, kind, language, state: "ringing" | "active" | "ended", turn, timer}
+  let current = null; // {id, kind, language, state: "ringing" | "active" | "ended", turn, timer, quiet, listening}
+  let sttLive = false; // voice-first only when speech-to-text is live (a key exists); demo mode keeps the taps
+
+  async function loadSttMode() {
+    try {
+      const res = await fetch("/api/capabilities");
+      if (!res.ok) return;
+      const body = await res.json();
+      sttLive = Boolean(body && body.capabilities && body.capabilities.stt && body.capabilities.stt.mode === "live");
+    } catch (err) {
+      console.error(err);
+    }
+  }
+  loadSttMode();
+
+  // An open voice-first recording is discarded before anything else moves the call on (a tap, a new screen, the end).
+  function cancelListening() {
+    if (current && current.listening) {
+      const open = current.listening;
+      current.listening = null;
+      open.cancelled = true;
+      if (open.controller) open.controller.cancel();
+    }
+  }
+
+  const voiceFirst = () => sttLive && canRecord();
 
   function shell() {
     return document.getElementById("pa-shell");
   }
 
   function close() {
+    cancelListening();
     if (current && current.timer) clearTimeout(current.timer);
     stopSpeaking();
     slot.textContent = "";
@@ -129,6 +161,7 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
   function endScreen(text, delay) {
     if (!current || current.timer) return;
     const call = current;
+    cancelListening();
     call.state = "ended";
     stopSpeaking();
     const div = screen("pa-call--active", "Call ended");
@@ -152,7 +185,7 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
     if (current && current.state === "active") return;
     close();
     const lang = call.language || "en";
-    current = { id: call.id, kind: call.kind, language: lang, state: "ringing", turn: null, timer: null };
+    current = { id: call.id, kind: call.kind, language: lang, state: "ringing", turn: null, timer: null, quiet: 0, listening: null };
     const div = screen("pa-call--ring", "Incoming call from Nadi");
     const top = node("div", "pa-call-top");
     top.append(node("p", "pa-call-kicker", label("calling", lang)));
@@ -203,6 +236,7 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
 
   async function renderActive(call, turn, heard = null) {
     if (!current || current.id !== call.id) return;
+    cancelListening();
     const lang = current.language;
     current.state = "active";
     current.turn = turn;
@@ -217,15 +251,37 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
       notice.textContent = text;
       notice.hidden = false;
     };
+    const paused = () => current.quiet >= QUIET_LIMIT;
+    const voiceMode = voiceFirst();
     const replies = node("div", "pa-call-replies");
+    // While speech-to-text is live the taps stay hidden: the patient just speaks. They come back after two quiet or
+    // failed turns, and are the only way in when speech-to-text is not live (demo mode).
+    const chips = node("div", "pa-call-chips");
     for (const option of turn.options || []) {
-      const b = node("button", "pa-call-opt", option.label);
+      const b = node("button", "pa-call-opt pa-call-opt--small", option.label);
       b.type = "button";
       b.addEventListener("click", () => onOption(call, turn, option, div, showNotice));
-      replies.append(b);
+      chips.append(b);
     }
+    chips.hidden = voiceMode && !paused();
     let mic = null;
-    if (canRecord()) {
+    let status = null;
+    if (canRecord() && voiceMode) {
+      status = node("p", "pa-call-listening", "");
+      status.setAttribute("aria-live", "polite");
+      mic = node("button", "pa-mic", TAP_TO_TALK);
+      mic.type = "button";
+      mic.disabled = true; // half-duplex: no recording while Nadi is speaking
+      mic.addEventListener("click", () => {
+        if (current && current.listening && current.listening.controller) {
+          sendNow(call, turn, div, showNotice, mic, status); // a tap while listening sends what was said so far
+        } else if (!current.listening) {
+          current.quiet = 0;
+          listen(call, turn, div, showNotice, mic, status, chips);
+        }
+      });
+      replies.append(status, mic, chips);
+    } else if (canRecord()) {
       mic = node("button", "pa-mic", "Hold to talk");
       mic.type = "button";
       mic.disabled = true; // half-duplex: no recording while Nadi is speaking
@@ -239,14 +295,109 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
         onAudio: (recorded) => onVoice(call, turn, recorded, div, showNotice),
         onError: showNotice,
       });
-      replies.append(mic, countdown);
+      replies.append(chips, mic, countdown);
     } else {
-      replies.append(node("p", "hint", VOICE_HINT));
+      replies.append(chips, node("p", "hint", VOICE_HINT));
     }
     div.append(replies, notice);
     const stillCurrent = () => current && current.id === call.id && current.state === "active" && current.turn === turn;
     await speak(turn.say, lines); // the words are always shown; a line with no voice just stays silent
-    if (mic && stillCurrent()) mic.disabled = false;
+    if (mic && stillCurrent()) {
+      mic.disabled = false;
+      if (voiceMode && !paused()) listen(call, turn, div, showNotice, mic, status, chips);
+      else if (status) status.textContent = TAP_TO_TALK;
+    }
+  }
+
+  // Voice-first: start listening by itself once Nadi's line has finished. The recording ends by itself after about
+  // 0.7 s of silence (15 s at most); 7 s with no speech sends the no_speech reply, which is never Taken or a yes.
+  async function listen(call, turn, div, showNotice, mic, status, chips) {
+    if (!current || current.id !== call.id || current.listening || current.turn !== turn) return;
+    const open = { controller: null, cancelled: false, sent: false };
+    current.listening = open;
+    mic.textContent = LISTENING;
+    mic.classList.add("pa-mic--listening");
+    status.textContent = LISTENING;
+    const reset = () => {
+      mic.classList.remove("pa-mic--listening");
+      mic.textContent = TAP_TO_TALK;
+      status.textContent = "";
+    };
+    try {
+      open.controller = await startRecording({
+        maxMs: MAX_RECORD_MS,
+        endpoint: {
+          silenceMs: SILENCE_MS,
+          noSpeechMs: NO_SPEECH_MS,
+          onSpeechEnd: () => sendNow(call, turn, div, showNotice, mic, status),
+          onNoSpeech: () => silence(call, turn, div, showNotice, open, reset),
+        },
+      });
+    } catch (err) {
+      console.error(err);
+      if (current && current.listening === open) current.listening = null;
+      current.quiet = QUIET_LIMIT; // no microphone: the taps and the mic button stay
+      chips.hidden = false;
+      reset();
+      showNotice(
+        String(err).startsWith("NotAllowedError")
+          ? "Microphone permission was denied. Tap a reply instead."
+          : "Could not start recording. Tap a reply instead.",
+      );
+      return;
+    }
+    if (open.cancelled || !current || current.listening !== open) open.controller.cancel();
+  }
+
+  async function sendNow(call, turn, div, showNotice, mic, status) {
+    const open = current && current.listening;
+    if (!open || open.sent || !open.controller) return;
+    open.sent = true;
+    current.listening = null;
+    mic.classList.remove("pa-mic--listening");
+    mic.textContent = TAP_TO_TALK;
+    status.textContent = "";
+    let recorded;
+    try {
+      recorded = await open.controller.stop();
+    } catch (err) {
+      console.error(err);
+      if (current && current.id === call.id && current.turn === turn) {
+        await quietTurn(call, turn, div, showNotice); // a clip too short to send is a quiet turn
+      }
+      return;
+    }
+    await onVoice(call, turn, recorded, div, showNotice);
+  }
+
+  async function silence(call, turn, div, showNotice, open, reset) {
+    if (open.sent || open.cancelled || !current || current.listening !== open) return;
+    open.sent = true;
+    current.listening = null;
+    open.controller.cancel(); // nothing is uploaded when no speech was detected
+    reset();
+    await quietTurn(call, turn, div, showNotice);
+  }
+
+  // A quiet turn: tell the server (no_speech, never Taken) and count it; two in a row pause listening.
+  async function quietTurn(call, turn, div, showNotice) {
+    if (!current || current.id !== call.id) return;
+    current.quiet += 1;
+    setControls(div, true);
+    try {
+      const res = await fetch(CALL_KINDS[current.kind].reply(call.id), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ option_id: NO_SPEECH_OPTION, expected_version: turn.version }),
+      });
+      if (!res.ok) throw new Error("reply " + res.status);
+      await advance(call, await res.json());
+    } catch (err) {
+      console.error(err);
+      showNotice(NOTICE);
+      current.turn = null;
+      sync();
+    }
   }
 
   async function advance(call, next) {
@@ -256,7 +407,9 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
   }
 
   async function onOption(call, turn, option, div, showNotice) {
+    cancelListening(); // a tap ends an open voice-first recording first
     stopSpeaking(); // a tap while Nadi is talking moves the call on
+    current.quiet = 0;
     setControls(div, true);
     try {
       const res = await fetch(CALL_KINDS[current.kind].reply(call.id), {
@@ -283,7 +436,10 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
       form.append("expected_version", String(turn.version));
       const res = await fetch(CALL_KINDS[current.kind].voice(call.id), { method: "POST", body: form });
       if (!res.ok) throw new Error("voice " + res.status);
-      await advance(call, await res.json());
+      const next = await res.json();
+      // A failed voice reply or an empty transcript is a quiet turn; anything heard resets the count.
+      current.quiet = next.voice === "failed" || next.voice === "demo" || !next.heard ? current.quiet + 1 : 0;
+      await advance(call, next);
     } catch (err) {
       console.error(err);
       showNotice(NOTICE);
@@ -294,6 +450,7 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
 
   // The closing lines, spoken, then the ended screen; the thread refreshes when the overlay closes.
   async function finish(call, turn) {
+    cancelListening();
     const lang = current.language;
     current.state = "ended-pending";
     const div = screen("pa-call--active", "Call with Nadi");
@@ -334,6 +491,8 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
             state: "active",
             turn: null,
             timer: null,
+            quiet: 0,
+            listening: null,
           };
         }
         await renderActive(call, call.turn);
