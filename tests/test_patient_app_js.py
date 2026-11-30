@@ -72,10 +72,10 @@ def test_patient_js_is_standalone(client):
 
 def test_patient_css_has_big_type_and_big_tap_targets(client):
     css = source(client, "/static/css/patient.css")
-    for selector in (".pa-shell", ".pa-thread", ".pa-msg", ".pa-msg--nadi", ".pa-msg--me", ".pa-dock", ".pa-btn", ".pa-hear"):
+    for selector in (".pa-shell", ".pa-thread", ".pa-msg", ".pa-msg--nadi", ".pa-msg--me", ".pa-dock", ".pa-chip", ".pa-hear"):
         assert selector + " {" in css, selector
-    assert "font-size: 22px" in block(css, ".pa-msg")
-    assert "min-height: 64px" in block(css, ".pa-btn")
+    assert "font-size: 20px" in block(css, ".pa-msg")
+    assert "min-height: 52px" in block(css, ".pa-chip")
     assert "min-width: 900px" in css
 
 
@@ -214,9 +214,9 @@ def test_patient_js_has_the_composer(client):
 
 def test_patient_css_styles_the_composer(client):
     css = source(client, "/static/css/patient.css")
-    for selector in (".pa-chip", ".pa-ask", ".pa-msg--warning", ".pa-btn--quiet"):
+    for selector in (".pa-chip", ".pa-ask", ".pa-msg--warning", ".pa-cam", ".pa-micbtn", ".pa-bar"):
         assert selector + " {" in css, selector
-    assert "min-height: 64px" in block(css, ".pa-chip")
+    assert "min-height: 52px" in block(css, ".pa-chip")
     warning = block(css, ".pa-msg--warning")
     assert "#FCE9E7" in warning and "var(--danger)" in warning
 
@@ -227,3 +227,67 @@ def test_smoke_script_has_the_patient_app_block_before_the_end(client):
     smoke = Path("scripts/smoke.sh").read_text(encoding="utf-8")
     assert "Phase 3.1 patient app" in smoke
     assert smoke.index("Phase 3.1 patient app") < smoke.index('echo "SMOKE OK"')
+
+
+# -- the chat home and the design files (quick task quick-chat-home) -----------------------------------------
+
+
+def test_patient_page_header_has_nadis_avatar_and_tagline(client):
+    html = source(client, "/")
+    assert 'class="pa-avatar"' in html and ">N</div>" in html
+    assert "Your medicine helper" in html
+
+
+def test_patient_css_matches_the_chat_design(client):
+    css = source(client, "/static/css/patient.css")
+    assert "--accent: #0B5D56" in css and "--bg: #EFEAE0" in css and "#D6F0D0" in css
+    assert "background: var(--accent)" in block(css, ".pa-header")
+    assert "padding: 16px 16px 14px" in block(css, ".pa-header")
+    avatar = block(css, ".pa-avatar")
+    assert "width: 48px" in avatar and "height: 48px" in avatar
+    assert "border-radius: 18px 18px 18px 4px" in block(css, ".pa-msg--nadi")
+    assert "background: #FFFFFF" in block(css, ".pa-msg--nadi")
+    assert "border-radius: 18px 18px 4px 18px" in block(css, ".pa-msg--me")
+    assert "background: #D6F0D0" in block(css, ".pa-msg--me")
+    assert "width: 56px" in block(css, ".pa-cam") and "height: 56px" in block(css, ".pa-cam")
+    assert "height: 56px" in css[css.index(".pa-ask input {") :].split("}", 1)[0]
+    mic = block(css, ".pa-micbtn")
+    assert "width: 64px" in mic and "height: 64px" in mic and "background: var(--accent)" in mic
+    assert '"Noto Sans"' in css and "system-ui" in css  # the system fonts are the offline fallback
+
+
+def test_patient_css_matches_the_call_design(client):
+    css = source(client, "/static/css/patient.css")
+    assert "background: #0F2A28" in block(css, ".pa-call--ring")
+    assert "padding: 96px 24px 72px" in block(css, ".pa-call--ring")
+    avatar = block(css, ".pa-call-avatar")
+    assert "width: 128px" in avatar and "height: 128px" in avatar
+    button = block(css, ".pa-call-btn")
+    assert "width: 84px" in button and "height: 84px" in button
+    assert "#15803D" in block(css, ".pa-call-btn--answer") and "#C2410C" in block(css, ".pa-call-btn--decline")
+
+
+def test_patient_js_has_the_composer_from_the_first_moment(client):
+    js = source(client, "/static/js/patient.js")
+    for pin in ("Send a photo", "Type a message", "pa-cam", "pa-micbtn", "onLabel", "createElementNS", "/api/chat/typed"):
+        assert pin in js, pin
+    assert "stage === \"agreed\" && askConfig && askConfig.enabled" in js  # only the plan chips wait for a saved plan
+    assert 'current.stage === "doubts"' in js  # typed words at a doubt are the answer to it
+    assert "fonts.googleapis.com" in js and "loadFont()" in js  # asked for, never waited for
+    html = source(client, "/")
+    assert "fonts.googleapis.com" not in html  # the page itself loads nothing from the network
+    for prop in INJECTION:
+        assert prop not in js
+
+
+def test_call_overlay_draws_later_and_answer_as_round_buttons(client):
+    js = source(client, "/static/js/call_overlay.js")
+    assert "Nadi is calling" in js and '"Later"' in js
+    assert "createElementNS" in js and "pa-call-actions" in js
+    for prop in INJECTION:
+        assert prop not in js
+
+
+def test_holdtotalk_can_keep_an_icon_button_s_picture(client):
+    js = source(client, "/static/js/voice_io.js")
+    assert "onLabel" in js

@@ -31,8 +31,10 @@ const CALL_KINDS = {
 };
 
 const LABELS = {
+  calling: { en: "Nadi is calling", hi: "Nadi फ़ोन कर रही है" },
   answer: { en: "Answer", hi: "उठाएं" },
   decline: { en: "Decline", hi: "काटें" },
+  later: { en: "Later", hi: "बाद में" },
   ended: { en: "Call ended", hi: "कॉल पूरी हुई" },
   missed: { en: "Missed call", hi: "छूटी हुई कॉल" },
   other: { en: "Answered on another screen", hi: "दूसरी स्क्रीन पर उठा ली गई" },
@@ -49,6 +51,46 @@ function node(tag, className, text) {
   if (className) n.className = className;
   if (text !== undefined) n.textContent = text;
   return n;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+// The two round call buttons carry a drawn icon (Call.dc.html): built with createElementNS, never from a string.
+function icon(paths, strokeWidth) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  for (const [name, value] of Object.entries({
+    "aria-hidden": "true",
+    width: "36",
+    height: "36",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": strokeWidth,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+  })) {
+    svg.setAttribute(name, value);
+  }
+  for (const d of paths) {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+const ICON_DECLINE = ["M6 6l12 12M18 6L6 18"];
+const ICON_ANSWER = ["M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"];
+
+// One round button with its word underneath (Later, Answer).
+function callAction(kind, name, word, paths, strokeWidth) {
+  const wrap = node("div", "pa-call-action");
+  const button = node("button", "pa-call-btn pa-call-btn--" + kind);
+  button.type = "button";
+  button.setAttribute("aria-label", name);
+  button.append(icon(paths, strokeWidth));
+  wrap.append(button, node("div", "", word));
+  return { wrap, button };
 }
 
 function label(key, lang) {
@@ -112,19 +154,21 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
     const lang = call.language || "en";
     current = { id: call.id, kind: call.kind, language: lang, state: "ringing", turn: null, timer: null };
     const div = screen("pa-call--ring", "Incoming call from Nadi");
-    div.append(node("div", "pa-call-avatar", "N"));
-    div.append(node("p", "pa-call-name", "Nadi"));
+    const top = node("div", "pa-call-top");
+    top.append(node("p", "pa-call-kicker", label("calling", lang)));
+    top.append(node("div", "pa-call-avatar", "N"));
+    top.append(node("p", "pa-call-name", "Nadi"));
     const subtitle = node("p", "pa-call-sub", CALL_KINDS[call.kind].subtitle[lang] || CALL_KINDS[call.kind].subtitle.en);
     subtitle.lang = lang;
-    div.append(subtitle);
-    const answer = node("button", "pa-call-btn pa-call-btn--answer", label("answer", lang));
-    answer.type = "button";
-    answer.addEventListener("click", () => onAnswer(call, answer));
-    const decline = node("button", "pa-call-btn pa-call-btn--decline", label("decline", lang));
-    decline.type = "button";
-    decline.addEventListener("click", () => onDecline(call));
-    div.append(answer, decline);
-    answer.focus();
+    top.append(subtitle);
+    const later = callAction("decline", label("decline", lang), label("later", lang), ICON_DECLINE, "2.2");
+    later.button.addEventListener("click", () => onDecline(call));
+    const answer = callAction("answer", label("answer", lang), label("answer", lang), ICON_ANSWER, "2");
+    answer.button.addEventListener("click", () => onAnswer(call, answer.button));
+    const actions = node("div", "pa-call-actions");
+    actions.append(later.wrap, answer.wrap);
+    div.append(top, actions);
+    answer.button.focus();
     stopSpeaking();
     if (onRing) onRing();
   }

@@ -20,6 +20,12 @@ const ASK_VOICE_URL = "/api/app/ask-voice";
 const ASK_CONFIG_URL = "/api/app/ask-config";
 const VOICE_HINT = "Voice needs localhost or HTTPS — type or tap instead";
 const ASK_FAILED = "Sorry, I could not answer that. Please try again.";
+const BUSY_FALLBACK = "Please finish the prescription we are on first.";
+const TYPED_URL = "/api/chat/typed";
+// Noto Sans as in the design files. It is requested after the page is up and never waited for: offline, the page
+// keeps the system fonts its stylesheet falls back to.
+const FONT_URL = "https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap";
+const SVG_NS = "http://www.w3.org/2000/svg";
 
 function node(tag, className, text) {
   const n = document.createElement(tag);
@@ -27,6 +33,46 @@ function node(tag, className, text) {
   if (text !== undefined) n.textContent = text;
   return n;
 }
+
+function loadFont() {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = FONT_URL;
+  document.head.append(link);
+}
+
+// A small drawn icon (the camera and the mic), built with createElementNS from fixed shapes, never from a string.
+function icon(size, shapes) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  const attrs = {
+    "aria-hidden": "true",
+    width: String(size),
+    height: String(size),
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "2",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+  };
+  for (const [name, value] of Object.entries(attrs)) svg.setAttribute(name, value);
+  for (const [tag, props] of shapes) {
+    const shape = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(props)) shape.setAttribute(name, value);
+    svg.append(shape);
+  }
+  return svg;
+}
+
+const CAMERA_SHAPES = [
+  ["path", { d: "M4 8h3l2-3h6l2 3h3v11H4z" }],
+  ["circle", { cx: "12", cy: "13", r: "3.5" }],
+];
+const MIC_SHAPES = [
+  ["rect", { x: "9", y: "3", width: "6", height: "11", rx: "3" }],
+  ["path", { d: "M5 11a7 7 0 0 0 14 0" }],
+  ["path", { d: "M12 18v3" }],
+];
 
 async function readJson(res) {
   if (!res.ok) throw new Error("app " + res.status);
@@ -45,10 +91,11 @@ export function mountPatientApp() {
   let greeting = null;
   let localCount = 0;
 
-  // The question composer (D-07): chips, a text box and a held mic, shown once a plan is saved.
+  // The composer: a camera, a text box and a held mic, drawn from the first moment (quick task quick-chat-home); the plan
+  // chips of D-07 join them once a plan is saved.
   let askConfig = null; // the last GET /api/app/ask-config
-  let composer = null; // {key, root, chips, input, send, mic, tick}
-  let asking = false; // a question is being answered: every composer control waits
+  let bar = null; // {root, input, cam, mic, tick}: built once, so a half-typed message survives every redraw
+  let asking = false; // a message is being answered: every composer control waits
   let micLocked = false; // the answer is being spoken: the mic waits (half duplex)
 
   // The photo being read, or one that could not be read: local to this page, never stored.
@@ -219,7 +266,7 @@ export function mountPatientApp() {
   // The sender's own photo as their bubble. It takes the id of the server's "Prescription sent" bubble, so the patient
   // is not shown two sender bubbles.
   function addPhotoBubble(file, rxId) {
-    const row = node("div", "pa-msg pa-msg--me");
+    const row = node("div", "pa-msg pa-msg--me pa-msg--photo");
     const img = node("img", "pa-photo");
     img.alt = "The prescription photo you sent";
     photoUrl = URL.createObjectURL(file);
@@ -237,17 +284,17 @@ export function mountPatientApp() {
 
   // ---- the dock -----------------------------------------------------------
 
-  function dockButton(label, className, onClick) {
-    const b = node("button", "pa-btn " + className, label);
+  // A tap reply: a 52 px chip. `quiet` is for the sample picker, which is for judges and not the main way in.
+  function chip(label, quiet, onClick) {
+    const b = node("button", "pa-chip" + (quiet ? " pa-chip--quiet" : ""), label);
     b.type = "button";
-    b.disabled = busy;
+    b.disabled = busy || asking;
     b.addEventListener("click", onClick);
     return b;
   }
 
   function setBusy(value) {
     busy = value;
-    for (const b of dock.querySelectorAll("button")) b.disabled = busy;
     syncComposer();
   }
 
@@ -273,15 +320,15 @@ export function mountPatientApp() {
     return !reading && (START_STAGES.includes(state.stage) || failed);
   }
 
-  // ---- the composer: ask about the plan (D-07) -----------------------------------------
+  // ---- the composer: talk to Nadi, ask about the plan --------------------------------------
 
   function syncComposer() {
-    if (!composer) return;
     const off = busy || asking;
-    for (const chip of composer.chips) chip.disabled = off;
-    composer.input.disabled = off;
-    composer.send.disabled = off;
-    if (composer.mic) composer.mic.disabled = off || micLocked;
+    for (const b of dock.querySelectorAll(".pa-chip")) b.disabled = off;
+    if (!bar) return;
+    bar.input.disabled = off;
+    bar.cam.disabled = off || !(current && canStart(current));
+    bar.mic.disabled = off || micLocked || !canRecord();
   }
 
   function localBubble(who, kind, text, lang, label) {
@@ -299,12 +346,16 @@ export function mountPatientApp() {
     return row;
   }
 
+  function patientLang() {
+    return (current && current.patient && current.patient.language) || (askConfig && askConfig.lang) || "en";
+  }
+
   // The answer: a Nadi bubble with an honest note, spoken by the browser voice. Nothing is stored; a reload clears it.
   async function showAnswer(body) {
     const config = askConfig || {};
     const note = body.kind === "plan" ? config.note_plan : body.kind === "model" ? config.note_model : null;
     const kind = body.kind === "warning" ? "warning" : "answer";
-    const lang = body.lang || (current && current.patient ? current.patient.language : "en");
+    const lang = body.lang || patientLang();
     localBubble("nadi", kind, body.answer, lang, note);
     silence();
     micLocked = true;
@@ -317,7 +368,30 @@ export function mountPatientApp() {
     }
   }
 
-  async function settleAsk(send) {
+  // A line of medicine names (typed, or heard and written out): the existing typed flow starts the prescription, but only
+  // where a new one may start. Anything else it says (a refusal sentence) is shown as Nadi's bubble.
+  async function sendMedicines(text) {
+    if (!current || !canStart(current)) {
+      localBubble("nadi", "answer", (askConfig && askConfig.busy) || BUSY_FALLBACK, patientLang());
+      return;
+    }
+    const res = await fetch(TYPED_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (res.status === 422) {
+      const problem = await res.json().catch(() => null);
+      localBubble("nadi", "answer", problem && typeof problem.detail === "string" ? problem.detail : ASK_FAILED, patientLang());
+      return;
+    }
+    if (!res.ok) throw new Error("typed " + res.status);
+    pickerOpen = false;
+    failed = false;
+    await refresh(); // the new prescription's thread starts with the sender's typed line
+  }
+
+  async function settleAsk(send, typed) {
     if (asking) return;
     asking = true;
     syncComposer();
@@ -326,22 +400,24 @@ export function mountPatientApp() {
       const body = await send();
       thinking.remove();
       if (body.heard) localBubble("sender", "text", body.heard, body.lang);
-      await showAnswer(body);
+      if (body.kind === "medicines") await sendMedicines(typed || body.heard || "");
+      else if (body.kind !== "handled") await showAnswer(body);
     } catch (err) {
       console.error(err);
       thinking.remove();
-      localBubble("nadi", "answer", ASK_FAILED, (current && current.patient && current.patient.language) || "en");
+      localBubble("nadi", "answer", ASK_FAILED, patientLang());
     } finally {
       asking = false;
       syncComposer();
     }
   }
 
+  // Before a plan is saved the server answers small talk (hi, the doctor) or says "medicines"; after it, questions
+  // about the plan. Both are the same route.
   function askQuestion(text) {
     const question = (text || "").trim();
     if (!question || asking) return;
-    const lang = askConfig ? askConfig.lang : "en";
-    localBubble("sender", "text", question, lang);
+    localBubble("sender", "text", question, patientLang());
     return settleAsk(async () => {
       const res = await fetch(ASK_URL, {
         method: "POST",
@@ -350,7 +426,30 @@ export function mountPatientApp() {
       });
       if (!res.ok) throw new Error("ask " + res.status);
       return res.json();
+    }, question);
+  }
+
+  // While Nadi is asking about a medicine, typed words are the answer to that question (the existing chat answer route).
+  function answerDoubt(text) {
+    if (!text || asking || !current) return;
+    localBubble("sender", "text", text, patientLang());
+    return settleAsk(async () => {
+      const res = await fetch("/api/chat/" + current.prescription_id + "/answer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "text", value: text, expected_version: current.version }),
+      });
+      if (!res.ok && res.status !== 409) throw new Error("answer " + res.status);
+      await refresh(); // a 409 means the page was stale: the refresh is the whole answer
+      return { kind: "handled" };
     });
+  }
+
+  function submitText(raw) {
+    const text = (raw || "").trim();
+    if (!text || asking || busy) return;
+    if (current && current.stage === "doubts") return answerDoubt(text);
+    return askQuestion(text);
   }
 
   function askByVoice(recorded) {
@@ -363,58 +462,64 @@ export function mountPatientApp() {
     });
   }
 
-  function buildComposer(config) {
+  // The composer row, built once: camera, text box, hold-to-talk mic (Main.dc.html: 56, 56 and 64 px).
+  function buildBar() {
     const root = node("div", "pa-composer");
-    const chips = config.chips.map((chip) => {
-      const b = node("button", "pa-btn pa-chip", chip.label);
-      b.type = "button";
-      b.addEventListener("click", () => askQuestion(chip.text));
-      root.append(b);
-      return b;
-    });
-    let mic = null;
-    const tick = node("span", "pa-call-count", "");
-    if (canRecord()) {
-      mic = node("button", "pa-mic", "Hold to talk");
-      mic.type = "button";
-      holdToTalk(mic, {
-        maxMs: 15000,
-        onTick: (remaining) => {
-          tick.textContent = remaining == null ? "" : Math.ceil(remaining / 1000) + " s left";
-        },
-        onAudio: (recorded) => askByVoice(recorded),
-        onError: (message) => localBubble("nadi", "answer", message, config.lang),
-      });
-      root.append(mic, tick);
-    } else {
-      root.append(node("p", "hint", VOICE_HINT));
-    }
+    const tick = node("p", "pa-tick", "");
+    tick.setAttribute("aria-live", "off");
+    const row = node("div", "pa-bar");
+
+    const cam = node("button", "pa-cam");
+    cam.type = "button";
+    cam.setAttribute("aria-label", "Send a photo");
+    cam.append(icon(28, CAMERA_SHAPES));
+    cam.addEventListener("click", () => photoInput.click());
+
     const form = node("form", "pa-ask");
     const input = node("input");
     input.type = "text";
-    input.maxLength = config.max_chars;
-    input.placeholder = config.hint;
-    input.setAttribute("aria-label", config.hint);
     input.autocomplete = "off";
-    const send = node("button", "pa-btn pa-ask-send", config.send);
-    send.type = "submit";
-    form.append(input, send);
+    input.enterKeyHint = "send";
+    form.append(input);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const text = input.value;
+      if (!text.trim() || asking || busy) return;
       input.value = "";
-      askQuestion(text);
+      submitText(text);
     });
-    root.append(form);
-    return { key: JSON.stringify(config), root, chips, input, send, mic, tick };
+
+    const mic = node("button", "pa-micbtn");
+    mic.type = "button";
+    mic.setAttribute("aria-label", "Hold to talk");
+    mic.append(icon(30, MIC_SHAPES));
+    if (canRecord()) {
+      holdToTalk(mic, {
+        maxMs: 15000,
+        onTick: (remaining) => {
+          tick.textContent = remaining == null ? "" : "Recording… " + Math.ceil(remaining / 1000) + " s left";
+        },
+        onLabel: (text) => mic.setAttribute("aria-label", text),
+        onAudio: (recorded) => askByVoice(recorded),
+        onError: (message) => localBubble("nadi", "answer", message, patientLang()),
+      });
+    }
+    row.append(cam, form, mic);
+    root.append(tick, row);
+    if (!canRecord()) root.append(node("p", "hint", VOICE_HINT));
+    return { root, input, cam, mic, tick };
   }
 
-  // The same composer element is reused on every dock redraw, so a half-typed question survives a refresh.
-  function composerFor(config) {
-    const key = JSON.stringify(config);
-    if (!composer || composer.key !== key) composer = buildComposer(config);
-    syncComposer();
-    return composer.root;
+  // The same composer element is reused on every dock redraw, so a half-typed message survives a refresh.
+  function composerRoot() {
+    if (!bar) bar = buildBar();
+    const config = askConfig || {};
+    const planned = config.enabled && current && current.stage === "agreed";
+    const hint = planned ? config.hint : config.type_hint || "Type a message";
+    bar.input.placeholder = hint;
+    bar.input.setAttribute("aria-label", hint);
+    bar.input.maxLength = config.max_chars || 300;
+    return bar.root;
   }
 
   async function loadAskConfig() {
@@ -430,9 +535,10 @@ export function mountPatientApp() {
     const state = current;
     dock.textContent = "";
     if (!state || state.stage === "no_profile") return;
+    const chips = node("div", "pa-chips");
     for (const reply of state.quick_replies) {
-      dock.append(
-        dockButton(reply.label, "pa-btn--primary", () => {
+      chips.append(
+        chip(reply.label, false, () => {
           pickerOpen = false;
           if (reply.kind === "call") post("/api/chat/" + state.prescription_id + "/call");
           else
@@ -445,31 +551,32 @@ export function mountPatientApp() {
         }),
       );
     }
-    const asked = state.stage === "agreed" && askConfig && askConfig.enabled;
-    if (asked) dock.append(composerFor(askConfig));
-    if (!canStart(state)) return;
-    const quiet = asked ? "pa-btn--quiet" : "";
-    dock.append(
-      dockButton(failed ? "Send another photo" : "Send a photo", asked ? quiet : "pa-btn--primary", () => photoInput.click()),
-    );
-    const tiles = samples.filter((tile) => tile.has_fixture);
-    if (tiles.length === 0) return;
-    dock.append(
-      dockButton("Use a sample prescription", quiet, () => {
-        pickerOpen = !pickerOpen;
-        drawDock();
-      }),
-    );
-    if (!pickerOpen) return;
-    for (const tile of tiles) {
-      dock.append(
-        dockButton("Use sample: " + tile.label, "pa-btn--sample " + quiet, () => {
-          pickerOpen = false;
-          failed = false;
-          post("/api/chat/sample/" + encodeURIComponent(tile.id));
+    if (state.stage === "agreed" && askConfig && askConfig.enabled) {
+      for (const suggestion of askConfig.chips) chips.append(chip(suggestion.label, false, () => askQuestion(suggestion.text)));
+    }
+    const tiles = canStart(state) ? samples.filter((tile) => tile.has_fixture) : [];
+    if (tiles.length > 0) {
+      chips.append(
+        chip("Use a sample prescription", true, () => {
+          pickerOpen = !pickerOpen;
+          drawDock();
         }),
       );
+      if (pickerOpen) {
+        for (const tile of tiles) {
+          chips.append(
+            chip("Use sample: " + tile.label, true, () => {
+              pickerOpen = false;
+              failed = false;
+              post("/api/chat/sample/" + encodeURIComponent(tile.id));
+            }),
+          );
+        }
+      }
     }
+    if (chips.children.length > 0) dock.append(chips);
+    dock.append(composerRoot());
+    syncComposer();
   }
 
   // ---- drawing the state --------------------------------------------------
@@ -505,8 +612,8 @@ export function mountPatientApp() {
   async function refresh() {
     try {
       const state = await readJson(await fetch("/api/app/state"));
-      if (state.stage === "agreed") await loadAskConfig();
-      else askConfig = null;
+      if (state.stage === "no_profile") askConfig = null;
+      else await loadAskConfig();
       draw(state);
     } catch (err) {
       console.error(err);
@@ -632,4 +739,5 @@ export function mountPatientApp() {
   return { refresh, silence };
 }
 
+loadFont();
 mountPatientApp();

@@ -1,11 +1,30 @@
-/* The patient's one-thread page (Phase 3.1). One column, big type, big buttons. Tokens come from app.css. */
+/* The patient's chat (Phase 3.1, restyled by quick task quick-chat-home to the Nadi design files Main.dc.html and
+   Call.dc.html). One column, big type, big buttons. The tokens below replace the caregiver pages' warm palette for this
+   page only. Noto Sans is requested at run time by patient.js; the system fonts below are the fallback offline. */
 
 body.pa-body {
+  --bg: #EFEAE0;
+  --surface: #FFFFFF;
+  --accent: #0B5D56;
+  --accent-dark: #083F3B;
+  --accent-soft: #D6F0D0;
+  --ink: #1C1B19;
+  --muted: #5C5850;
+  --ok: #15803D;
+  --danger: #C2410C;
+  --line: #D9D2C3;
   margin: 0;
   height: 100dvh;
   background: var(--bg);
+  color: var(--ink);
+  font-family: "Noto Sans", "Noto Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 20px;
+  line-height: 1.4;
   overflow: hidden;
 }
+
+body.pa-body a { color: var(--accent); }
+body.pa-body a:hover { color: var(--accent-dark); }
 
 .pa-shell {
   display: flex;
@@ -14,26 +33,49 @@ body.pa-body {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
+  background: var(--bg);
 }
+
+/* ---------- Header: teal, Nadi's avatar, name and tagline ---------- */
 
 .pa-header {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  background: var(--surface);
-  border-bottom: 2px solid var(--line);
+  gap: 12px;
+  padding: 16px 16px 14px;
+  background: var(--accent);
+  color: #FFFFFF;
 }
 
+.pa-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 24px;
+  background: #FFFFFF;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.pa-head-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pa-title { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; }
+.pa-subtitle { margin: 0; font-size: 15px; line-height: 1.3; opacity: 0.9; }
+
+/* The judges' Demo menu sits at the far end of the header, quiet and outlined. */
 .pa-demo-toggle {
+  margin-left: auto;
   min-height: 44px;
   padding: 0 14px;
   font-size: 16px;
-  color: var(--muted);
+  color: #FFFFFF;
   background: transparent;
-  border: 2px solid var(--line);
-  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: 22px;
   cursor: pointer;
 }
 
@@ -47,8 +89,9 @@ body.pa-body {
   flex-direction: column;
   gap: 10px;
   padding: 12px 16px;
+  color: var(--ink);
   background: var(--accent-soft);
-  border: 2px dashed var(--line);
+  border: 2px dashed var(--accent);
 }
 
 .pa-demo-panel[hidden] { display: none; }
@@ -60,7 +103,7 @@ body.pa-body {
   background: var(--surface);
   color: var(--ink);
   border: 2px solid var(--line);
-  border-radius: 10px;
+  border-radius: 24px;
   cursor: pointer;
 }
 
@@ -72,7 +115,7 @@ body.pa-body {
   min-height: 48px;
   padding: 0 12px;
   font-size: 18px;
-  color: var(--ink);
+  color: var(--accent);
 }
 
 .pa-toast {
@@ -91,51 +134,55 @@ body.pa-body {
   z-index: 10;
 }
 
-.pa-title {
-  margin: 0;
-  font-size: 1.4rem;
-  line-height: 1.25;
-}
+/* ---------- The thread ---------- */
 
 .pa-thread {
   flex: 1;
   overflow-y: auto;
-  padding: 12px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-/* A bubble: Nadi's on the left in white, the patient's on the right in a tint of the accent. No fixed heights: Hindi must not clip. */
+/* A bubble: Nadi's white on the left, the patient's light green on the right. No fixed heights: Hindi must not clip. */
 .pa-msg {
-  max-width: 88%;
-  font-size: 22px;
-  line-height: 1.45;
+  font-size: 20px;
+  line-height: 1.4;
   padding: 12px 16px;
-  border-radius: 18px;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
 
 .pa-msg .pa-text { margin: 0; }
-.pa-msg .hint { margin: 6px 0 0; font-size: 16px; color: var(--muted); }
+.pa-msg .hint { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
 
 .pa-msg--nadi {
   align-self: flex-start;
-  background: var(--surface);
-  border: 2px solid var(--line);
-  border-top-left-radius: 4px;
+  max-width: 84%;
+  background: #FFFFFF;
+  border-radius: 18px 18px 18px 4px;
 }
 
 .pa-msg--me {
   align-self: flex-end;
-  background: var(--accent-soft);
-  border: 2px solid var(--accent);
-  border-top-right-radius: 4px;
+  max-width: 78%;
+  background: #D6F0D0;
+  border-radius: 18px 18px 4px 18px;
 }
 
+/* The prescription photo the patient sent: a small card, as in the design. */
+.pa-msg--photo {
+  width: 180px;
+  height: 120px;
+  padding: 8px;
+  white-space: normal;
+}
+
+.pa-msg--photo .pa-photo { width: 100%; height: 100%; max-width: none; max-height: none; }
+
 .pa-msg--plan {
-  font-size: 22px;
+  font-size: 20px;
   border-left: 4px solid var(--accent);
 }
 
@@ -143,7 +190,6 @@ body.pa-body {
 .pa-msg--summary {
   align-self: center;
   background: transparent;
-  border: 0;
   color: var(--muted);
   font-size: 20px;
   text-align: center;
@@ -162,20 +208,27 @@ body.pa-body {
   min-height: 44px;
   margin-top: 8px;
   padding: 0 16px;
-  font-size: 18px;
+  font-size: 16px;
   background: transparent;
-  color: var(--ink);
-  border: 2px solid var(--line);
-  border-radius: 12px;
+  color: var(--accent);
+  border: 2px solid var(--accent);
+  border-radius: 22px;
+  cursor: pointer;
 }
 
-.pa-note { font-size: 22px; line-height: 1.45; margin: 0; }
+.pa-note { font-size: 20px; line-height: 1.4; margin: 0; }
 .pa-link { font-size: 18px; color: var(--muted); }
 
+.pa-msg--warning {
+  border: 3px solid var(--danger);
+  background: #FCE9E7;
+}
+
+/* ---------- The dock: tap chips, then the composer (camera, text box, mic) ---------- */
+
 .pa-dock {
-  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-top: 2px solid var(--line);
+  padding: 12px 12px calc(20px + env(safe-area-inset-bottom));
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -185,27 +238,83 @@ body.pa-body {
 
 .pa-dock:empty { display: none; }
 
-.pa-btn {
-  width: 100%;
-  min-height: 64px;
-  font-size: 20px;
-  font-weight: 700;
-  border-radius: 16px;
-  border: 2px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
+.pa-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* A tap reply: 52 px high, outlined in the accent colour. */
+.pa-chip {
+  min-height: 52px;
+  padding: 0 20px;
+  font-size: 19px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--accent);
+  background: #FFFFFF;
+  border: 2px solid var(--accent);
+  border-radius: 26px;
   cursor: pointer;
 }
 
-.pa-btn--primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink);
+.pa-chip--quiet { color: var(--muted); border-color: var(--line); font-weight: 400; }
+.pa-chip:disabled { opacity: 0.6; cursor: default; }
+
+.pa-composer { display: flex; flex-direction: column; gap: 6px; }
+.pa-bar { display: flex; align-items: center; gap: 10px; }
+
+.pa-cam {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 28px;
+  background: #FFFFFF;
+  color: #3D3A35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
-.pa-btn--sample { font-weight: 600; }
+.pa-ask { flex-grow: 1; min-width: 0; display: flex; margin: 0; }
 
-.pa-btn:disabled { opacity: 0.6; cursor: default; }
+.pa-ask input {
+  width: 100%;
+  height: 56px;
+  min-width: 0;
+  padding: 0 20px;
+  font-size: 19px;
+  font-family: inherit;
+  color: var(--ink);
+  background: #FFFFFF;
+  border: none;
+  border-radius: 28px;
+}
+
+.pa-ask input:disabled { opacity: 0.6; }
+
+.pa-micbtn {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 32px;
+  background: var(--accent);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.pa-micbtn.mic-btn--recording { background: var(--danger); }
+.pa-cam:disabled, .pa-micbtn:disabled { opacity: 0.5; cursor: default; }
+
+.pa-tick { margin: 0; font-size: 16px; color: var(--muted); text-align: center; }
+.pa-tick:empty { display: none; }
+.pa-dock .hint { margin: 0; font-size: 16px; color: var(--muted); }
 
 @media (min-width: 900px) {
   .pa-shell {
@@ -216,7 +325,7 @@ body.pa-body {
   }
 }
 
-/* ---------- The incoming call (plan 03.1-01, D-04): full screen over the thread ---------- */
+/* ---------- The incoming call (Call.dc.html): a dark full-screen call with Later and Answer ---------- */
 
 .pa-call {
   position: fixed;
@@ -225,63 +334,76 @@ body.pa-body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 16px;
   padding: 24px;
   overflow-y: auto;
 }
 
-.pa-call--ring { background: var(--ink); color: var(--bg); }
+.pa-call--ring {
+  justify-content: space-between;
+  padding: 96px 24px 72px;
+  background: #0F2A28;
+  color: #FFFFFF;
+}
+
 .pa-call--active { background: var(--bg); color: var(--ink); justify-content: flex-start; }
 
+.pa-call-top { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.pa-call-kicker { margin: 0; font-size: 18px; opacity: 0.85; }
+
 .pa-call-avatar {
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--ink);
+  width: 128px;
+  height: 128px;
+  border-radius: 64px;
+  background: #FFFFFF;
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 48px;
-  font-weight: 800;
+  font-size: 56px;
+  font-weight: 700;
 }
 
 .pa-call--ring .pa-call-avatar { animation: pa-pulse 1.4s ease-in-out infinite; }
 
 @keyframes pa-pulse {
   0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.08); }
+  50% { transform: scale(1.06); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pa-call--ring .pa-call-avatar { animation: none; }
 }
 
-.pa-call-name { margin: 0; font-size: 36px; font-weight: 800; }
-.pa-call-sub { margin: 0 0 16px; font-size: 22px; line-height: 1.4; text-align: center; }
+.pa-call-name { margin: 0; font-size: 34px; font-weight: 700; }
+.pa-call-sub { margin: 0; font-size: 20px; line-height: 1.4; text-align: center; opacity: 0.9; }
+
+.pa-call-actions { width: 100%; display: flex; justify-content: space-around; }
+.pa-call-action { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 19px; }
 
 .pa-call-btn {
-  width: 100%;
-  max-width: 420px;
+  width: 84px;
+  height: 84px;
   min-height: 72px;
-  font-size: 24px;
-  font-weight: 800;
-  border-radius: 36px;
-  border: 0;
-  color: #fff;
+  padding: 0;
+  border-radius: 42px;
+  border: none;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 
-.pa-call-btn--answer { background: var(--ok); }
-.pa-call-btn--decline { background: var(--danger); }
+.pa-call-btn--answer { background: #15803D; }
+.pa-call-btn--decline { background: #C2410C; }
 .pa-call-btn:disabled { opacity: 0.6; cursor: default; }
 
 .pa-call-lines { width: 100%; max-width: 520px; }
-.pa-call-lines .caption { margin: 0 0 12px; font-size: 24px; line-height: 1.45; white-space: pre-line; }
+.pa-call-lines .caption { margin: 0 0 12px; font-size: 24px; line-height: 1.4; white-space: pre-line; }
 .pa-call-lines .hint, .pa-call .hint { font-size: 18px; color: var(--muted); }
 .pa-call-heard { width: 100%; max-width: 520px; margin: 0; font-size: 20px; color: var(--muted); }
-.pa-call-ended { margin: auto 0; font-size: 32px; font-weight: 800; text-align: center; }
+.pa-call-ended { margin: auto 0; font-size: 32px; font-weight: 700; text-align: center; }
 .pa-call-notice { width: 100%; max-width: 520px; margin: 0; font-size: 20px; color: var(--danger); }
 
 .pa-call-replies {
@@ -297,10 +419,11 @@ body.pa-body {
   min-height: 64px;
   font-size: 22px;
   font-weight: 700;
-  border-radius: 16px;
+  font-family: inherit;
+  border-radius: 32px;
   border: 2px solid var(--accent);
   background: var(--accent);
-  color: var(--ink);
+  color: #FFFFFF;
   cursor: pointer;
 }
 
@@ -309,10 +432,11 @@ body.pa-body {
   min-height: 80px;
   font-size: 22px;
   font-weight: 700;
-  border-radius: 16px;
-  border: 2px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
+  font-family: inherit;
+  border-radius: 40px;
+  border: 2px solid var(--accent);
+  background: #FFFFFF;
+  color: var(--accent);
   cursor: pointer;
   touch-action: none;
   user-select: none;
@@ -321,45 +445,3 @@ body.pa-body {
 .pa-mic.mic-btn--recording { background: var(--danger); border-color: var(--danger); color: #fff; }
 .pa-call-opt:disabled, .pa-mic:disabled { opacity: 0.6; cursor: default; }
 .pa-call-count { font-size: 18px; text-align: center; }
-
-/* ---------- The question composer (plan 03.1-03, D-07) ---------- */
-
-.pa-composer { display: flex; flex-direction: column; gap: 10px; }
-.pa-composer .hint { margin: 0; font-size: 18px; color: var(--muted); }
-
-.pa-chip {
-  width: 100%;
-  min-height: 64px;
-  background: var(--accent-soft);
-  border: 2px solid var(--accent);
-}
-
-.pa-ask { display: flex; gap: 10px; align-items: stretch; }
-
-.pa-ask input {
-  flex: 1;
-  min-width: 0;
-  min-height: 64px;
-  padding: 0 14px;
-  font-size: 22px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 2px solid var(--line);
-  border-radius: 16px;
-}
-
-.pa-ask .pa-ask-send { width: auto; min-width: 96px; min-height: 64px; padding: 0 18px; background: var(--accent); border-color: var(--accent); }
-.pa-ask input:disabled { opacity: 0.6; }
-
-.pa-msg--warning {
-  border: 3px solid var(--danger);
-  background: #FCE9E7;
-}
-
-.pa-btn--quiet {
-  min-height: 56px;
-  font-size: 20px;
-  font-weight: 600;
-  background: transparent;
-  color: var(--muted);
-}

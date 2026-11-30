@@ -172,7 +172,9 @@ export async function speak(says, captionEl) {
 //   onTick(remainingMs)   called while recording; "" is shown when it ends
 //   onAudio(recorded)     async; receives {blob, mimeType, ext, durationMs}; the upload happens here
 //   onError(message)      the microphone could not be used, or onAudio failed
-export function holdToTalk(button, { maxMs = 15000, onTick, onAudio, onError } = {}) {
+//   onLabel(text)         optional: told "Recording... release to send" and "Hold to talk" instead of the button's
+//                         text being replaced (an icon-only mic keeps its picture and sets its aria-label)
+export function holdToTalk(button, { maxMs = 15000, onTick, onAudio, onError, onLabel } = {}) {
   const IDLE_LABEL = "Hold to talk";
   let pressed = false;
   let recording = null;
@@ -211,7 +213,8 @@ export function holdToTalk(button, { maxMs = 15000, onTick, onAudio, onError } =
       }
       recording = controller;
       button.classList.add("mic-btn--recording");
-      button.textContent = "Recording... release to send";
+      if (onLabel) onLabel("Recording... release to send");
+      else button.textContent = "Recording... release to send";
     } catch (err) {
       pressed = false;
       console.error(err);
@@ -231,7 +234,8 @@ export function holdToTalk(button, { maxMs = 15000, onTick, onAudio, onError } =
     const controller = recording;
     recording = null;
     button.classList.remove("mic-btn--recording");
-    button.textContent = IDLE_LABEL;
+    if (onLabel) onLabel(IDLE_LABEL);
+    else button.textContent = IDLE_LABEL;
     tick(null);
     sending = true;
     try {
