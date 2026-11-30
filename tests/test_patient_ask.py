@@ -200,10 +200,11 @@ def test_hindi_profile_gets_hindi_templates(ready_hi):
     assert ask(ready_hi, "xyz")["answer"] == "कृपया इसके बारे में अपने डॉक्टर या परिवार से पूछिए।"
 
 
-def test_no_medicine_saved_is_the_fixed_line(rx_open):
+def test_no_medicine_saved_is_small_talk_never_a_plan_answer(rx_open):
     client = open_chat_client(rx_open)
     body = ask(client, "Which tablet now?")
-    assert body["answer"] == FIXED and body["kind"] == "fixed"
+    assert body["kind"] == "talk"  # no saved plan: the fixed help line (see tests/test_small_talk.py), not a plan answer
+    assert body["answer"].startswith("I can help with your medicines.")
 
 
 def test_the_chips_answer_in_both_languages(ready, ready_hi):

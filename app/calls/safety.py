@@ -7,6 +7,7 @@ what the patient said (the transcript, the symptom words) is never part of an al
 """
 
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.db.repo import add_alert, stop_calls
@@ -14,6 +15,7 @@ from app.refdata.loader import ReferenceData, phrase
 from app.rx.readback import fill
 
 PATIENT_STOP_REASON = "patient_stop"
+WARNING_ALERT_WINDOW = timedelta(minutes=5)
 
 Events = list[tuple[str, dict[str, Any]]]
 
@@ -36,3 +38,23 @@ def stop_all(conn: sqlite3.Connection, ref: ReferenceData, patient: dict[str, An
 def raise_warning(conn: sqlite3.Connection, ref: ReferenceData, patient: dict[str, Any], now_iso: str) -> Events:
     """A warning sign was heard: write the caregiver alert. Only the fixed template and the patient's name are stored."""
     return _alert(conn, ref, patient, "warning", "alert_warning", now_iso)
+
+
+def _aware(stamp: str) -> datetime:
+    parsed = datetime.fromisoformat(stamp)
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+
+
+def warning_open(conn: sqlite3.Connection, now: datetime) -> bool:
+    """True while an unacknowledged warning alert created within the window exists."""
+    for row in conn.execute("SELECT created_at FROM alerts WHERE kind = 'warning' AND acknowledged_at IS NULL"):
+        if _aware(row["created_at"]) >= now - WARNING_ALERT_WINDOW:
+            return True
+    return False
+
+
+def raise_warning_once(conn: sqlite3.Connection, ref: ReferenceData, patient: dict[str, Any], now: datetime) -> Events:
+    """raise_warning, but not again while an unacknowledged warning from the last 5 minutes is open. Caller commits."""
+    if warning_open(conn, now):
+        return []
+    return raise_warning(conn, ref, patient, now.isoformat(timespec="microseconds"))

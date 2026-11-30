@@ -97,8 +97,8 @@ def test_the_typed_text_is_bounded_and_a_message_without_a_medicine_name_is_a_42
 
     none = type_in(client, "1-0-1 after food 5 days")
     assert none.status_code == 422
-    assert none.json()["detail"] == (
-        "I couldn't find a medicine name in that. Type one medicine per line, like: Dolo 650 1-0-1 after food 5 days."
+    assert none.json()["detail"] == (  # no drugs.csv brand in it: the fixed small-talk line, never a medicine doubt
+        "I can help with your medicines. Please send a photo of your prescription, or type the medicine names."
     )
     assert rows(client, "SELECT COUNT(*) AS n FROM prescriptions")[0]["n"] == 0  # nothing was created
 

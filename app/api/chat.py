@@ -39,7 +39,8 @@ from app.api.rx_edit import EditIn, VersionIn, add_turn, edit_turn, remove_turn
 from app.api.rx_upload import TYPED_LINE
 from app.calls.dose import find_warning
 from app.calls.orchestrator import end_call, expire_ringing
-from app.calls.safety import raise_warning
+from app.calls import small_talk
+from app.calls.safety import raise_warning, raise_warning_once
 from app.calls.setup import (
     SETUP_KIND,
     MEAL_TIME_SCHEMA,
@@ -586,15 +587,31 @@ async def chat_typed(body: TypedIn, request: Request) -> dict[str, Any]:
     Every line goes through the same typed-edit checks as a Phase 2 typed correction (app.rx.typed, machine.typed_medicine):
     the values are the sender's own, a name that is near, a sound-alike or not on the list is still asked, and a missing
     timing or duration stays missing and is asked. The prescription is created first and earlier open ones are
-    abandoned after (IN-04). The text is only matched, never evaluated, and is not stored.
+    abandoned after (IN-04). The text is only matched, never evaluated, and is not stored. A message with no drugs.csv
+    brand in it is not a medicine: warning words get the 108 line and an alert, anything else the fixed small-talk line,
+    as a 422 with that sentence.
     """
     state = request.app.state
     rx_id = uuid.uuid4().hex
     conn = _open(request)
+    warned: list[tuple[str, dict[str, Any]]] = []
     try:
         patient = rx._patient(conn)
         ctx = rx.build_ctx(request, patient)
         lang = patient["language"]
+        # A message with no medicine in it is never read as one ("Hi" is not a medicine): warning words first (108 line
+        # and a caregiver alert), then the fixed small-talk reply, both as the 422 sentence the chat shows.
+        if find_warning(body.text, ctx.ref) is not None:
+            warned = raise_warning_once(conn, ctx.ref, patient, ctx.now)
+            conn.commit()
+            reply = phrase(ctx.ref, lang, "call_warning")
+        else:
+            spoken = small_talk.route_text(body.text, ctx)
+            reply = None if spoken == small_talk.MEDICINES else small_talk.reply(spoken, lang, patient["name"], ctx.ref)
+        if reply is not None:
+            for event_type, data in warned:
+                state.bus.publish(event_type, data)
+            raise HTTPException(status_code=422, detail=reply)
         medicines = []
         for chunk in split_medicines(body.text, ctx):
             fields = parse_medicine(chunk, ctx)

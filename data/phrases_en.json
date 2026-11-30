@@ -170,5 +170,10 @@
   "chat_ui_ask_hint": "Ask about your medicines",
   "chat_ui_ask_send": "Ask",
   "chat_ui_ask_note_plan": "Answer from your plan",
-  "chat_ui_ask_note_model": "Written by AI from your plan, then checked"
+  "chat_ui_ask_note_model": "Written by AI from your plan, then checked",
+  "smalltalk_greeting": "Hi {name}! I'm Nadi. How can I help you today?",
+  "smalltalk_health": "I hope you feel better soon. Please send me a photo of your prescription.",
+  "smalltalk_other": "I can help with your medicines. Please send a photo of your prescription, or type the medicine names.",
+  "app_type_message": "Type a message",
+  "app_busy": "Please finish the prescription we are on first."
 }

@@ -5,7 +5,8 @@ place a model may write words a patient hears, so the order is fixed and every s
 
 1. the saved profile (409 without one);
 2. warning words first: the fixed 108 line and a caregiver alert, and nothing else runs (no intent, no model);
-3. the saved plan, then, with no key, four fixed intents or the fixed line;
+3. with no saved plan yet: small talk (app.calls.small_talk) or, for a line of medicine names, kind "medicines" (the
+   page then sends the text to /api/chat/typed); otherwise the saved plan, then, with no key, four fixed intents or the fixed line;
 4. with a key, sarvam-105b behind the PII scrubber with a plan-only prompt, reasoning off, a token cap, a timeout and a
    rate cap, and only a reply that passes ask_plan.check_answer is shown; anything else is the fixed line.
 
@@ -19,7 +20,7 @@ import logging
 import sqlite3
 import time
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -29,7 +30,8 @@ from starlette.datastructures import UploadFile
 from app.api.calls import _open, _ref
 from app.api.dose import _declared_length
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
-from app.calls import ask_plan, safety
+from app.api.rx import build_ctx
+from app.calls import ask_plan, safety, small_talk
 from app.calls.dose import DoseItem, find_warning
 from app.calls.dose_store import meal_times
 from app.calls.plan_view import GroupView
@@ -49,7 +51,6 @@ router = APIRouter()
 
 ASK_WINDOW_SECONDS = 300
 ASK_MAX_MODEL_CALLS = 20
-WARNING_ALERT_WINDOW = timedelta(minutes=5)
 MAX_KEYTERMS = 50
 MAX_KEYTERM_CHARS = 64
 
@@ -84,14 +85,6 @@ def _due_group(conn: sqlite3.Connection) -> GroupView | None:
         return None
     items = tuple(DoseItem(**entry) for entry in json.loads(slot["items_json"]))
     return GroupView(_aware(slot["ring_at"]).astimezone(IST), slot["meal"], slot["phase"], items)
-
-
-def _warning_open(conn: sqlite3.Connection, now: datetime) -> bool:
-    """True while an unacknowledged warning alert created within the window exists."""
-    for row in conn.execute("SELECT created_at FROM alerts WHERE kind = 'warning' AND acknowledged_at IS NULL"):
-        if _aware(row["created_at"]) >= now - WARNING_ALERT_WINDOW:
-            return True
-    return False
 
 
 def _redact_values(patient: dict[str, Any]) -> list[str]:
@@ -153,14 +146,18 @@ async def answer_question(
         lang = patient["language"]
         now = state.clock.now()
         if find_warning(text, ref) is not None:
-            if not _warning_open(conn, now):
-                events = safety.raise_warning(conn, ref, patient, now.isoformat(timespec="microseconds"))
-                conn.commit()
+            events = safety.raise_warning_once(conn, ref, patient, now)
+            conn.commit()
             kind, answer = "warning", phrase(ref, lang, "call_warning")
         else:
             rows = active_medicines(conn, 1)
             if not rows:
-                return _reply(phrase(ref, lang, ask_plan.FIXED_ID), lang, "fixed", heard, voice)
+                # No saved plan yet: this is small talk, or a line of medicine names for the typed flow (the page
+                # sends those on to /api/chat/typed). Nothing here ever creates a medicine.
+                spoken = small_talk.route_text(text, build_ctx(request, patient))
+                if spoken == small_talk.MEDICINES:
+                    return _reply("", lang, "medicines", heard, voice)
+                return _reply(small_talk.reply(spoken, lang, patient["name"], ref), lang, "talk", heard, voice)
             facts = ask_plan.build_facts(rows, meal_times(patient), now, _due_group(conn), lang, ref)
             kind, answer = "", ""
     finally:
@@ -258,7 +255,7 @@ async def ask_voice(request: Request, response: Response) -> dict[str, Any]:
 
 @router.get("/api/app/ask-config")
 def ask_config(request: Request, response: Response) -> dict[str, Any]:
-    """What the composer draws: enabled only with a saved profile and at least one saved medicine."""
+    """What the composer draws: plan chips only with a saved plan (`enabled`); the box and mic with any saved profile (`talk`)."""
     response.headers["Cache-Control"] = "no-store"
     ref = _ref(request)
     conn = _open(request)
@@ -282,6 +279,9 @@ def ask_config(request: Request, response: Response) -> dict[str, Any]:
     )
     return {
         "enabled": enabled,
+        "talk": patient is not None,  # the composer (text box, mic) is drawn from the first moment with a saved profile
+        "type_hint": label("app_type_message"),
+        "busy": label("app_busy"),
         "mode": "model" if request.app.state.providers.llm.live else "plan",
         "lang": lang,
         "max_chars": ask_plan.MAX_QUESTION_CHARS,
