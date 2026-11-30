@@ -83,7 +83,8 @@ def test_the_tracer_haan_and_four_spoken_times_reach_the_plan(rx_open, rx_env):
     assert option_ids(turn) == ["yes", "no", "not_now"]
     plan = next(text for text in say_texts(turn) if text.startswith("I'll call you"))
     assert "at 8:00 for Pan 40, before breakfast" in plan and "at 9:00 for Dolo 650, after breakfast" in plan
-    assert all(call["language_code"] == "en-IN" and "Dolo 650" in call["keyterms"] for call in stt.calls)
+    # An English profile sends language "unknown" (it may answer "haan") and no brand names: nothing here is a brand.
+    assert all(call["language_code"] == "unknown" and call["keyterms"] is None for call in stt.calls)
 
     stt.texts.append("haan ji")
     done = speak(client, call_id, turn["version"]).json()
@@ -567,3 +568,45 @@ def test_in_demo_mode_an_unreadable_meal_answer_is_asked_again_and_no_model_exis
     turn = speak(client, call_id, turn["version"]).json()
     out = speak(client, call_id, turn["version"]).json()
     assert out["say"][0]["phrase_id"] == "setup_ask_breakfast"
+
+
+# -- what Saaras returns for a real recording: language hint, no brand names, the shapes it writes -----------------------
+
+
+@pytest.mark.parametrize("said", ["Haan.", "हाँ।", "Yes, haan.", "Okay.", "हां जी", "Haan haan.", "Theek hai."])
+def test_a_spoken_yes_in_the_shape_saaras_writes_it_starts_the_interview(rx_open, said):
+    client, stt, call_id, turn = at_agreement(rx_open, said)
+    out = speak(client, call_id, turn["version"]).json()
+    assert out["say"][0]["phrase_id"] == "setup_ask_breakfast" and out["heard"] == said
+    assert [c["language_code"] for c in stt.calls] == ["unknown"] and stt.calls[0]["keyterms"] is None
+
+
+def test_a_400_for_unknown_is_retried_with_the_profile_language_on_the_setup_call(rx_open):
+    from app.providers.sarvam.client import SarvamError
+
+    class RefuseUnknown(ScriptedSTT):
+        async def transcribe(self, audio, *, file_name, content_type, language_code, keyterms=None):
+            if language_code == "unknown":
+                self.calls.append({"size": len(audio), "language_code": language_code, "keyterms": keyterms})
+                raise SarvamError(400, "bad", "language not supported")
+            return await super().transcribe(
+                audio, file_name=file_name, content_type=content_type, language_code=language_code, keyterms=keyterms
+            )
+
+    client = open_chat_client(rx_open)
+    stt = use_stt(client, RefuseUnknown("haan"))
+    call_id, turn = ring_and_answer(client)
+    out = speak(client, call_id, turn["version"]).json()
+    assert out["voice"] == "ok" and out["say"][0]["phrase_id"] == "setup_ask_breakfast"
+    assert [c["language_code"] for c in stt.calls] == ["unknown", "en-IN"]
+
+
+def test_the_setup_route_logs_length_language_and_script_never_the_words(rx_open, caplog, monkeypatch):
+    import logging
+
+    monkeypatch.delenv("NADI_DEBUG_VOICE", raising=False)
+    client, _stt, call_id, turn = at_agreement(rx_open, "Haan ji.")
+    with caplog.at_level(logging.INFO, logger="nadi"):
+        speak(client, call_id, turn["version"])
+    assert "stt setup-voice sent=unknown returned=unknown chars=8 script=latin" in caplog.text
+    assert "Haan" not in caplog.text

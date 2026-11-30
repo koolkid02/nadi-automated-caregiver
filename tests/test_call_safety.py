@@ -125,12 +125,13 @@ def test_a_warning_and_a_stop_phrase_on_the_setup_call_is_the_108_line_then_not_
     assert "dard" not in stored_words(client) and "band" not in stored_words(client)
 
 
-def test_setup_voice_sends_the_brand_names_as_keyterms_and_a_server_timing_header(rx_open):
+def test_setup_voice_sends_no_keyterms_and_a_server_timing_header(rx_open):
+    """A setup answer is yes, no or a clock time and no brand is named before the patient's yes, so the medicine names
+    are not sent as keyterms: they could only pull a short "haan" towards "Pan". (Dose calls still send them.)"""
     client, stt, call_id, turn = at_first_meal_question(rx_open, "saadhe aath")
     res = speak(client, call_id, turn["version"])
     assert res.status_code == 200, res.text
-    keyterms = stt.calls[-1]["keyterms"]
-    assert "Dolo 650" in keyterms and len(keyterms) <= 50 and all(len(k) <= 64 for k in keyterms)
+    assert stt.calls[-1]["keyterms"] is None
     assert re.fullmatch(r"stt;dur=\d+(\.\d+)?, total;dur=\d+(\.\d+)?", res.headers["Server-Timing"])
 
 

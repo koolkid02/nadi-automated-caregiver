@@ -34,7 +34,6 @@ from starlette.datastructures import UploadFile
 from app.api import rx, rx_upload
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.api.rx import MAX_ANSWER_CHARS, AnswerIn
-from app.api.rx_voice import keyterms_for
 from app.api.rx_edit import EditIn, VersionIn, add_turn, edit_turn, remove_turn
 from app.api.rx_upload import TYPED_LINE
 from app.calls.dose import find_warning
@@ -81,7 +80,7 @@ from app.rx.llm_fallback import LLM_TIMEOUT_SECONDS
 from app.rx.readback import line
 from app.rx.typed import MAX_TYPED_CHARS, parse_medicine, split_medicines
 from app.samples import UnknownSampleError, sample_label
-from app.voice import LANG_CODES
+from app.stt_answer import transcribe_answer
 
 log = logging.getLogger("nadi")
 
@@ -960,8 +959,6 @@ async def _setup_voice(call_id: int, request: Request, timing: dict[str, float])
     try:
         call, setup = _active_setup_call(request, conn, call_id)
         language = call["language"]
-        session, ctx, _patient = _setup_context(request, conn, setup["prescription_id"])
-        keyterms = keyterms_for(session, ctx)
         conn.commit()  # an expired ring is saved
     finally:
         conn.close()
@@ -992,12 +989,10 @@ async def _setup_voice(call_id: int, request: Request, timing: dict[str, float])
     unavailable = False
     stt_started = perf_counter()
     try:
-        transcript = await state.providers.stt.transcribe(
-            audio,
-            file_name=f"rec.{ext}",
-            content_type=mime,
-            language_code=LANG_CODES[language],
-            keyterms=keyterms or None,
+        # No keyterms: a setup answer is yes, no or a clock time and no brand is named before the patient's yes, so the
+        # medicine names could only pull a short "haan" towards "Pan" (the stt_answer module explains the language hint).
+        transcript = await transcribe_answer(
+            state.providers.stt, audio, route="setup-voice", lang=language, file_name=f"rec.{ext}", content_type=mime
         )
         if transcript is None:
             unavailable = True  # no speech-to-text without a key: say so, never invent a transcript

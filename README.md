@@ -56,7 +56,7 @@ What you will and will not hear without a key: fixed lines (the setup call and d
 
 ## Environment variables
 
-All ten are in `.env.example`. Empty means "not set".
+All eleven are in `.env.example`. Empty means "not set".
 
 | Variable | Default | Meaning | Read by |
 |----------|---------|---------|---------|
@@ -64,6 +64,7 @@ All ten are in `.env.example`. Empty means "not set".
 | `APP_PORT` | `8000` | Host port the app is published on (the container listens on 8000) | `docker-compose.yml` |
 | `APP_BIND` | `127.0.0.1` | Host address the port is bound to | `docker-compose.yml` |
 | `NADI_ENABLE_PROBE` | `false` | `true` enables the `/probe` developer page | `app/config.py`, Compose |
+| `NADI_DEBUG_VOICE` | empty | Temporary, local only: `1` adds the first 40 characters of a spoken answer's transcript to the voice routes' log line (otherwise only its length, language and script) | `app/stt_answer.py`, Compose |
 | `ALLOWED_HOSTS` | empty | Extra Host names, comma-separated, for a tunnel such as `*.trycloudflare.com` | `app/config.py`, `app/security.py`, Compose |
 | `LOG_LEVEL` | `info` | debug, info, warning or error | `app/config.py`, Compose |
 | `WEB_CONCURRENCY` | `1` (set by Compose) | Must stay 1: the scheduler and event bus are in-process, so a second worker would ring every call twice | `docker-compose.yml`, Dockerfile |

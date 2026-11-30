@@ -54,7 +54,7 @@ def test_holding_the_mic_and_saying_haan_records_taken(rx_open):
     # The transcript is returned once and is stored nowhere.
     assert not [t for t in turns_of(client, call_id) if t["text"] and "haan" in t["text"].lower()]
     # D-P7: Saaras is sent the slot's medicine names as keyterms.
-    assert len(stt.calls) == 1 and stt.calls[0]["language_code"] == "en-IN"
+    assert len(stt.calls) == 1 and stt.calls[0]["language_code"] == "unknown"
     assert stt.calls[0]["keyterms"] is not None and "Dolo 650" in stt.calls[0]["keyterms"]
 
 

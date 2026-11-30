@@ -32,7 +32,7 @@ from app.providers.base import ProviderUnavailable
 from app.providers.sarvam.client import SarvamError
 from app.refdata.loader import ReferenceData, phrase
 from app.rx.llm_fallback import LLM_TIMEOUT_SECONDS
-from app.voice import LANG_CODES
+from app.stt_answer import transcribe_answer
 
 log = logging.getLogger("nadi")
 
@@ -346,12 +346,14 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
     silent = False  # a transcript came back, with no words in it
     stt_started = perf_counter()
     try:
-        transcript = await state.providers.stt.transcribe(
+        transcript = await transcribe_answer(
+            state.providers.stt,
             audio,
+            route="dose-voice",
+            lang=lang,
             file_name=f"rec.{ext}",
             content_type=mime,
-            language_code=LANG_CODES[lang],
-            keyterms=keyterms or None,
+            keyterms=keyterms,
         )
         timing["stt"] = (perf_counter() - stt_started) * 1000
         if transcript is None:

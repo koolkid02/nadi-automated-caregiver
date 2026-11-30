@@ -23,6 +23,7 @@ EXPECTED_VARIABLES = {
     "APP_PORT",
     "APP_BIND",
     "NADI_ENABLE_PROBE",
+    "NADI_DEBUG_VOICE",
     "ALLOWED_HOSTS",
     "LOG_LEVEL",
     "WEB_CONCURRENCY",
@@ -123,7 +124,7 @@ def _claim_rows() -> list[list[str]]:
 # -- variables ---------------------------------------------------------------------------------------------
 
 
-def test_the_variable_set_is_exactly_the_ten_the_app_and_compose_read():
+def test_the_variable_set_is_exactly_the_eleven_the_app_and_compose_read():
     found = {name.upper() for name in Settings.model_fields} | _compose_variables()
     assert found == EXPECTED_VARIABLES, found ^ EXPECTED_VARIABLES
 

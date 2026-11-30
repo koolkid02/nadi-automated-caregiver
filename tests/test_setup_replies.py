@@ -161,3 +161,45 @@ def test_the_refusal_phrases_are_gone_and_the_stop_goodbye_is_kept():
             assert kept in entries, (lang, kept)
     ref = get_reference_data(DATA)  # the loader still loads both languages with equal phrase ids
     assert ref.phrases["en"].keys() == ref.phrases["hi"].keys()
+
+
+# -- the exact shapes Saaras returns (a trailing stop or question mark, mixed case, a danda, filler, a greeting) ----------
+
+STT_YES_SHAPES = [
+    "Haan.", "haan.", "HAAN", "Haan!", "Haan?", "haan...", "  haan  ", "\nHaan.\n", "Haan ji.", "Haan, ji.", "haan-ji",
+    "Ji haan.", "Yes.", "YES", "Yes!", "Yes, please.", "Yes please.", "Yes, haan.", "Yeah.", "Okay.", "OK.", "Ok?", "Okay, okay.",
+    "Theek hai.", "Theek hai!", "Haan, theek hai.", "haan haan", "Haan, haan.", "Haan.Haan", "Haan haan haan.",
+    "Ha.", "Ha", "Haa.", "Han.", "Hanji.", "Haanji.",
+    "हाँ।", "हां।", "हाँ", "हां", "हाँ!", "हाँ?", "हाँ…", "हां जी", "हाँ जी।", "हांजी", "हांजी।", "जी।", "जी हाँ।", "ठीक है।",
+    "हां, ठीक है।", "हाँ हाँ।", "हाँ, हाँ।", "हा", "हा।", "ओके", "ओके।", "यस",
+    "Hello, haan.", "Hello. Haan.", "हेलो, हाँ।", "Namaste, haan ji.",
+]
+STT_STILL_UNCLEAR = [
+    "No problem.", "no problem", "Haan, lekin.", "haan lekin", "Haan lekin...", "हाँ, लेकिन।", "हाँ लेकिन", "Pata nahi.",
+    "pata nahi", "पता नहीं।", "Okay, wait.", "Yes, maybe.", "Haan haan, ruko.", "Hello?", "Hello.", "हेलो?", "Namaste.",
+    "", ".", "।", "...", "Hmm.", "Pan.", "Dolo 650.",
+]
+
+
+@pytest.mark.parametrize("step", ["consent", "plan"])
+@pytest.mark.parametrize("said", STT_YES_SHAPES)
+def test_the_shapes_saaras_returns_for_a_plain_yes_are_a_yes(ctx, step, said):
+    assert read(ctx, step, said) == "yes"
+
+
+@pytest.mark.parametrize("step", ["consent", "plan"])
+@pytest.mark.parametrize("said", STT_STILL_UNCLEAR)
+def test_the_shapes_saaras_returns_for_a_hedge_or_noise_stay_unclear(ctx, step, said):
+    assert read(ctx, step, said) == "unclear"
+
+
+@pytest.mark.parametrize("said", ["No.", "Nahi.", "Nahi!", "No, thanks.", "नहीं।", "नहीं।", "Na."])
+def test_a_plain_no_with_stt_punctuation_is_still_not_now(ctx, said):
+    assert read(ctx, "consent", said) == "not_now"
+
+
+def test_a_spoken_time_with_dots_is_still_read_at_a_meal_question(ctx):
+    """The yes/no word-break rule must not touch the meal-time reading ("8.30", "7 a.m.")."""
+    for said, expected in (("8.30", "08:30"), ("Saadhe aath.", "08:30"), ("8:30 a.m.", "08:30")):
+        new, _turn, _ask = apply_text(state_at("meal"), said, None, ctx)
+        assert new.meals.get("breakfast") == expected, said

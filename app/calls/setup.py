@@ -359,7 +359,14 @@ def _plain_refusal(spoken: list[str]) -> bool:
 # A yes is plain only when every word is a yes word (from the lexicon and the intents) or a courtesy word: "haan",
 # "haan ji", "theek hai", "yes please". "okay wait", "haan lekin", "yes maybe" and "haan haan ruko" hold a word that is
 # neither, so they are unclear: a yes at the plan question saves the schedule and deletes the photo (WR-01, D-09).
-_YES_COURTESY = frozenset({"hai", "है", "ho", "please", "pls", "sir", "madam"})
+# A greeting in front of the yes is only a greeting ("Hello, haan.", "हेलो, हाँ।"): on its own it is not a yes, the parser
+# has to read a yes word first.
+_YES_COURTESY = frozenset(
+    {
+        "hai", "है", "ho", "please", "pls", "sir", "madam",
+        "hello", "hallo", "hullo", "हेलो", "हैलो", "हलो", "namaste", "namaskar", "नमस्ते", "नमस्कार",
+    }
+)
 
 
 def _plain_yes(spoken: list[str], ctx: Ctx) -> bool:
@@ -373,13 +380,19 @@ def _plain_yes(spoken: list[str], ctx: Ctx) -> bool:
     return bool(words) and words <= known
 
 
+# A full stop or ellipsis between two letters is a word break, not part of a word. Only the yes/no reading uses this; a
+# meal time ("5 p.m.", "8.30") is read from the untouched text.
+_STT_DOTS = re.compile(r"(?<=[^\s\d.…])[.…]+(?=[^\s\d.…])")
+
+
 def _meaning(text: str, ctx: Ctx) -> str | None:
     """yes, no, not_now or repeat when the words plainly say so, else None (a "no" selects Not now in apply_choice, D-P6). Not now is checked before any no, and the
     parser reads a negation first, so "abhi nahi" and "theek nahi hai" are never a yes (D-09). Only a plain refusal is
     a no; a reply with a negation in it that is not one ("no problem", "I don't know") is None (CR-01)."""
     if not text:
         return None
-    spoken = normalise(text).split()
+    text = _STT_DOTS.sub(" ", text)  # "Haan.Haan" is two words
+    spoken = [word for word in re.split(r"[\s\-]+", normalise(text)) if word]  # "haan-ji" is two words, as in the parser
     for phrase in ctx.ref.lexicon.get("later", ()):
         words = normalise(phrase).split()
         if words and any(spoken[i : i + len(words)] == words for i in range(len(spoken) - len(words) + 1)):
