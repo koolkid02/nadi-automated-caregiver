@@ -74,10 +74,11 @@ def test_setup_call_lines_open_with_the_automated_assistant_line_and_name_no_med
     ref = get_reference_data(DATA)
     lines = setup_call_lines(DATA, "en")
     assert lines[0] == ref.phrases["en"]["setup_open"]
-    first_meal = lines.index(ref.phrases["en"]["setup_ask_breakfast"])
-    before = " ".join(lines[:first_meal])
+    # Nothing is named before the patient's yes: the opening names no medicine. The doubts that follow it (quick-call-doubts)
+    # may, because the patient has agreed by then.
     for brand in ("Dolo", "Pan 40", "Combiflam", "Crocin"):
-        assert brand not in before
+        assert brand not in lines[0]
+    assert lines.index(ref.phrases["en"]["setup_ask_breakfast"]) > 0
 
 
 def test_setup_call_lines_contain_the_printed_plan_line_and_the_agreed_line():

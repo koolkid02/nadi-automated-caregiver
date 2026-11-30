@@ -427,8 +427,7 @@ assert status == 200, f"PUT /api/patient answered {status}"
 
 status, state = call_json("GET", "/api/app/state")
 assert status == 200, f"GET /api/app/state answered {status}"
-greeting = phrases["app_greeting"].replace("{name}", "Smoke Patient")
-assert state["messages"][0]["text"] == greeting, state["messages"][0]
+assert state["messages"] == [], state["messages"]  # no greeting: the thread starts empty (quick-call-doubts)
 
 # The composer talks small talk: a bare greeting is answered by first name whether or not a plan is saved; before a plan
 # a mention of the doctor and anything else get the fixed get-well and help lines, after one they get the plan-scoped

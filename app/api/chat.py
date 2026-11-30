@@ -48,6 +48,8 @@ from app.calls.setup import (
     SetupState,
     SetupTurn,
     apply_choice,
+    apply_doubt_choice,
+    apply_doubt_text,
     apply_text,
     ctx_with_meals,
     current_turn,
@@ -194,12 +196,22 @@ async def place_setup_call(request: Request, rx_id: str) -> dict[str, Any]:
         patient = rx._patient(conn)
         row = rx._row(conn, rx_id)
         session = store.load_session(conn, rx_id)
-        if row["status"] != "confirming" or session is None or session.mode != "chat" or session.awaiting.kind != "summary":
+        if row["status"] != "confirming" or session is None or session.mode != "chat":
+            raise HTTPException(status_code=409, detail=BAD_STATE)
+        # A prescription from the patient's screen is called about with its doubts still open: the call asks them.
+        asks_on_call = session.call_doubts and session.awaiting.kind not in ("done", "edit")
+        if session.awaiting.kind != "summary" and not asks_on_call:
             raise HTTPException(status_code=409, detail=BAD_STATE)
         now = state.clock.now()
         expire_ringing(conn, state.bus, now)
         refused = {"placed": False, "call_id": None}
-        problem = check_saveable(session, rx.build_ctx(request, patient))
+        problem = check_saveable(session, rx.build_ctx(request, patient)) if session.awaiting.kind == "summary" else None
+        if problem is not None and asks_on_call:
+            # The gap becomes a question on the call: re-open it and place the call all the same.
+            reopened = reask_incomplete(session, rx.build_ctx(request, patient))
+            if reopened is not None:
+                store.save_session(conn, rx_id, reopened[0], session.version, now.isoformat())
+            problem = None
         if problem is not None:
             log.warning("setup call not placed, the schedule cannot be saved yet: %s", problem)
             reopened = reask_incomplete(session, rx.build_ctx(request, patient))
@@ -247,6 +259,11 @@ async def place_setup_call(request: Request, rx_id: str) -> dict[str, Any]:
 
 
 # -- the chat ------------------------------------------------------------------------------
+
+
+def _from_app(request: Request) -> bool:
+    """True when the request comes from the patient's own screen (?surface=app): its doubts are asked on the setup call."""
+    return request.query_params.get("surface") == "app"
 
 
 def _id(rx_id: str, version: int, say: Say) -> str:
@@ -388,7 +405,7 @@ def chat_view(
         if not agreed:
             return _empty(request, conn)
         stage = "agreed"
-    elif session.awaiting.kind != "summary":
+    elif session.awaiting.kind != "summary" and not session.call_doubts:
         stage = "doubts"
         current = say if say is not None else rx.next_turn(session, ctx).say
         messages += _says(rx_id, version, current)
@@ -412,7 +429,7 @@ def chat_view(
             stage = "no_answer"
         else:
             stage = "ready"
-        if say:
+        if say and not session.call_doubts:  # the doubts of a patient-screen prescription are asked on the call
             messages += _says(rx_id, version, say)
 
     if stage != "doubts":
@@ -480,9 +497,20 @@ def _require_chat(request: Request, rx_id: str) -> None:
         raise HTTPException(status_code=409, detail="This prescription is not in the chat")
 
 
+def _asks_on_call(request: Request, rx_id: str) -> bool:
+    conn = _open(request)
+    try:
+        session = store.load_session(conn, rx_id)
+    finally:
+        conn.close()
+    return session is not None and session.call_doubts
+
+
 async def _after_turn(request: Request, turn: RxTurn, echo: str | None = None) -> dict[str, Any]:
     """The chat after a turn: when nothing is left to ask, Nadi places the setup call."""
-    call = await place_setup_call(request, turn.prescription_id) if turn.status == "summary" else None
+    call = None
+    if turn.status == "summary" or _asks_on_call(request, turn.prescription_id):
+        call = await place_setup_call(request, turn.prescription_id)
     # An incomplete plan re-opens a question: the chat shows that question, not the empty summary turn.
     say = None if call is not None and call["reason"] == "incomplete" else turn.say
     return _chat_response(request, turn.prescription_id, say=say, call=call, echo=echo)
@@ -491,7 +519,7 @@ async def _after_turn(request: Request, turn: RxTurn, echo: str | None = None) -
 @router.post("/api/chat/sample/{sample_id}")
 async def chat_sample(sample_id: str, request: Request) -> dict[str, Any]:
     """The sender taps a demo sample: it opens in the chat (it keeps its hand-written fixture label)."""
-    _, _, turn, _ = rx.start_sample_session(sample_id, request, mode="chat")
+    _, _, turn, _ = rx.start_sample_session(sample_id, request, mode="chat", call_doubts=_from_app(request))
     return await _after_turn(request, turn)
 
 
@@ -527,7 +555,7 @@ async def _convert_to_chat(request: Request, rx_id: str) -> RxTurn | None:
         if session.mode == "chat" or session.version != 0 or any(m.status != "pending" for m in session.medicines):
             return None
         ctx = rx.build_ctx(request, patient)
-        converted, turn = start(session.model_copy(update={"mode": "chat"}), ctx)
+        converted, turn = start(session.model_copy(update={"mode": "chat", "call_doubts": _from_app(request)}), ctx)
         if not store.save_session(conn, rx_id, converted, 0, ctx.now.isoformat()):
             return None
         return turn.model_copy(update={"version": 1})
@@ -659,7 +687,7 @@ async def chat_typed(body: TypedIn, request: Request) -> dict[str, Any]:
             ctx=ctx,
             mode="chat",
         )
-        session, turn = start(session.model_copy(update={"medicines": medicines}), ctx)
+        session, turn = start(session.model_copy(update={"medicines": medicines, "call_doubts": _from_app(request)}), ctx)
         now_iso = ctx.now.isoformat()
         store.create_prescription(
             conn,
@@ -804,6 +832,7 @@ def _apply_setup_step(
     session: Session,
     ctx: Ctx,
     patient: dict,
+    answered: Session | None = None,
 ) -> TurnOut:
     """Save one step of the setup call and carry out its effects; shared by the tap route and the voice route.
 
@@ -814,10 +843,17 @@ def _apply_setup_step(
     rx_id = old.prescription_id
     now = state.clock.now()
     now_iso = now.isoformat(timespec="microseconds")
-    if new != old and not _save_setup(conn, call_id, new, expected_version, now_iso):
+    changed = new != old or (answered is not None and answered is not session)
+    if changed and not _save_setup(conn, call_id, new, expected_version, now_iso):
         conn.rollback()
         raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
-    version = expected_version + 1 if new != old else expected_version
+    if answered is not None and answered is not session:
+        # A doubt was answered on the call: the prescription session moves with the call state (version-checked).
+        if not store.save_session(conn, rx_id, answered, session.version, now_iso):
+            conn.rollback()
+            raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
+        session = answered
+    version = expected_version + 1 if changed else expected_version
     events: list[tuple[str, dict[str, Any]]] = []
     photo_to_delete = False
     if new.outcome == "agreed":
@@ -885,18 +921,24 @@ async def setup_reply(call_id: int, body: SetupReplyIn, request: Request) -> Tur
         session, ctx, patient = _setup_context(request, conn, setup["prescription_id"])
         offered = {option.id: option.label for option in current_turn(old, session, ctx).options}
         heard = (body.option_id, "tap", offered.get(body.option_id, body.option_id))
+        answered: Session | None = None
         try:
             if body.option_id == NO_SPEECH_OPTION:
                 # D-P7: the hands-free loop's no-speech timeout. It is the empty reply, the unclear path: the question is
                 # asked again, the unclear count goes up, and it is never a yes, a time or a Not now.
-                new, turn, _ask = apply_text(old, "", session, ctx)
+                if old.step == "doubt":
+                    new, answered, turn = apply_doubt_text(old, "", session, ctx)
+                else:
+                    new, turn, _ask = apply_text(old, "", session, ctx)
                 heard = (NO_SPEECH_OPTION, "silence", None)
+            elif old.step == "doubt":
+                new, answered, turn = apply_doubt_choice(old, body.option_id, session, ctx)
             else:
                 new, turn = apply_choice(old, body.option_id, session, ctx)
         except InvalidInput as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
         out = _apply_setup_step(
-            request, conn, call_id, old, new, turn, body.expected_version, heard, session, ctx, patient
+            request, conn, call_id, old, new, turn, body.expected_version, heard, session, ctx, patient, answered
         )
     finally:
         conn.close()
@@ -1031,9 +1073,15 @@ async def _setup_voice(call_id: int, request: Request, timing: dict[str, float])
             out = _turn_out(call_id, turn, setup["version"])
             await rx._voice(request, out.say)
             return {**out.model_dump(), "heard": heard, "voice": "ok"}
-        new, turn, may_ask_llm = apply_text(old, heard, session, ctx)
+        answered = None
+        if old.step == "doubt":
+            new, answered, turn = apply_doubt_text(old, heard, session, ctx)
+            may_ask_llm = False
+        else:
+            new, turn, may_ask_llm = apply_text(old, heard, session, ctx)
         # The meaning only (yes, unclear, time:HH:MM...), the same label the call log stores; never the words.
-        log.info("setup-voice read step=%s intent=%s unclear=%d", old.step, _meaning_label(old, new), new.unclear)
+        doubt_answered = answered is not None and answered is not session
+        log.info("setup-voice read step=%s intent=%s unclear=%d", old.step, _meaning_label(old, new, doubt_answered), new.unclear)
         if may_ask_llm and state.providers.llm.live:
             proposal = await _propose_meal_time(request, heard, old, patient, ctx)
             if proposal is not None:
@@ -1046,8 +1094,8 @@ async def _setup_voice(call_id: int, request: Request, timing: dict[str, float])
             turn = turn.model_copy(update={"say": [line("call_warning", old.lang, ctx), *turn.say]})
             events = raise_warning(conn, ctx.ref, patient, now_iso)
         out = _apply_setup_step(
-            request, conn, call_id, old, new, turn, expected_version, (_meaning_label(old, new), "stt", None),
-            session, ctx, patient,
+            request, conn, call_id, old, new, turn, expected_version, (_meaning_label(old, new, doubt_answered), "stt", None),
+            session, ctx, patient, answered,
         )
         for event_type, data in events:
             state.bus.publish(event_type, data)
@@ -1084,10 +1132,12 @@ async def _propose_meal_time(
     return propose_time_turn(old, raw, ctx)
 
 
-def _meaning_label(old: SetupState, new: SetupState) -> str:
+def _meaning_label(old: SetupState, new: SetupState, doubt_answered: bool = False) -> str:
     """What the spoken answer meant, for the call log: yes, no, not_now, time:HH:MM, unclear or repeat (never the words)."""
-    if new.outcome == "agreed" or (old.step == "consent" and new.step == "meal"):
+    if new.outcome == "agreed" or (old.step == "consent" and new.step in ("doubt", "meal")):
         return "yes"
+    if doubt_answered:
+        return "doubt_answered"
     if new.outcome == "not_now":
         return "not_now"
     if new.meals != old.meals:

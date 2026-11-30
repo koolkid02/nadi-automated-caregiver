@@ -12,9 +12,7 @@ from app.voice import load_voice_config, speech_key
 from tests.test_dose_flow import agree_setup
 from tests.test_setup_flow import open_chat_client
 
-GREETING_EN = (
-    "Namaste Test Patient, this is Nadi. You went to the doctor, right? Please send me a photo of your prescription."
-)
+CALLING_EN = "Thank you for sending the prescription. You'll get a call shortly, and everything will be asked there."
 FIXTURE_LABEL = "Hand-written fixture (not recorded output)"
 
 
@@ -83,23 +81,18 @@ def test_no_profile_is_no_thread(client):
     assert state["patient"] is None and state["messages"] == [] and state["quick_replies"] == []
 
 
-def test_the_first_bubble_greets_the_patient_by_name_in_english(rx_open):
+def test_the_thread_starts_empty_with_no_greeting(rx_open):
+    """quick-call-doubts: no "Namaste ... you went to the doctor" bubble; only the composer and the sample button."""
     client = open_chat_client(rx_open)
     state = app_state(client)
-    first = state["messages"][0]
-    assert first["id"] == "greeting" and first["who"] == "nadi" and first["kind"] == "text"
-    assert first["text"] == GREETING_EN and first["lang"] == "en"
+    assert state["messages"] == [] and state["quick_replies"] == []
     assert state["patient"] == {"name": "Test Patient", "language": "en"}
-    assert state["stage"] == "empty" and state["quick_replies"] == []
-    assert len(state["messages"]) == 1  # the 02.1 welcome is a caregiver line and is not shown
+    assert state["stage"] == "empty"
 
 
-def test_the_first_bubble_is_in_hindi_for_a_hindi_profile(rx_open):
+def test_the_thread_is_empty_for_a_hindi_profile_too(rx_open):
     client = open_chat_client(rx_open, language="hi")
-    first = app_state(client)["messages"][0]
-    assert first["id"] == "greeting" and first["lang"] == "hi"
-    assert "Test Patient" in first["text"] and first["text"] != GREETING_EN
-    assert first["text"].startswith("नमस्ते Test Patient")
+    assert app_state(client)["messages"] == []
 
 
 def test_state_response_is_not_cached(rx_open):
@@ -110,28 +103,20 @@ def test_state_response_is_not_cached(rx_open):
 # -- the tracer ----------------------------------------------------------------------------------
 
 
-def test_tracer_from_greeting_through_doubts_to_the_ringing_call_and_the_saved_plan(rx_open):
+def test_tracer_photo_then_one_line_then_the_call_asks_the_doubts_and_the_plan_is_saved(rx_open):
     client = open_chat_client(rx_open)
-    assert app_state(client)["messages"][0]["text"] == GREETING_EN
+    assert app_state(client)["messages"] == []
 
-    assert client.post("/api/chat/sample/printed").status_code == 200
+    assert client.post("/api/chat/sample/printed?surface=app").status_code == 200
     state = app_state(client)
-    assert state["stage"] == "doubts"
-    assert state["messages"][0]["id"] == "greeting"
-    sender = state["messages"][1]
-    assert sender["who"] == "sender" and sender["kind"] == "sent" and sender["label"] == FIXTURE_LABEL
-    assert all(m["who"] == "nadi" and m["kind"] == "text" for m in state["messages"][2:]) and len(state["messages"]) > 2
-    assert [r["id"] for r in state["quick_replies"]] == ["strength:500", "strength:650"]
-    assert all(r["kind"] == "choice" for r in state["quick_replies"])
-
-    state = tap_app(client, state, "strength:650")
-    assert state["stage"] == "doubts"
-    state = tap_app(client, state)  # the Pan 40 doubt
     assert state["stage"] == "calling"
+    sender = state["messages"][0]
+    assert sender["who"] == "sender" and sender["kind"] == "sent" and sender["label"] == FIXTURE_LABEL
+    assert [m["who"] for m in state["messages"][1:]] == ["nadi"]  # ONE Nadi line, no doubt bubbles
     calling = state["messages"][-1]
     assert calling["id"].startswith(f"{state['prescription_id']}:app_calling:")
-    assert calling["text"].startswith("Thank you, everything is clear. I am calling you now")
-    assert state["quick_replies"] == []
+    assert calling["text"] == CALLING_EN
+    assert state["quick_replies"] == []  # no tap chips in the chat
 
     ringing = client.get("/api/phone/state").json()["call"]
     assert ringing["state"] == "ringing" and ringing["kind"] == "setup"
@@ -139,7 +124,10 @@ def test_tracer_from_greeting_through_doubts_to_the_ringing_call_and_the_saved_p
     call_id = ringing["id"]
 
     turn = client.post(f"/api/calls/{call_id}/answer").json()
-    for option in ("yes", "time:08:00", "time:13:30", "time:20:30", "time:22:00", "yes"):
+    taps = ("yes", "strength:650", None, "time:08:00", "time:13:30", "time:20:30", "time:22:00", "yes")
+    for option in taps:
+        if option is None:  # the Pan 40 doubt: whatever its first option is
+            option = turn["options"][0]["id"]
         assert option in [o["id"] for o in turn["options"]], (option, turn["options"])
         res = client.post(f"/api/calls/{call_id}/setup-reply", json={"option_id": option, "expected_version": turn["version"]})
         assert res.status_code == 200, res.text
@@ -148,7 +136,6 @@ def test_tracer_from_greeting_through_doubts_to_the_ringing_call_and_the_saved_p
 
     state = app_state(client)
     assert state["stage"] == "agreed"
-    # plan 03.1-02 adds the plan and the invitation after the saved line
     assert state["messages"][-3]["text"] == "Your medicine plan is saved. Thank you."
     assert [m["kind"] for m in state["messages"][-2:]] == ["plan", "invite"]
     assert state["quick_replies"] == []
@@ -177,7 +164,7 @@ def test_the_patient_never_sees_a_caregiver_line(rx_open):
             assert not text.startswith("Nadi is calling Test Patient")
             assert "Plan for" not in text and "said yes" not in text
             assert text not in banned
-            assert "Test Patient" not in text or text == GREETING_EN
+            assert "Test Patient" not in text
 
 
 def test_not_now_on_the_setup_call_offers_call_me_again(rx_open):
@@ -219,8 +206,8 @@ def test_patient_thread_is_pure_and_keeps_only_the_sender_and_the_doubts(rx_open
         "quick_replies": [],
     }
     thread = patient_thread(chat, patient, ref)
-    assert [m["id"] for m in thread] == ["greeting", "abc:sent", "abc:4:ask_brand:1234abcd", "abc:app_ready:4"]
-    assert thread[1]["kind"] == "sent" and thread[1]["who"] == "sender"
+    assert [m["id"] for m in thread] == ["abc:sent", "abc:4:ask_brand:1234abcd", "abc:app_ready:4"]
+    assert thread[0]["kind"] == "sent" and thread[0]["who"] == "sender"
     assert all(m["audio_url"] is None for m in thread)
 
 
@@ -260,12 +247,13 @@ def test_a_cached_audio_file_becomes_the_bubbles_audio_url(rx_open):
     client = open_chat_client(rx_open)
     settings = client.app.state.settings
     voice = load_voice_config(settings.nadi_data_dir)
-    key = speech_key(voice, "en", GREETING_EN)
-    assert app_state(client)["messages"][0]["audio_url"] is None
+    key = speech_key(voice, "en", CALLING_EN)
+    to_calling(client)
+    assert app_state(client)["messages"][-1]["audio_url"] is None
     cached = settings.nadi_runtime_dir / "tts_cache" / f"{key}.mp3"
     cached.parent.mkdir(parents=True, exist_ok=True)
     cached.write_bytes(b"ID3")
-    assert app_state(client)["messages"][0]["audio_url"] == f"/audio/{key}.mp3"
+    assert app_state(client)["messages"][-1]["audio_url"] == f"/audio/{key}.mp3"
 
 
 def test_a_committed_line_has_its_audio(rx_open):

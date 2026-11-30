@@ -46,7 +46,7 @@ def test_patient_js_draws_from_the_state_route_and_uses_the_chat_routes(client):
 
 def test_patient_js_sends_a_camera_photo_and_polls_the_reading(client):
     js = source(client, "/static/js/patient.js")
-    assert "/api/chat/upload" in js and '"/extraction"' in js and "POLL_MS = 2500" in js
+    assert "/api/chat/upload" in js and "/extraction" in js and "POLL_MS = 2500" in js
     assert 'accept = "image/*"' in js
     assert '"capture", "environment"' in js
     assert 'form.append("photo"' in js

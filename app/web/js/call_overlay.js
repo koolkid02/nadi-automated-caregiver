@@ -441,6 +441,8 @@ export function mountCallOverlay(slot, { onRing, onCallEnded } = {}) {
       const next = await res.json();
       // A failed voice reply or an empty transcript is a quiet turn; anything heard resets the count.
       current.quiet = next.voice === "failed" || next.voice === "demo" || !next.heard ? current.quiet + 1 : 0;
+      // The server points out the taps after a second unclear answer (the tap-hint line): bring the chips back then too.
+      if ((next.say || []).some((s) => s.phrase_id === "setup_tap_doubt_hint")) current.quiet = QUIET_LIMIT;
       await advance(call, next);
     } catch (err) {
       console.error(err);

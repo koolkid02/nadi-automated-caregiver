@@ -98,6 +98,9 @@ class Session(BaseModel):
     # "readback" is the Phase 2 caregiver read-aloud; "chat" (Phase 2.1) asks only the doubtful items. A session
     # saved before this field existed has no key and loads as "readback".
     mode: Literal["readback", "chat"] = "readback"
+    # quick-call-doubts: True for a prescription sent from the patient's own screen. Its open doubts are not asked in the
+    # chat: the setup call asks them by voice. A session saved before this field existed loads as False.
+    call_doubts: bool = False
     version: int = 0
 
 

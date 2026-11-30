@@ -70,12 +70,11 @@ def patient_thread(
 ) -> list[dict[str, Any]]:
     """The thread the patient sees, built from the chat view of the caregiver (pure: no database, no network).
 
-    The order is the greeting, the sender's and the doubt lines, `before`, the line of the chat's stage, then `after`.
+    The order is the sender's line (and any doubt line), `before`, the line of the chat's stage, then `after`. There is no
+    greeting: the thread starts empty (quick-call-doubts), and the doubts are asked on the setup call, not here.
     """
     lang = patient["language"]
-    thread = [
-        _bubble("greeting", "nadi", "text", fill(phrase(ref, lang, "app_greeting"), name=patient["name"]), lang)
-    ]
+    thread: list[dict[str, Any]] = []
     dropped: list[dict[str, Any]] = []
     for message in chat["messages"]:
         if message["id"].endswith(":sent"):

@@ -173,7 +173,7 @@ def test_reset_clears_the_summaries_with_the_calls(rx_open):
     assert client.post("/api/demo/reset").status_code == 200
     state = app_state(client)
     assert state["stage"] == "empty"
-    assert [m["id"] for m in state["messages"]] == ["greeting"]
+    assert state["messages"] == []
 
 
 # -- honesty (T-03.1-08) -----------------------------------------------------------------------------------------------------

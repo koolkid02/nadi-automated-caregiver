@@ -20,10 +20,19 @@ from pathlib import Path
 from typing import Any
 
 from app.calls import dose
-from app.calls.setup import MEALS, SetupState, apply_choice, ctx_with_meals, meal_options, opening
+from app.calls.setup import (
+    MEALS,
+    SetupState,
+    apply_choice,
+    apply_doubt_choice,
+    apply_doubt_text,
+    ctx_with_meals,
+    meal_options,
+    opening,
+)
 from app.clock import IST
 from app.refdata.loader import get_reference_data
-from app.rx.machine import Ctx, apply_input, finalise_rows, new_session, start
+from app.rx.machine import Ctx, apply_input, finalise_rows, new_session, start, view
 from app.rx.matcher import BrandMatcher
 from app.rx.model import Input, RxTurn
 from app.rx.store import med_specs
@@ -125,12 +134,29 @@ def demo_lines(data_dir: Path | str, lang: str) -> list[str]:
     return list(seen)
 
 
-def _setup_call_walk(state: SetupState, session: Any, ctx: Ctx) -> tuple[list[str], SetupState]:
-    """Every line of one agreed setup call (the opening, a yes, each meal at the profile time, then a yes at the plan)
-    and the final state, whose meals are the told ones."""
+def _setup_call_walk(state: SetupState, session: Any, ctx: Ctx) -> tuple[list[str], SetupState, Any]:
+    """Every line of one agreed setup call (the opening, a yes, each open doubt of a call-doubts session answered with
+    `scripted_choice`, each meal at the profile time, then a yes at the plan), the final state (its meals are the told
+    ones) and the final prescription session (its doubts are answered)."""
     lines = [say.text for say in opening(state, ctx).say]
     state, turn = apply_choice(state, "yes", session, ctx)
     lines.extend(say.text for say in turn.say)
+    first = True
+    for _ in range(_STEP_LIMIT):
+        if state.step != "doubt":
+            break
+        if first:  # the re-ask and the line that points out the taps, said after an unclear reply
+            first = False
+            for _unclear in range(2):
+                state, session, turn = apply_doubt_text(state, "", session, ctx)
+                lines.extend(say.text for say in turn.say)
+        aw = session.awaiting
+        card = None
+        if aw.kind == "field":
+            card = next(m for m in view_cards(session, ctx) if m["id"] == aw.medicine_id)
+        choice = scripted_choice(aw, card).value
+        state, session, turn = apply_doubt_choice(state, choice, session, ctx)
+        lines.extend(say.text for say in turn.say)
     for meal in MEALS:
         wanted = f"time:{DEMO_MEALS[meal]}"
         options = [option.id for option in meal_options(state)]
@@ -142,19 +168,23 @@ def _setup_call_walk(state: SetupState, session: Any, ctx: Ctx) -> tuple[list[st
     lines.extend(say.text for say in turn.say)
     if state.outcome != "agreed":
         raise RuntimeError("the scripted setup call did not end agreed")
-    return lines, state
+    return lines, state, session
 
 
 def _setup_call(state: SetupState, session: Any, ctx: Ctx) -> list[str]:
-    """Every line of one agreed setup call: the opening, a yes, each meal at the profile time, then a yes at the plan."""
+    """Every line of one agreed setup call: the opening, a yes, the doubts, each meal at the profile time, then a yes."""
     return _setup_call_walk(state, session, ctx)[0]
+
+
+def view_cards(session: Any, ctx: Ctx) -> list[dict[str, Any]]:
+    return view(session, ctx)["medicines"]
 
 
 def setup_call_lines(data_dir: Path | str, lang: str) -> list[str]:
     """Every distinct line Nadi says on the scripted setup call over printed, neat and messy, in speaking order.
 
-    The chat doubts are answered with `scripted_choice` (chat lines are text only and are not collected), then the
-    call is walked from its opening with the profile-default meal times, so the text equals what the app speaks.
+    The call is walked from its opening with the profile-default meal times and every open doubt answered with
+    `scripted_choice` (quick-call-doubts: the call asks them), so the text equals what the app speaks.
     """
     ref = get_reference_data(data_dir)
     ctx = Ctx(ref=ref, matcher=BrandMatcher(ref), now=DEMO_NOW, meals=dict(DEMO_MEALS))
@@ -163,7 +193,7 @@ def setup_call_lines(data_dir: Path | str, lang: str) -> list[str]:
         session = _sample_session(data_dir, sample_id, lang, ctx, "chat")
         if session is None:
             continue
-        session, turn = _settle(*start(session, ctx), ctx)  # the chat doubts, answered by tap
+        session, _turn = start(session.model_copy(update={"call_doubts": True}), ctx)  # the doubts are asked on the call
         state = SetupState(prescription_id=session.prescription_id, lang=lang, profile_meals=dict(DEMO_MEALS))
         for text in _setup_call(state, session, ctx):
             seen.setdefault(text, None)
@@ -226,9 +256,9 @@ def dose_call_lines(data_dir: Path | str, lang: str) -> list[str]:
         session = _sample_session(data_dir, sample_id, lang, ctx, "chat")
         if session is None:
             continue
-        session, _turn = _settle(*start(session, ctx), ctx)  # the chat doubts, answered by tap
+        session, _turn = start(session.model_copy(update={"call_doubts": True}), ctx)
         state = SetupState(prescription_id=session.prescription_id, lang=lang, profile_meals=dict(DEMO_MEALS))
-        _lines, state = _setup_call_walk(state, session, ctx)
+        _lines, state, session = _setup_call_walk(state, session, ctx)
         plan_ctx = ctx_with_meals(state, ctx)
         rows = finalise_rows(session, plan_ctx)
         for number, row in enumerate(rows, start=1):

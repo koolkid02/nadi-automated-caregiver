@@ -236,7 +236,10 @@ async def start_from_sample(sample_id: str, request: Request) -> RxTurn:
 
 
 def start_sample_session(
-    sample_id: str, request: Request, mode: Literal["readback", "chat"] = "readback"
+    sample_id: str,
+    request: Request,
+    mode: Literal["readback", "chat"] = "readback",
+    call_doubts: bool = False,
 ) -> tuple[str, Session, RxTurn, Ctx]:
     """Create the prescription for a demo sample and open its dialog (the caller voices or decorates the turn).
 
@@ -275,7 +278,7 @@ def start_sample_session(
             ctx=ctx,
             mode=mode,
         )
-        session, turn = start(session, ctx)
+        session, turn = start(session.model_copy(update={"call_doubts": call_doubts}) if call_doubts else session, ctx)
         source_photo = image_path(data_dir, sample_id)
         has_photo = source_photo.is_file()
         # IN-04: the new prescription is created first and the earlier ones are abandoned after, so a failed create

@@ -16,11 +16,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.calls.doubt_match import match_option
 from app.calls.spoken_time import MEAL_WINDOWS, parse_meal_time
 from app.calls.turns import OptionOut, Say
 from app.calls.yes_reading import says_yes
-from app.rx.machine import InvalidInput, view
-from app.rx.model import Ctx, Medicine, Session
+from app.rx.machine import InvalidInput, apply_input, next_turn, view
+from app.rx.model import Ctx, Input, Medicine, Session
 from app.rx.readback import display_brand, join_and, line, sentence
 from app.rx.utterance import ParseCtx, normalise, parse
 
@@ -35,10 +36,13 @@ __all__ = [
     "SetupState",
     "SetupTurn",
     "apply_choice",
+    "apply_doubt_choice",
+    "apply_doubt_text",
     "apply_text",
     "current_turn",
     "ctx_with_meals",
     "explain_lines",
+    "has_call_doubts",
     "meal_options",
     "opening",
     "plan_line",
@@ -69,7 +73,7 @@ class SetupState(BaseModel):
 
     prescription_id: str
     lang: str
-    step: Literal["consent", "meal", "plan", "done"] = "consent"
+    step: Literal["consent", "doubt", "meal", "plan", "done"] = "consent"
     meal_index: int = 0
     meals: dict[str, str] = Field(default_factory=dict)
     profile_meals: dict[str, str] = Field(default_factory=dict)
@@ -263,6 +267,74 @@ def _ask_meal(state: SetupState, ctx: Ctx) -> SetupTurn:
     return SetupTurn(say=say, options=_meal_choices(state))
 
 
+# -- the prescription's open doubts, asked by voice (quick-call-doubts) ------------------
+
+
+def has_call_doubts(session: Session | None) -> bool:
+    """True when the prescription came from the patient's screen and still has a question the call must ask."""
+    return session is not None and session.call_doubts and session.awaiting.kind not in ("summary", "done", "edit")
+
+
+def _doubt_turn(session: Session, ctx: Ctx) -> SetupTurn:
+    """The question the prescription session is waiting on, said as the rx machine words it, its options as the taps."""
+    asked = next_turn(session, ctx)
+    return SetupTurn(say=asked.say, options=list(session.awaiting.options))
+
+
+def _after_doubts(state: SetupState, session: Session, lead: list[Say], ctx: Ctx) -> tuple[SetupState, SetupTurn]:
+    """No doubt is left: the call goes on to the meal times (the plan gaps were already asked as doubts)."""
+    new = state.model_copy(update={"step": "meal", "meal_index": 0, "unclear": 0, "pending_time": None})
+    turn = _ask_meal(new, ctx)
+    return new, turn.model_copy(update={"say": [*lead, *turn.say]})
+
+
+def apply_doubt_choice(
+    state: SetupState, option_id: str, session: Session, ctx: Ctx, *, source: str = "tap"
+) -> tuple[SetupState, Session, SetupTurn]:
+    """Answer the open doubt with one of its options, through the same reducer the chat's answer route uses.
+
+    Returns the new call state, the new prescription session (the caller saves it with a version check) and the turn.
+    Raises InvalidInput for an id the question did not offer.
+    """
+    if state.step != "doubt" or not has_call_doubts(session):
+        raise InvalidInput("no doubt is being asked")
+    aw = session.awaiting
+    if option_id not in {option.id for option in aw.options}:
+        raise InvalidInput(f"{option_id!r} is not one of the options")
+    answered, rx_turn = apply_input(
+        session, Input(type="choice", value=option_id, medicine_id=aw.medicine_id, source=source), ctx  # type: ignore[arg-type]
+    )
+    if not has_call_doubts(answered):
+        new, turn = _after_doubts(state, answered, list(rx_turn.say), ctx)
+        return new, answered, turn
+    new = state.model_copy(update={"unclear": 0})
+    return new, answered, SetupTurn(say=list(rx_turn.say), options=list(answered.awaiting.options))
+
+
+def apply_doubt_text(
+    state: SetupState, text: str, session: Session, ctx: Ctx
+) -> tuple[SetupState, Session, SetupTurn]:
+    """What the patient said at a doubt: an option only when the words plainly choose one (doubt_match), "stop calling me"
+    is Not now, a repeat asks again, and anything else is unclear: asked once more, then the taps are pointed out. An
+    unclear reply never picks an option and never changes the prescription."""
+    if state.step != "doubt" or not has_call_doubts(session):
+        raise InvalidInput("no doubt is being asked")
+    said = text.strip() if isinstance(text, str) else ""
+    if said and _says_stop(said, ctx):
+        new, turn = _finish(state, "not_now", ctx)
+        return new, session, turn
+    if said and _meaning(said, ctx) == "repeat":
+        return state, session, _doubt_turn(session, ctx)
+    chosen = match_option(said, session.awaiting.options) if said else None
+    if chosen is not None:
+        return apply_doubt_choice(state, chosen, session, ctx, source="voice")
+    new = state.model_copy(update={"unclear": state.unclear + 1})
+    turn = _doubt_turn(session, ctx)
+    if new.unclear >= 2:
+        turn = turn.model_copy(update={"say": [*turn.say, line("setup_tap_doubt_hint", state.lang, ctx)]})
+    return new, session, turn
+
+
 def _plan_turn(state: SetupState, session: Session, ctx: Ctx) -> SetupTurn:
     lang = state.lang
     plan_ctx = ctx_with_meals(state, ctx)
@@ -282,6 +354,8 @@ def current_turn(state: SetupState, session: Session, ctx: Ctx) -> SetupTurn:
     """The current step asked again, without changing anything (a reload or a 'repeat')."""
     if state.step == "consent":
         return opening(state, ctx)
+    if state.step == "doubt":
+        return _doubt_turn(session, ctx)
     if state.step == "meal":
         return _ask_meal(state, ctx)
     if state.step == "plan":
@@ -317,8 +391,13 @@ def apply_choice(state: SetupState, option_id: str, session: Session, ctx: Ctx) 
             raise InvalidInput(f"{option_id!r} is not one of the options")
         if option_id != "yes" or state.step == "plan":
             return _finish(state, option_id, ctx)
+        if has_call_doubts(session):
+            new = state.model_copy(update={"step": "doubt", "unclear": 0})
+            return new, _doubt_turn(session, ctx)
         new = state.model_copy(update={"step": "meal", "meal_index": 0, "unclear": 0})
         return new, _ask_meal(new, ctx)
+    if state.step == "doubt":
+        raise InvalidInput("use apply_doubt_choice at a doubt")
     # meal
     if option_id not in {option.id for option in _meal_choices(state)}:
         raise InvalidInput(f"{option_id!r} is not one of the options")
@@ -402,6 +481,8 @@ def _ask_again(state: SetupState, ctx: Ctx) -> SetupTurn:
         return opening(state, ctx)
     if state.step == "meal":
         return _ask_meal(state, ctx)
+    if state.step == "doubt":
+        raise InvalidInput("a doubt is asked again by apply_doubt_text")
     return SetupTurn(say=[line("setup_ask_yes", state.lang, ctx)], options=_yes_no_options(state.lang))
 
 
@@ -431,6 +512,8 @@ def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tupl
     """
     if state.step == "done":
         raise InvalidInput("the setup call has ended")
+    if state.step == "doubt":
+        raise InvalidInput("use apply_doubt_text at a doubt")
     said = text.strip() if isinstance(text, str) else ""
     if said and _says_stop(said, ctx):  # at any question, a meal included: call another time, nothing is stopped (D-P6)
         new, turn = _finish(state, "not_now", ctx)

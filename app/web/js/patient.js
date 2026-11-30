@@ -10,7 +10,7 @@ import { mountDemoMenu } from "./patient_demo.js";
 
 const REFRESH_EVENTS = ["setup.changed", "call.ended", "schedule.changed", "calls.reset"];
 const START_STAGES = ["empty", "agreed"]; // where a new prescription can be sent
-const UPLOAD_URL = "/api/chat/upload";
+const UPLOAD_URL = "/api/chat/upload?surface=app"; // surface=app: the doubts are asked on the setup call
 const POLL_MS = 2500; // the photo is read in the background: ask every 2-3 s
 const WORKING_LABEL = "Reading your prescription…";
 const SPEAKABLE_KINDS = ["text", "plan", "invite"];
@@ -21,7 +21,7 @@ const ASK_CONFIG_URL = "/api/app/ask-config";
 const VOICE_HINT = "Voice needs localhost or HTTPS — type or tap instead";
 const ASK_FAILED = "Sorry, I could not answer that. Please try again.";
 const BUSY_FALLBACK = "Please finish the prescription we are on first.";
-const TYPED_URL = "/api/chat/typed";
+const TYPED_URL = "/api/chat/typed?surface=app";
 // Noto Sans as in the design files. It is requested after the page is up and never waited for: offline, the page
 // keeps the system fonts its stylesheet falls back to.
 const FONT_URL = "https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap";
@@ -572,7 +572,7 @@ export function mountPatientApp() {
             chip("Use sample: " + tile.label, true, () => {
               pickerOpen = false;
               failed = false;
-              post("/api/chat/sample/" + encodeURIComponent(tile.id));
+              post("/api/chat/sample/" + encodeURIComponent(tile.id) + "?surface=app");
             }),
           );
         }
@@ -644,7 +644,7 @@ export function mountPatientApp() {
     pollTimer = setTimeout(async () => {
       if (token !== pollToken) return;
       try {
-        const res = await fetch("/api/chat/" + encodeURIComponent(rxId) + "/extraction");
+        const res = await fetch("/api/chat/" + encodeURIComponent(rxId) + "/extraction?surface=app");
         if (token !== pollToken) return;
         const body = await readJson(res);
         if (body.state === "running") {
