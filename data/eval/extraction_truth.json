@@ -1,0 +1,27 @@
+{
+  "source": "data/samples/SAMPLE_SCRIPTS.md (the written sheets for the three sample prescriptions, not the fixtures)",
+  "note": "A null means the paper does not state it: it is left out of every accuracy denominator and counted separately. dose_count is 1 for all nine medicines (one tablet or capsule per dose), as the sample author defines it. Written before any score run; a representation problem is fixed in the comparison rule in scripts/eval.py, never here.",
+  "samples": {
+    "printed": {
+      "medicines": [
+        {"brand": "Dolo 650", "strength": "650", "form": "tablet", "dose_count": 1, "pattern": "1-0-1", "food": "PC", "duration_days": 5},
+        {"brand": "Pan 40", "strength": "40", "form": "tablet", "dose_count": 1, "pattern": "1-0-0", "food": "AC", "duration_days": 14},
+        {"brand": "Combiflam", "strength": null, "form": "tablet", "dose_count": 1, "pattern": "SOS", "food": "PC", "duration_days": null}
+      ]
+    },
+    "neat": {
+      "medicines": [
+        {"brand": "Glycomet 500", "strength": "500", "form": "tablet", "dose_count": 1, "pattern": "BD", "food": "PC", "duration_days": 30},
+        {"brand": "Telma 40", "strength": "40", "form": "tablet", "dose_count": 1, "pattern": "OD", "food": null, "duration_days": 30},
+        {"brand": "Atorva 10", "strength": "10", "form": "tablet", "dose_count": 1, "pattern": "HS", "food": null, "duration_days": null}
+      ]
+    },
+    "messy": {
+      "medicines": [
+        {"brand": "Augmentin 625 Duo", "strength": "625", "form": "tablet", "dose_count": 1, "pattern": "1-1-1", "food": "PC", "duration_days": 5},
+        {"brand": "Pan-D", "strength": null, "form": "capsule", "dose_count": 1, "pattern": "1-0-0", "food": "AC", "duration_days": 7},
+        {"brand": "Shelcal 500", "strength": "500", "form": "tablet", "dose_count": 1, "pattern": "0-0-1", "food": "PC", "duration_days": 30}
+      ]
+    }
+  }
+}
