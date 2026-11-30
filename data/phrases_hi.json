@@ -156,5 +156,19 @@
   "app_sum_missed_plain": "{time} — Nadi की छूटी हुई कॉल।",
   "app_sum_other": "{time} — Nadi के साथ कॉल पूरी हुई।",
   "app_sum_setup_not_now": "{time} — आपने कहा कि बाद में फ़ोन करें।",
-  "app_sum_setup_failed": "{time} — मैं योजना सेव नहीं कर पाई।"
+  "app_sum_setup_failed": "{time} — मैं योजना सेव नहीं कर पाई।",
+  "app_ask_fixed": "कृपया इसके बारे में अपने डॉक्टर या परिवार से पूछिए।",
+  "app_ask_now_due": "अभी {items} लेने का समय है, {when}।",
+  "app_ask_now_next": "अभी कोई दवा लेने का समय नहीं है। अगली है {items}, {when}, {time} पर।",
+  "app_ask_next_call": "मैं आपको अगली बार {time} पर {items} के लिए फ़ोन करूँगी, {when}।",
+  "app_ask_nothing": "आगे आपकी कोई दवा नहीं है।",
+  "app_ask_for": "{name}: {line}",
+  "app_ask_generic": "इसमें {generic} है।",
+  "chat_ui_ask_now": "अभी कौन सी गोली लेनी है?",
+  "chat_ui_ask_next": "अगली कॉल कब आएगी?",
+  "chat_ui_ask_plan": "योजना दोबारा बताइए",
+  "chat_ui_ask_hint": "अपनी दवाइयों के बारे में पूछिए",
+  "chat_ui_ask_send": "पूछें",
+  "chat_ui_ask_note_plan": "आपकी योजना से जवाब",
+  "chat_ui_ask_note_model": "आपकी योजना से AI ने लिखा, फिर जाँचा गया"
 }

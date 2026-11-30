@@ -156,5 +156,19 @@
   "app_sum_missed_plain": "{time} — missed call from Nadi.",
   "app_sum_other": "{time} — call with Nadi ended.",
   "app_sum_setup_not_now": "{time} — you asked me to call another time.",
-  "app_sum_setup_failed": "{time} — I could not save the plan."
+  "app_sum_setup_failed": "{time} — I could not save the plan.",
+  "app_ask_fixed": "Please ask your doctor or family about that.",
+  "app_ask_now_due": "It is time for {items}, {when}.",
+  "app_ask_now_next": "Nothing is due right now. Next is {items}, {when}, at {time}.",
+  "app_ask_next_call": "I will call you next at {time} for {items}, {when}.",
+  "app_ask_nothing": "You have no medicines coming up.",
+  "app_ask_for": "{name}: {line}",
+  "app_ask_generic": "It contains {generic}.",
+  "chat_ui_ask_now": "Which tablet now?",
+  "chat_ui_ask_next": "When is my next call?",
+  "chat_ui_ask_plan": "Repeat the plan",
+  "chat_ui_ask_hint": "Ask about your medicines",
+  "chat_ui_ask_send": "Ask",
+  "chat_ui_ask_note_plan": "Answer from your plan",
+  "chat_ui_ask_note_model": "Written by AI from your plan, then checked"
 }

@@ -11,7 +11,7 @@ import pytest
 
 from app.calls import ask_plan
 from app.calls.ask_plan import Answer, build_facts, check_answer, detect, answer_intent
-from app.calls.plan_view import GroupView, daily_plan, plan_message, upcoming_groups
+from app.calls.plan_view import daily_plan, plan_message, special_names, upcoming_groups
 from app.calls.dose_store import meal_times
 from app.db.connection import connect
 from app.db.repo import get_patient
@@ -191,7 +191,8 @@ def test_next_call_names_the_next_group(facts_en):
 
 def test_repeat_plan_is_the_plan_message_unchanged(rx_open, facts_en):
     rows, meals, now, groups = _CACHE["en"]
-    expected = plan_message(daily_plan(groups), [], [], "en", REF)
+    sos, unsupported = special_names(rows)
+    expected = plan_message(daily_plan(groups), sos, unsupported, "en", REF)
     assert answer_intent("Repeat the plan", facts_en, REF) == Answer("plan", expected)
     assert expected.startswith("Here is your plan:")
 
@@ -312,7 +313,7 @@ def test_check_answer_passes_a_hindi_answer_with_a_latin_brand(facts_hi):
         reply("Dolo 650 is fine with alcohol.", ["Dolo 650"]),
         reply("Pan 40 cures acidity.", ["Pan 40"]),
         reply("Dolo 650 is for fever. Zebra.", ["Dolo 650"]),
-        reply("Dolo 650 is for fever.", ["Combiflam"]),
+        reply("Dolo 650 is for fever.", ["Zerodol"]),
         reply("Dolo 650 is for fever.", ["Dolo 650"], ["8:00 PM"]),
     ],
 )
