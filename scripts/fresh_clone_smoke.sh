@@ -384,4 +384,110 @@ if handoff:
 print(f"  dose call {call_id} rang, Answer, meal question, Eaten, Skip, medicine line, Taken: Today's doses says Confirmed by patient on call")
 PY
 
+echo "check: Phase 3.1 patient app"
+# stdlib only (urllib), output captured before any check. No key, no provider: the patient page, the greeting, the fixed line,
+# the warning line with its caregiver alert and, when a plan is saved, the repeated plan.
+python3 - "$BASE" <<'PY'
+import json, sys, urllib.error, urllib.request
+
+base = sys.argv[1]
+
+
+def call(method, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as err:
+        return err.code, err.read()
+
+
+def call_json(method, path, body=None):
+    status, raw = call(method, path, body)
+    return status, (json.loads(raw) if raw else None)
+
+
+phrases = json.load(open("data/phrases_en.json", encoding="utf-8"))
+
+for path in ("/", "/app"):
+    status, page = call("GET", path)
+    assert status == 200 and b'id="pa-thread"' in page, f"GET {path} answered {status}"
+status, page = call("GET", "/caregiver")
+assert status == 200 and b'id="caregiver-pane"' in page, f"GET /caregiver answered {status}"
+
+status, _ = call_json("POST", "/api/demo/reset")
+assert status == 200, f"POST /api/demo/reset answered {status}"
+status, _ = call_json("PUT", "/api/patient", {
+    "name": "Smoke Patient", "phone": "9876543210", "language": "en", "caregiver_name": "Care Giver",
+    "caregiver_phone": "9123456780", "consent_calls": True, "consent_caregiver_view": True,
+})
+assert status == 200, f"PUT /api/patient answered {status}"
+
+status, state = call_json("GET", "/api/app/state")
+assert status == 200, f"GET /api/app/state answered {status}"
+greeting = phrases["app_greeting"].replace("{name}", "Smoke Patient")
+assert state["messages"][0]["text"] == greeting, state["messages"][0]
+
+# The composer talks small talk: a bare greeting is answered by first name whether or not a plan is saved; before a plan
+# a mention of the doctor and anything else get the fixed get-well and help lines, after one they get the plan-scoped
+# fixed line. The typed medicine path never reads a greeting as a medicine.
+status, config = call_json("GET", "/api/app/ask-config")
+assert status == 200 and config["talk"] is True, (status, config)
+hello = phrases["smalltalk_greeting"].replace("{name}", "Smoke")
+status, answer = call_json("POST", "/api/app/ask", {"text": "Hi"})
+assert status == 200 and answer["kind"] == "talk" and answer["answer"] == hello, (status, answer)
+status, answer = call_json("POST", "/api/app/ask", {"text": "I went to the doctor"})
+want = (phrases["app_ask_fixed"], "fixed") if config["enabled"] else (phrases["smalltalk_health"], "talk")
+assert status == 200 and (answer["answer"], answer["kind"]) == want, (status, answer)
+status, answer = call_json("POST", "/api/app/ask", {"text": "can I take two tablets"})
+want = (phrases["app_ask_fixed"], "fixed") if config["enabled"] else (phrases["smalltalk_other"], "talk")
+assert status == 200 and (answer["answer"], answer["kind"]) == want, (status, answer)
+status, typed = call_json("POST", "/api/chat/typed", {"text": "Hi"})
+assert status == 422 and typed["detail"] == hello, (status, typed)
+
+status, answer = call_json("POST", "/api/app/ask", {"text": "I have chest pain"})
+assert status == 200 and answer["kind"] == "warning" and answer["answer"] == phrases["call_warning"], (status, answer)
+status, alerts = call_json("GET", "/api/alerts")
+assert status == 200 and any(a["kind"] == "warning" for a in alerts["alerts"]), alerts
+
+status, upcoming = call_json("GET", "/api/schedule/upcoming")
+assert status == 200, f"GET /api/schedule/upcoming answered {status}"
+plan_checked = False
+if upcoming["groups"]:
+    status, answer = call_json("POST", "/api/app/ask", {"text": "Repeat the plan"})
+    assert status == 200 and answer["kind"] == "plan" and answer["answer"].startswith("Here is your plan:"), (status, answer)
+    plan_checked = True
+
+print(f"  chat home, greeting, small talk, typed-Hi guard and warning line ok; repeat-the-plan {'ok' if plan_checked else 'skipped (no saved plan)'}")
+PY
+
+echo "check: the demo voice note (no key, so the microphone answers with the fixed demo line)"
+# Capture the response into a variable before asserting: a pipe into grep -q can hide a failed request.
+printf 'webm' > "$CLONE/voice.bin"
+voice=$(curl -fsS -X POST "$BASE/api/app/ask-voice" -F "audio=@$CLONE/voice.bin;filename=rec.webm;type=audio/webm")
+python3 - "$voice" <<'PY'
+import json, sys
+body = json.loads(sys.argv[1])
+want = "Voice isn't available in demo mode \u2014 please type or tap."
+assert body["kind"] == "voice_demo" and body["answer"] == want, body
+print("  the demo voice note answered kind voice_demo with the fixed line")
+PY
+curl -fsS -X POST "$BASE/api/demo/reset" >/dev/null
+
+echo "check: the clone holds the root docs and the eval results as tracked files"
+for f in README.md CLAIMS.md .env.example data/eval/RESULTS.md; do
+  git ls-files --error-unmatch "$f" >/dev/null || { echo "FAIL: $f is not tracked in the clone" >&2; exit 1; }
+done
+echo "check: the Dockerfile copies named root files only"
+test "$(grep -c '^COPY README.md' Dockerfile)" = "1"
+test "$(grep -cE '^COPY \. ' Dockerfile)" = "0"
+test "$(grep -cE '^COPY .*\.env( |$)' Dockerfile)" = "0"
+
+echo "check: the eval runs inside the clone's container (no key, no network)"
+eval_out=$(docker compose -p "$PROJECT" exec -T nadi python scripts/eval.py)
+printf '%s\n' "$eval_out" | grep -q 'mode: no-key' || { echo "FAIL: the eval did not print the no-key mode line" >&2; exit 1; }
+printf '%s\n' "$eval_out" | grep -q 'EVAL-02 intents (deterministic)' || { echo "FAIL: the eval has no EVAL-02 deterministic heading" >&2; exit 1; }
+echo "  eval exit 0, mode: no-key, EVAL-02 deterministic heading present"
+
 echo "FRESH CLONE OK"
