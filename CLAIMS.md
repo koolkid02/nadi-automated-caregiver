@@ -29,9 +29,10 @@ Status values: "Built and tested", "Built, not verified live", "Demo only", "Mea
 | C-17 | A bare "hi" gets a greeting by first name and non-medicine text gets a short nudge | `tests/test_small_talk.py::test_the_greeting_uses_the_first_name_only`, `tests/test_small_talk.py::test_a_greeting_followed_by_a_real_sentence_is_not_a_bare_greeting` | Built and tested | The Hindi lines are not native-reviewed. |
 | C-18 | Fixed lines (setup call, dose call, readbacks) play committed Bulbul recordings in demo mode | `tests/test_demo_assets.py::test_voice_is_pinned`, `tests/test_demo_assets.py::test_every_dose_call_line_has_a_committed_mp3_once_pregenerated` | Demo only | Lines that contain a name, and answers, are browser-voiced. Real-mic voice is untested. |
 | C-19 | The intent parser and the extraction pipeline are measured on committed, author-labelled data | `scripts/eval.py`, `data/eval/RESULTS.md`, `tests/test_utterance_eval.py`, `tests/test_eval.py::test_the_intent_section_is_headed_counted_and_labelled` | Built and tested | The sets were written by the parser's author, so the scores are regression guards and not accuracy claims. Extraction is scored on hand-written fixtures, not Sarvam output. |
-| C-20 | The vision, speech-to-text, text-to-speech and LLM calls to Sarvam are built to the documentation | `tests/test_vision_job.py`, `tests/test_stt_request.py`, `tests/test_sarvam_resilience.py::test_stt_with_an_empty_200_raises_sarvam_error`, `tests/test_providers.py` | Built, not verified live | Tested with fakes. The live probes were skipped; see `data/eval/RESULTS.md` for whether a live run exists. |
+| C-20 | The vision, speech-to-text, text-to-speech and LLM calls to Sarvam are built to the documentation | `tests/test_vision_job.py`, `tests/test_stt_request.py`, `tests/test_sarvam_resilience.py::test_stt_with_an_empty_200_raises_sarvam_error`, `tests/test_providers.py` | Built and tested | Tested with fakes. One live run (`data/eval/RESULTS.md`, mode live) succeeded on speech-to-text 10 of 10 calls, LLM 19 of 19 and text-to-speech 6 of 6. The vision call was not run live (n=0, no sample photos). |
 | C-21 | Without a key the microphone says voice is not available in demo mode, and taps and typing work | `tests/test_patient_ask.py::test_voice_without_a_key_says_voice_is_not_available`, `scripts/fresh_clone_smoke.sh` | Demo only | Voice needs a key. |
 | C-22 | One in-process scheduler worker runs the reminder calls | `Dockerfile`, `docker-compose.yml`, `scripts/smoke.sh` | Built and tested | Exactly one worker is required. |
+| C-23 | Latency of one call per stage on the live path, from one machine | `scripts/eval.py`, `data/eval/RESULTS.md` | Measured live | p50 ms: speech-to-text 344 (n=10), LLM 474 (n=19), text-to-speech 426 (n=6). Vision not measured (n=0). Speech-to-text was timed on synthetic Bulbul clips, so it says nothing about recognition accuracy. Small n, one machine, one network. |
 
 ## Not claimed
 
@@ -43,9 +44,9 @@ Do not put any of these in the deck.
 - Ask Nadi as an any-time voice assistant, "read me the strip" and the caregiver "did she take her medicines" query (ASK-01 to ASK-10, v2): not built.
 - Medical advice of any kind: Nadi answers only from the saved plan with fixed lines.
 - The word "verified" for adherence: "Confirmed by patient on call" is what the patient said.
-- The accuracy of Sarvam Vision on real handwriting: the live probe was never run.
+- The accuracy of Sarvam Vision on real handwriting: not measured live (n=0, no sample photos).
 - Hindi quality: Do not claim Hindi dose-call quality. Hindi is not native-reviewed.
 - Free-form model text never reaching patients: with a key, plan answers are model text behind a check (the D-07 exception).
 - Real-microphone voice on real devices: untested.
 - Resuming calls after a stop: stop is cleared only by demo reset.
-- Latency numbers: none until a live run exists (`data/eval/RESULTS.md` says "mode: live").
+- Latency numbers beyond C-23: vision latency is not measured, and the other stages have n of 6 to 19 from one machine.
