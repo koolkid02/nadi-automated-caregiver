@@ -386,4 +386,67 @@ assert status == 200, f"decline answered {status}"
 print(f"  after the restart: Today's doses unchanged, nothing rang, a tick added no call; Next slot rang call {ring['call_id']} (not {before['call_id']}); declined")
 PY
 
+echo "check: Phase 3.1 patient app"
+# stdlib only (urllib), output captured before any check. No key, no provider: the patient page, the greeting, the fixed line,
+# the warning line with its caregiver alert and, when a plan is saved, the repeated plan.
+python3 - "$BASE" <<'PY'
+import json, sys, urllib.error, urllib.request
+
+base = sys.argv[1]
+
+
+def call(method, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as err:
+        return err.code, b""
+
+
+def call_json(method, path, body=None):
+    status, raw = call(method, path, body)
+    return status, (json.loads(raw) if raw else None)
+
+
+phrases = json.load(open("data/phrases_en.json", encoding="utf-8"))
+
+status, page = call("GET", "/app")
+assert status == 200 and b'id="pa-thread"' in page, f"GET /app answered {status}"
+
+status, _ = call_json("POST", "/api/demo/reset")
+assert status == 200, f"POST /api/demo/reset answered {status}"
+status, _ = call_json("PUT", "/api/patient", {
+    "name": "Smoke Patient", "phone": "9876543210", "language": "en", "caregiver_name": "Care Giver",
+    "caregiver_phone": "9123456780", "consent_calls": True, "consent_caregiver_view": True,
+})
+assert status == 200, f"PUT /api/patient answered {status}"
+
+status, state = call_json("GET", "/api/app/state")
+assert status == 200, f"GET /api/app/state answered {status}"
+greeting = phrases["app_greeting"].replace("{name}", "Smoke Patient")
+assert state["messages"][0]["text"] == greeting, state["messages"][0]
+
+status, answer = call_json("POST", "/api/app/ask", {"text": "can I take two tablets"})
+assert status == 200 and answer["kind"] == "fixed" and answer["answer"] == phrases["app_ask_fixed"], (status, answer)
+
+status, answer = call_json("POST", "/api/app/ask", {"text": "I have chest pain"})
+assert status == 200 and answer["kind"] == "warning" and answer["answer"] == phrases["call_warning"], (status, answer)
+status, alerts = call_json("GET", "/api/alerts")
+assert status == 200 and any(a["kind"] == "warning" for a in alerts["alerts"]), alerts
+
+status, upcoming = call_json("GET", "/api/schedule/upcoming")
+assert status == 200, f"GET /api/schedule/upcoming answered {status}"
+plan_checked = False
+if upcoming["groups"]:
+    status, answer = call_json("POST", "/api/app/ask", {"text": "Repeat the plan"})
+    assert status == 200 and answer["kind"] == "plan" and answer["answer"].startswith("Here is your plan:"), (status, answer)
+    plan_checked = True
+
+status, _ = call_json("POST", "/api/demo/reset")
+assert status == 200, f"POST /api/demo/reset answered {status}"
+print(f"  patient page, greeting, fixed line and warning line ok; repeat-the-plan {'ok' if plan_checked else 'skipped (no saved plan)'}")
+PY
+
 echo "SMOKE OK"

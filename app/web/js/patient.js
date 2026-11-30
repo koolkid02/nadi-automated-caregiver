@@ -3,7 +3,8 @@
 // untrusted: DOM is built with createElement/textContent only; the photo bubble is the sender's own file through an
 // object URL. Messages carry stable ids, so a line that arrives twice is drawn once.
 import { onEvent, onReconnect } from "./sse.js";
-import { unlockAudio, speak, stopSpeaking } from "./voice_io.js";
+import { unlockAudio, speak, stopSpeaking, holdToTalk } from "./voice_io.js";
+import { canRecord } from "./recorder.js";
 import { mountCallOverlay } from "./call_overlay.js";
 import { mountDemoMenu } from "./patient_demo.js";
 
@@ -13,6 +14,12 @@ const UPLOAD_URL = "/api/chat/upload";
 const POLL_MS = 2500; // the photo is read in the background: ask every 2-3 s
 const WORKING_LABEL = "Reading your prescription…";
 const SPEAKABLE_KINDS = ["text", "plan", "invite"];
+const HEARABLE_KINDS = [...SPEAKABLE_KINDS, "answer", "warning"]; // answers are spoken by the browser voice, never a file
+const ASK_URL = "/api/app/ask";
+const ASK_VOICE_URL = "/api/app/ask-voice";
+const ASK_CONFIG_URL = "/api/app/ask-config";
+const VOICE_HINT = "Voice needs localhost or HTTPS — type or tap instead";
+const ASK_FAILED = "Sorry, I could not answer that. Please try again.";
 
 function node(tag, className, text) {
   const n = document.createElement(tag);
@@ -37,6 +44,12 @@ export function mountPatientApp() {
   let pickerOpen = false;
   let greeting = null;
   let localCount = 0;
+
+  // The question composer (D-07): chips, a text box and a held mic, shown once a plan is saved.
+  let askConfig = null; // the last GET /api/app/ask-config
+  let composer = null; // {key, root, chips, input, send, mic, tick}
+  let asking = false; // a question is being answered: every composer control waits
+  let micLocked = false; // the answer is being spoken: the mic waits (half duplex)
 
   // The photo being read, or one that could not be read: local to this page, never stored.
   let reading = null; // {rxId, status}
@@ -129,13 +142,13 @@ export function mountPatientApp() {
       line.append(words);
       return line;
     }
-    const plan = message.kind === "plan" ? " pa-msg--plan" : "";
+    const plan = message.kind === "plan" ? " pa-msg--plan" : message.kind === "warning" ? " pa-msg--warning" : "";
     const row = node("div", "pa-msg " + (message.who === "nadi" ? "pa-msg--nadi" : "pa-msg--me") + plan);
     const text = node("p", "pa-text", message.text);
     if (message.lang) text.lang = message.lang;
     row.append(text);
     if (message.label) row.append(node("p", "hint", message.label));
-    if (message.who === "nadi" && SPEAKABLE_KINDS.includes(message.kind)) {
+    if (message.who === "nadi" && HEARABLE_KINDS.includes(message.kind)) {
       const button = node("button", "pa-hear", "Hear");
       button.type = "button";
       button.setAttribute("aria-label", "Hear this message");
@@ -235,6 +248,7 @@ export function mountPatientApp() {
   function setBusy(value) {
     busy = value;
     for (const b of dock.querySelectorAll("button")) b.disabled = busy;
+    syncComposer();
   }
 
   async function post(url, body) {
@@ -259,6 +273,159 @@ export function mountPatientApp() {
     return !reading && (START_STAGES.includes(state.stage) || failed);
   }
 
+  // ---- the composer: ask about the plan (D-07) -----------------------------------------
+
+  function syncComposer() {
+    if (!composer) return;
+    const off = busy || asking;
+    for (const chip of composer.chips) chip.disabled = off;
+    composer.input.disabled = off;
+    composer.send.disabled = off;
+    if (composer.mic) composer.mic.disabled = off || micLocked;
+  }
+
+  function localBubble(who, kind, text, lang, label) {
+    localCount += 1;
+    addMessage({ id: "local:" + localCount, who, kind, text, lang, label: label || null, audio_url: null });
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function showThinking() {
+    const row = node("div", "pa-msg pa-msg--nadi pa-status");
+    row.setAttribute("aria-live", "polite");
+    row.append(node("p", "pa-text", "…"));
+    thread.append(row);
+    thread.scrollTop = thread.scrollHeight;
+    return row;
+  }
+
+  // The answer: a Nadi bubble with an honest note, spoken by the browser voice. Nothing is stored; a reload clears it.
+  async function showAnswer(body) {
+    const config = askConfig || {};
+    const note = body.kind === "plan" ? config.note_plan : body.kind === "model" ? config.note_model : null;
+    const kind = body.kind === "warning" ? "warning" : "answer";
+    const lang = body.lang || (current && current.patient ? current.patient.language : "en");
+    localBubble("nadi", kind, body.answer, lang, note);
+    silence();
+    micLocked = true;
+    syncComposer();
+    try {
+      await speak([{ text: body.answer, lang, audio_url: null }], detached);
+    } finally {
+      micLocked = false;
+      syncComposer();
+    }
+  }
+
+  async function settleAsk(send) {
+    if (asking) return;
+    asking = true;
+    syncComposer();
+    const thinking = showThinking();
+    try {
+      const body = await send();
+      thinking.remove();
+      if (body.heard) localBubble("sender", "text", body.heard, body.lang);
+      await showAnswer(body);
+    } catch (err) {
+      console.error(err);
+      thinking.remove();
+      localBubble("nadi", "answer", ASK_FAILED, (current && current.patient && current.patient.language) || "en");
+    } finally {
+      asking = false;
+      syncComposer();
+    }
+  }
+
+  function askQuestion(text) {
+    const question = (text || "").trim();
+    if (!question || asking) return;
+    const lang = askConfig ? askConfig.lang : "en";
+    localBubble("sender", "text", question, lang);
+    return settleAsk(async () => {
+      const res = await fetch(ASK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: question }),
+      });
+      if (!res.ok) throw new Error("ask " + res.status);
+      return res.json();
+    });
+  }
+
+  function askByVoice(recorded) {
+    return settleAsk(async () => {
+      const form = new FormData();
+      form.append("audio", recorded.blob, "rec." + recorded.ext);
+      const res = await fetch(ASK_VOICE_URL, { method: "POST", body: form });
+      if (!res.ok) throw new Error("ask voice " + res.status);
+      return res.json();
+    });
+  }
+
+  function buildComposer(config) {
+    const root = node("div", "pa-composer");
+    const chips = config.chips.map((chip) => {
+      const b = node("button", "pa-btn pa-chip", chip.label);
+      b.type = "button";
+      b.addEventListener("click", () => askQuestion(chip.text));
+      root.append(b);
+      return b;
+    });
+    let mic = null;
+    const tick = node("span", "pa-call-count", "");
+    if (canRecord()) {
+      mic = node("button", "pa-mic", "Hold to talk");
+      mic.type = "button";
+      holdToTalk(mic, {
+        maxMs: 15000,
+        onTick: (remaining) => {
+          tick.textContent = remaining == null ? "" : Math.ceil(remaining / 1000) + " s left";
+        },
+        onAudio: (recorded) => askByVoice(recorded),
+        onError: (message) => localBubble("nadi", "answer", message, config.lang),
+      });
+      root.append(mic, tick);
+    } else {
+      root.append(node("p", "hint", VOICE_HINT));
+    }
+    const form = node("form", "pa-ask");
+    const input = node("input");
+    input.type = "text";
+    input.maxLength = config.max_chars;
+    input.placeholder = config.hint;
+    input.setAttribute("aria-label", config.hint);
+    input.autocomplete = "off";
+    const send = node("button", "pa-btn pa-ask-send", config.send);
+    send.type = "submit";
+    form.append(input, send);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = input.value;
+      input.value = "";
+      askQuestion(text);
+    });
+    root.append(form);
+    return { key: JSON.stringify(config), root, chips, input, send, mic, tick };
+  }
+
+  // The same composer element is reused on every dock redraw, so a half-typed question survives a refresh.
+  function composerFor(config) {
+    const key = JSON.stringify(config);
+    if (!composer || composer.key !== key) composer = buildComposer(config);
+    syncComposer();
+    return composer.root;
+  }
+
+  async function loadAskConfig() {
+    try {
+      askConfig = await readJson(await fetch(ASK_CONFIG_URL));
+    } catch (err) {
+      console.error(err);
+      askConfig = null;
+    }
+  }
+
   function drawDock() {
     const state = current;
     dock.textContent = "";
@@ -278,14 +445,17 @@ export function mountPatientApp() {
         }),
       );
     }
+    const asked = state.stage === "agreed" && askConfig && askConfig.enabled;
+    if (asked) dock.append(composerFor(askConfig));
     if (!canStart(state)) return;
+    const quiet = asked ? "pa-btn--quiet" : "";
     dock.append(
-      dockButton(failed ? "Send another photo" : "Send a photo", "pa-btn--primary", () => photoInput.click()),
+      dockButton(failed ? "Send another photo" : "Send a photo", asked ? quiet : "pa-btn--primary", () => photoInput.click()),
     );
     const tiles = samples.filter((tile) => tile.has_fixture);
     if (tiles.length === 0) return;
     dock.append(
-      dockButton("Use a sample prescription", "", () => {
+      dockButton("Use a sample prescription", quiet, () => {
         pickerOpen = !pickerOpen;
         drawDock();
       }),
@@ -293,7 +463,7 @@ export function mountPatientApp() {
     if (!pickerOpen) return;
     for (const tile of tiles) {
       dock.append(
-        dockButton("Use sample: " + tile.label, "pa-btn--sample", () => {
+        dockButton("Use sample: " + tile.label, "pa-btn--sample " + quiet, () => {
           pickerOpen = false;
           failed = false;
           post("/api/chat/sample/" + encodeURIComponent(tile.id));
@@ -334,7 +504,10 @@ export function mountPatientApp() {
 
   async function refresh() {
     try {
-      draw(await readJson(await fetch("/api/app/state")));
+      const state = await readJson(await fetch("/api/app/state"));
+      if (state.stage === "agreed") await loadAskConfig();
+      else askConfig = null;
+      draw(state);
     } catch (err) {
       console.error(err);
     }

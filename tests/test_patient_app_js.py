@@ -187,3 +187,43 @@ def test_patient_css_styles_the_demo_menu(client):
     for selector in (".pa-demo-toggle", ".pa-demo-panel", ".pa-toast"):
         assert selector + " {" in css, selector
     assert "dashed" in block(css, ".pa-demo-panel")
+
+
+# -- the question composer (plan 03.1-03, D-07) ----------------------------------------------------------
+
+
+def test_patient_js_has_the_composer(client):
+    js = source(client, "/static/js/patient.js")
+    for pin in (
+        "/api/app/ask",
+        "/api/app/ask-voice",
+        "/api/app/ask-config",
+        "holdToTalk(",
+        "canRecord()",
+        "Voice needs localhost or HTTPS",
+        "pa-chip",
+        "pa-msg--warning",
+        "Sorry, I could not answer that. Please try again.",
+        "audio_url: null",
+    ):
+        assert pin in js, pin
+    for prop in INJECTION:
+        assert prop not in js
+    assert 'const SPEAKABLE_KINDS = ["text", "plan", "invite"];' in js  # answers are spoken by the composer, not queued
+
+
+def test_patient_css_styles_the_composer(client):
+    css = source(client, "/static/css/patient.css")
+    for selector in (".pa-chip", ".pa-ask", ".pa-msg--warning", ".pa-btn--quiet"):
+        assert selector + " {" in css, selector
+    assert "min-height: 64px" in block(css, ".pa-chip")
+    warning = block(css, ".pa-msg--warning")
+    assert "#FCE9E7" in warning and "var(--danger)" in warning
+
+
+def test_smoke_script_has_the_patient_app_block_before_the_end(client):
+    from pathlib import Path
+
+    smoke = Path("scripts/smoke.sh").read_text(encoding="utf-8")
+    assert "Phase 3.1 patient app" in smoke
+    assert smoke.index("Phase 3.1 patient app") < smoke.index('echo "SMOKE OK"')
