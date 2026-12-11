@@ -54,19 +54,11 @@ def test_patient_js_sends_a_camera_photo_and_polls_the_reading(client):
     assert "/api/rx/active" in js  # a reload picks a running reading back up
 
 
-def test_patient_js_speaks_each_nadi_bubble_after_the_first_tap(client):
+def test_patient_js_never_speaks_in_the_chat(client):
     js = source(client, "/static/js/patient.js")
-    assert "unlockAudio" in js and "pa-hear" in js
-    assert 'const SPEAKABLE_KINDS = ["text", "plan", "invite"];' in js
-    assert "capture: true" in js and "once: true" in js  # nothing is spoken before the first tap anywhere
-
-
-def test_patient_js_reads_the_greeting_out_only_at_the_start_of_a_conversation(client):
-    """quick-confident: the greeting is redrawn as the same first message when a prescription rebuilds the thread, but it is
-    spoken only while no prescription exists, and only the newest refresh draws (a stale answer must not rebuild the thread)."""
-    js = source(client, "/static/js/patient.js")
-    assert "function addMessage(message, quiet)" in js and "!quiet && message.who" in js
-    assert "if (greeting) addMessage(greeting, rxId !== null);" in js
+    for word in ("speak(", "pa-hear", "SPEAKABLE_KINDS", "enqueue"):
+        assert word not in js
+    assert "if (greeting) addMessage(greeting);" in js
     assert "if (ticket !== refreshSeq) return;" in js and "load(++refreshSeq)" in js
     assert js.count("addMessage(greeting") == 1  # nothing else re-adds the greeting
 
@@ -82,7 +74,7 @@ def test_patient_js_is_standalone(client):
 
 def test_patient_css_has_big_type_and_big_tap_targets(client):
     css = source(client, "/static/css/patient.css")
-    for selector in (".pa-shell", ".pa-thread", ".pa-msg", ".pa-msg--nadi", ".pa-msg--me", ".pa-dock", ".pa-chip", ".pa-hear"):
+    for selector in (".pa-shell", ".pa-thread", ".pa-msg", ".pa-msg--nadi", ".pa-msg--me", ".pa-dock", ".pa-chip"):
         assert selector + " {" in css, selector
     assert "font-size: 20px" in block(css, ".pa-msg")
     assert "min-height: 52px" in block(css, ".pa-chip")
@@ -153,9 +145,6 @@ def test_call_overlay_rings_dose_calls_on_the_same_screen(client):
 def test_patient_js_draws_summary_plan_and_invite_bubbles(client):
     js = source(client, "/static/js/patient.js")
     assert "pa-msg--summary" in js and "pa-msg--plan" in js
-    line = 'const SPEAKABLE_KINDS = ["text", "plan", "invite"];'
-    assert line in js
-    assert "summary" not in line
     for prop in INJECTION:
         assert prop not in js
 
@@ -219,7 +208,6 @@ def test_patient_js_has_the_composer(client):
         assert pin in js, pin
     for prop in INJECTION:
         assert prop not in js
-    assert 'const SPEAKABLE_KINDS = ["text", "plan", "invite"];' in js  # answers are spoken by the composer, not queued
 
 
 def test_patient_css_styles_the_composer(client):

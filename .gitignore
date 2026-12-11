@@ -27,3 +27,9 @@ scripts/probes/out/
 # Local planning workspace (not part of the product)
 .planning/
 .claude/
+
+# Demo videos
+*.mp4
+
+*.pdf
+*.pptx

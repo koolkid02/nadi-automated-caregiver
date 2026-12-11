@@ -3,7 +3,7 @@
 // untrusted: DOM is built with createElement/textContent only; the photo bubble is the sender's own file through an
 // object URL. Messages carry stable ids, so a line that arrives twice is drawn once.
 import { onEvent, onReconnect } from "./sse.js";
-import { unlockAudio, speak, stopSpeaking, holdToTalk } from "./voice_io.js";
+import { unlockAudio, holdToTalk } from "./voice_io.js";
 import { canRecord } from "./recorder.js";
 import { mountCallOverlay } from "./call_overlay.js";
 import { mountDemoMenu } from "./patient_demo.js";
@@ -13,8 +13,6 @@ const START_STAGES = ["empty", "agreed"]; // where a new prescription can be sen
 const UPLOAD_URL = "/api/chat/upload?surface=app"; // surface=app: the doubts are asked on the setup call
 const POLL_MS = 2500; // the photo is read in the background: ask every 2-3 s
 const WORKING_LABEL = "Reading your prescription…";
-const SPEAKABLE_KINDS = ["text", "plan", "invite"];
-const HEARABLE_KINDS = [...SPEAKABLE_KINDS, "answer", "warning"]; // answers are spoken by the browser voice, never a file
 const ASK_URL = "/api/app/ask";
 const ASK_VOICE_URL = "/api/app/ask-voice";
 const ASK_CONFIG_URL = "/api/app/ask-config";
@@ -105,14 +103,6 @@ export function mountPatientApp() {
   let pollTimer = null;
   let pollToken = 0;
 
-  // Speech: nothing is spoken before the first tap (browsers refuse it).
-  let unlocked = false;
-  let pendingNewest = null;
-  let queue = [];
-  let pumping = false;
-  let speechToken = 0;
-  const detached = node("div", ""); // speak() writes its captions here; the bubble already shows the words
-
   const photoInput = node("input");
   photoInput.type = "file";
   photoInput.accept = "image/*";
@@ -121,62 +111,8 @@ export function mountPatientApp() {
   photoInput.setAttribute("aria-label", "Prescription photo");
   document.body.append(photoInput);
 
-  // ---- speech -------------------------------------------------------------
-
-  function silence() {
-    speechToken += 1;
-    queue = [];
-    pendingNewest = null;
-    stopSpeaking();
-  }
-
-  async function pump() {
-    if (pumping) return;
-    pumping = true;
-    try {
-      while (queue.length) {
-        const mine = speechToken;
-        const message = queue.shift();
-        const spoken = await speak([{ text: message.text, lang: message.lang, audio_url: message.audio_url }], detached);
-        if (mine !== speechToken) break; // a Hear tap or a ringing call took over
-        if (!spoken) {
-          queue = []; // no voice here: the words are on screen, do not wait on every line
-          break;
-        }
-      }
-    } finally {
-      pumping = false;
-    }
-  }
-
-  function enqueue(message) {
-    queue.push(message);
-    pump();
-  }
-
-  document.addEventListener(
-    "pointerdown",
-    () => {
-      unlockAudio();
-      unlocked = true;
-      if (pendingNewest) {
-        const message = pendingNewest;
-        pendingNewest = null;
-        enqueue(message);
-      }
-    },
-    { capture: true, once: true },
-  );
-
-  async function hear(message, row) {
-    silence();
-    for (const old of row.querySelectorAll(".pa-novoice")) old.remove();
-    const mine = speechToken;
-    const spoken = await speak([{ text: message.text, lang: message.lang, audio_url: message.audio_url }], detached);
-    if (!spoken && mine === speechToken) {
-      row.append(node("p", "hint pa-novoice", "No voice on this device. Read the words above."));
-    }
-  }
+  // Chat is text only. The first tap still unlocks audio so the call screen can ring and speak.
+  document.addEventListener("pointerdown", () => unlockAudio(), { capture: true, once: true });
 
   // ---- the thread ---------------------------------------------------------
 
@@ -195,25 +131,13 @@ export function mountPatientApp() {
     if (message.lang) text.lang = message.lang;
     row.append(text);
     if (message.label) row.append(node("p", "hint", message.label));
-    if (message.who === "nadi" && HEARABLE_KINDS.includes(message.kind)) {
-      const button = node("button", "pa-hear", "Hear");
-      button.type = "button";
-      button.setAttribute("aria-label", "Hear this message");
-      button.addEventListener("click", () => hear(message, row));
-      row.append(button);
-    }
     return row;
   }
 
-  // `quiet` draws the bubble without speaking it: a line that was already read out once, shown again in a rebuilt thread.
-  function addMessage(message, quiet) {
+  function addMessage(message) {
     if (seen.has(message.id)) return;
     seen.add(message.id);
     thread.append(bubble(message));
-    if (!quiet && message.who === "nadi" && SPEAKABLE_KINDS.includes(message.kind)) {
-      if (unlocked) enqueue(message);
-      else pendingNewest = message;
-    }
   }
 
   function addLocalNadi(text, lang) {
@@ -278,12 +202,11 @@ export function mountPatientApp() {
   }
 
   // A thread is rebuilt whenever a prescription (a sample, a photo) replaces the one shown, so the greeting is drawn again
-  // as the same first message. It is read out only at the start of a conversation (no prescription yet): once a prescription
-  // has been sent it is never spoken again (quick-confident: the user heard it repeated after each upload).
+  // as the same first message.
   function startThread(rxId) {
     clearThread();
     threadRx = rxId;
-    if (greeting) addMessage(greeting, rxId !== null);
+    if (greeting) addMessage(greeting);
   }
 
   // ---- the dock -----------------------------------------------------------
@@ -354,18 +277,17 @@ export function mountPatientApp() {
     return (current && current.patient && current.patient.language) || (askConfig && askConfig.lang) || "en";
   }
 
-  // The answer: a Nadi bubble with an honest note, spoken by the browser voice. Nothing is stored; a reload clears it.
+  // The answer: a Nadi bubble with an honest note, shown as text. Nothing is stored; a reload clears it.
   async function showAnswer(body) {
     const config = askConfig || {};
     const note = body.kind === "plan" ? config.note_plan : body.kind === "model" ? config.note_model : null;
     const kind = body.kind === "warning" ? "warning" : "answer";
     const lang = body.lang || patientLang();
     localBubble("nadi", kind, body.answer, lang, note);
-    silence();
     micLocked = true;
     syncComposer();
     try {
-      await speak([{ text: body.answer, lang, audio_url: null }], detached);
+      // text only: the answer is on screen, not spoken
     } finally {
       micLocked = false;
       syncComposer();
@@ -743,7 +665,7 @@ export function mountPatientApp() {
   }
 
   // The setup call rings full screen on top of the thread; when it closes the thread shows how it ended.
-  mountCallOverlay(document.getElementById("pa-overlay"), { onRing: silence, onCallEnded: refresh });
+  mountCallOverlay(document.getElementById("pa-overlay"), { onCallEnded: refresh });
   mountDemoMenu(document.getElementById("pa-header"), { onChange: refresh });
 
   for (const type of REFRESH_EVENTS) onEvent(type, refresh);
@@ -753,7 +675,7 @@ export function mountPatientApp() {
     .then(() => {
       if (current && current.stage === "empty") resume();
     });
-  return { refresh, silence };
+  return { refresh };
 }
 
 loadFont();
