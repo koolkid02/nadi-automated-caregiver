@@ -1,12 +1,12 @@
 {
-  "77af8f950a90ade9": {
+  "537b821c83f0c8d8": {
     "phrase_id": "test_call",
     "lang": "en",
-    "text": "Hello, this is Nadi. This is a test call.",
+    "text": "Hi, I am Nadi. I am an automated call, and I am here to take care of you.",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-27T23:52:39.930460+00:00"
+    "generated_at": "2026-12-12T18:08:26.462467+00:00"
   },
   "a24bb39453f71e4e": {
     "phrase_id": "test_call_end",
@@ -548,14 +548,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:08.862224+00:00"
   },
-  "5be6c9a213bdf6bc": {
+  "38a73c40b4ae391e": {
     "phrase_id": "dose_ask_again",
     "lang": "en",
-    "text": "Have you taken your medicines? Please say taken, or not yet.",
+    "text": "Have you taken your medicines? You can say taken, or not yet.",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:09.780251+00:00"
+    "generated_at": "2026-12-12T18:08:27.450842+00:00"
   },
   "0a0c854218c31117": {
     "phrase_id": "dose_tap_hint",
@@ -566,14 +566,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:10.635190+00:00"
   },
-  "b92389f6a1703e66": {
+  "63bf62a9974d0ad7": {
     "phrase_id": "dose_confirm_taken",
     "lang": "en",
-    "text": "Just to check: have you taken them? Please say yes, or tap Taken.",
+    "text": "Just to be sure: have you taken them? You can say yes, or tap Taken.",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:12.565454+00:00"
+    "generated_at": "2026-12-12T18:08:28.525803+00:00"
   },
   "75628c61a93cdf94": {
     "phrase_id": "call_warning",
@@ -710,14 +710,725 @@
     "pace": 0.9,
     "generated_at": "2026-11-30T06:25:14.994287+00:00"
   },
-  "cd270b493e6ce9a0": {
+  "9cc59d6f649ef159": {
+    "phrase_id": "ack_order_request",
+    "lang": "en",
+    "text": "I have asked your family to order more medicines.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:29.284333+00:00"
+  },
+  "850909df622a22fc": {
+    "phrase_id": "ack_order_damaged",
+    "lang": "en",
+    "text": "I am sorry about that. I have asked your family about your medicines.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:30.276680+00:00"
+  },
+  "e15c0753295b569f": {
+    "phrase_id": "ack_feeling_good",
+    "lang": "en",
+    "text": "I'm glad you're feeling good.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:30.880984+00:00"
+  },
+  "6d4665e10efc83a4": {
+    "phrase_id": "ack_feeling_tired",
+    "lang": "en",
+    "text": "Oh, I'm sorry you're feeling tired.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:31.632231+00:00"
+  },
+  "b58ef1b23e2ed56e": {
+    "phrase_id": "ack_feeling_pain",
+    "lang": "en",
+    "text": "Oh, I'm sorry you're in pain.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:32.221435+00:00"
+  },
+  "132fd305562a6905": {
+    "phrase_id": "ack_feeling_dizzy",
+    "lang": "en",
+    "text": "Oh, I'm sorry you're feeling dizzy.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:32.898845+00:00"
+  },
+  "6d3dbbf85481e7d3": {
+    "phrase_id": "ack_feeling_weak",
+    "lang": "en",
+    "text": "Oh, I'm sorry you're feeling weak.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:33.949796+00:00"
+  },
+  "2ba68eca44b64830": {
+    "phrase_id": "ack_feeling_headache",
+    "lang": "en",
+    "text": "Oh, I'm sorry you have a headache.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:34.769021+00:00"
+  },
+  "0d5bf94e7bd71e87": {
+    "phrase_id": "ack_feeling_other",
+    "lang": "en",
+    "text": "Oh, I'm sorry you're not feeling well.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:35.520281+00:00"
+  },
+  "e78342ef75ade429": {
+    "phrase_id": "ack_water_yes",
+    "lang": "en",
+    "text": "That's good to hear.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:35.876387+00:00"
+  },
+  "d5bf7ac3b4ff8874": {
+    "phrase_id": "ack_water_no",
+    "lang": "en",
+    "text": "Okay, I've noted it.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:36.392917+00:00"
+  },
+  "18a1818db4b9d900": {
+    "phrase_id": "checkin_feeling",
+    "lang": "en",
+    "text": "How are you feeling today?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:36.872515+00:00"
+  },
+  "a34d0edc325dd9d5": {
+    "phrase_id": "checkin_walk",
+    "lang": "en",
+    "text": "Did you get your walk or exercises in today?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:38.550611+00:00"
+  },
+  "2960971ae1f759a8": {
+    "phrase_id": "w_water",
+    "lang": "en",
+    "text": "Have you had enough water today?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:39.053052+00:00"
+  },
+  "f0524574469f17a9": {
+    "phrase_id": "checkin_end",
+    "lang": "en",
+    "text": "Thank you. Take care.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:39.458059+00:00"
+  },
+  "ee7e076af8700a8d": {
+    "phrase_id": "checkin_yes_feeling",
+    "lang": "en",
+    "text": "Good",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:39.713430+00:00"
+  },
+  "0daed0d4302595ab": {
+    "phrase_id": "checkin_no_feeling",
+    "lang": "en",
+    "text": "Not so well",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:40.050075+00:00"
+  },
+  "991e3441a46c193b": {
+    "phrase_id": "checkin_yes_water",
+    "lang": "en",
+    "text": "Yes",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:40.267285+00:00"
+  },
+  "a2e8e7331fa09607": {
+    "phrase_id": "checkin_no_water",
+    "lang": "en",
+    "text": "Not today",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:40.538677+00:00"
+  },
+  "7cd3e77cb5922692": {
+    "phrase_id": "ack_feeling_good_2",
+    "lang": "en",
+    "text": "That's lovely to hear.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:40.903862+00:00"
+  },
+  "3942e7fb226bd8e0": {
+    "phrase_id": "ack_feeling_tired_2",
+    "lang": "en",
+    "text": "I'm sorry to hear you're tired.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:41.378552+00:00"
+  },
+  "f94fc5fb97e752bc": {
+    "phrase_id": "ack_feeling_pain_2",
+    "lang": "en",
+    "text": "I'm sorry to hear you have pain.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:41.937417+00:00"
+  },
+  "2d61ead1c37480af": {
+    "phrase_id": "ack_feeling_dizzy_2",
+    "lang": "en",
+    "text": "I'm sorry to hear you feel dizzy.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:42.648982+00:00"
+  },
+  "fbd5918d6ce50e8d": {
+    "phrase_id": "ack_feeling_weak_2",
+    "lang": "en",
+    "text": "I'm sorry to hear you feel weak.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:43.178134+00:00"
+  },
+  "f1e5ae09c0959163": {
+    "phrase_id": "ack_feeling_headache_2",
+    "lang": "en",
+    "text": "I'm sorry to hear about your headache.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:43.704563+00:00"
+  },
+  "4cf56619d6078bd9": {
+    "phrase_id": "ack_feeling_other_2",
+    "lang": "en",
+    "text": "I'm sorry to hear you're unwell.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:44.253032+00:00"
+  },
+  "8fed939f88e4ad69": {
+    "phrase_id": "ack_noted",
+    "lang": "en",
+    "text": "I'll make a note of it, and I'll let your family know.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:45.354013+00:00"
+  },
+  "11cfadee03acf42a": {
+    "phrase_id": "ack_noted_2",
+    "lang": "en",
+    "text": "I've noted it, and your family will be told.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:46.037946+00:00"
+  },
+  "1404d924e8344bbc": {
+    "phrase_id": "ack_noted_3",
+    "lang": "en",
+    "text": "I've written it down for your family.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:46.725010+00:00"
+  },
+  "2912c1cc14e58f0b": {
+    "phrase_id": "ack_see_doctor",
+    "lang": "en",
+    "text": "Please tell your family or your doctor.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:47.296121+00:00"
+  },
+  "113d02072a9ac35a": {
+    "phrase_id": "ack_nicety",
+    "lang": "en",
+    "text": "Please take some rest.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:47.769873+00:00"
+  },
+  "535b0cd8cb2e9bb7": {
+    "phrase_id": "ack_nicety_2",
+    "lang": "en",
+    "text": "Have some water, and take it easy.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:48.352198+00:00"
+  },
+  "abce56b681e2bab7": {
+    "phrase_id": "ack_nicety_3",
+    "lang": "en",
+    "text": "Please rest a little and look after yourself.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:49.192950+00:00"
+  },
+  "24bbe792c610cd3f": {
+    "phrase_id": "dose_ask_soft",
+    "lang": "en",
+    "text": "Have you taken your medicines?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:49.678770+00:00"
+  },
+  "e4c3a5d25ea8d0ae": {
+    "phrase_id": "dose_ask_soft_2",
+    "lang": "en",
+    "text": "Did you take your tablets?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:50.088430+00:00"
+  },
+  "ee1bf491b7bc93a6": {
+    "phrase_id": "dose_ask_soft_3",
+    "lang": "en",
+    "text": "Have you had them yet?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:50.427374+00:00"
+  },
+  "a623e2a565a2dcea": {
+    "phrase_id": "dose_bridge_meds",
+    "lang": "en",
+    "text": "That's alright. Let me ask about your medicines instead.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:51.258525+00:00"
+  },
+  "b8ddae5af74b4d3f": {
+    "phrase_id": "dose_ask_again_2",
+    "lang": "en",
+    "text": "One more time: have you taken them? Say taken, or not yet.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:52.162175+00:00"
+  },
+  "62d3750ec9bf4d26": {
+    "phrase_id": "ack_see_doctor_2",
+    "lang": "en",
+    "text": "Please let your family or your doctor know.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:52.824165+00:00"
+  },
+  "7abccd4d83fc0449": {
+    "phrase_id": "ack_see_doctor_3",
+    "lang": "en",
+    "text": "It would be good to tell your family or your doctor.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:53.650184+00:00"
+  },
+  "33e2cc9763d97e61": {
+    "phrase_id": "w_feeling",
+    "lang": "en",
+    "text": "How are you feeling right now?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:54.063119+00:00"
+  },
+  "b8c95045b155c7e8": {
+    "phrase_id": "w_feeling_2",
+    "lang": "en",
+    "text": "Tell me, how are you feeling at the moment?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:54.680832+00:00"
+  },
+  "42c1bb41131c8835": {
+    "phrase_id": "w_feeling_3",
+    "lang": "en",
+    "text": "And how are you feeling right now?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:55.178159+00:00"
+  },
+  "792786901ef23b5c": {
+    "phrase_id": "w_walk",
+    "lang": "en",
+    "text": "Did you get a little walk or some exercise today?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:55.805300+00:00"
+  },
+  "7838981355f02d87": {
+    "phrase_id": "w_walk_2",
+    "lang": "en",
+    "text": "Have you been able to move around or walk a little today?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:56.498895+00:00"
+  },
+  "6a30349876bc0ee1": {
+    "phrase_id": "w_water_2",
+    "lang": "en",
+    "text": "Have you been drinking water through the day?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:57.076702+00:00"
+  },
+  "ce0454795df1f999": {
+    "phrase_id": "w_family",
+    "lang": "en",
+    "text": "Is there anything you would like me to tell your family?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:57.754265+00:00"
+  },
+  "4a716f8f6b191133": {
+    "phrase_id": "w_family_2",
+    "lang": "en",
+    "text": "Would you like me to pass a message to your family?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:58.456459+00:00"
+  },
+  "ac3db7e773574a93": {
+    "phrase_id": "w_family_what",
+    "lang": "en",
+    "text": "Please tell me, and I will pass it on.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:59.165715+00:00"
+  },
+  "122bfc3d27f5b280": {
+    "phrase_id": "w_family_what_2",
+    "lang": "en",
+    "text": "Go ahead, I am listening. What should I tell them?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:08:59.765975+00:00"
+  },
+  "d006344ba54b423b": {
+    "phrase_id": "w_ask",
+    "lang": "en",
+    "text": "Is there anything you would like to ask me about your medicines?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:00.428841+00:00"
+  },
+  "905711c0d62251ab": {
+    "phrase_id": "w_ask_2",
+    "lang": "en",
+    "text": "Do you have any question about your medicines?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:01.088433+00:00"
+  },
+  "f48ca56a0ca33b76": {
+    "phrase_id": "w_ask_go",
+    "lang": "en",
+    "text": "Please go ahead, I am listening.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:01.580486+00:00"
+  },
+  "73c20ac47d22bba8": {
+    "phrase_id": "w_reask",
+    "lang": "en",
+    "text": "Sorry, I did not catch that.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:02.097085+00:00"
+  },
+  "ebce8346b54ae412": {
+    "phrase_id": "w_reask_2",
+    "lang": "en",
+    "text": "Sorry, could you say that once more?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:03.423857+00:00"
+  },
+  "d27b9244d4730eca": {
+    "phrase_id": "w_bye",
+    "lang": "en",
+    "text": "Take care. I will talk to you soon.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:03.964446+00:00"
+  },
+  "062b26f36fb223b6": {
+    "phrase_id": "w_bye_2",
+    "lang": "en",
+    "text": "Thank you for talking with me. Take care, and I will talk to you soon.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:05.000142+00:00"
+  },
+  "22eef9c28b51f643": {
+    "phrase_id": "w_bye_3",
+    "lang": "en",
+    "text": "I enjoyed our talk. Please take care, and I will talk to you soon.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:05.937224+00:00"
+  },
+  "59dea2227bc6b789": {
+    "phrase_id": "in_hello",
+    "lang": "en",
+    "text": "Hello, this is Nadi. How can I help you?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:06.700612+00:00"
+  },
+  "b3adcd68fb11181c": {
+    "phrase_id": "in_hello_2",
+    "lang": "en",
+    "text": "Hello, Nadi here. Please tell me how I can help.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:07.945029+00:00"
+  },
+  "002e8a738aca91f1": {
+    "phrase_id": "in_still",
+    "lang": "en",
+    "text": "I am still here. Tell me if you need anything.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:08.724457+00:00"
+  },
+  "f885f76e13efa396": {
+    "phrase_id": "in_bye",
+    "lang": "en",
+    "text": "Okay. Take care. Goodbye.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:09.311347+00:00"
+  },
+  "f2928e555a0751b5": {
+    "phrase_id": "in_bye_2",
+    "lang": "en",
+    "text": "Thank you for calling me. Goodbye.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:09.851632+00:00"
+  },
+  "0bc322fd9d8357d1": {
+    "phrase_id": "in_told",
+    "lang": "en",
+    "text": "I will let your caregiver know right away.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:10.404031+00:00"
+  },
+  "3d6cabcbb94f390f": {
+    "phrase_id": "in_told_2",
+    "lang": "en",
+    "text": "I am telling your caregiver right now.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:10.985176+00:00"
+  },
+  "9a595ca99648984d": {
+    "phrase_id": "in_escalate",
+    "lang": "en",
+    "text": "If this is hard for you, should I also contact your doctor or the hospital?",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:12.108819+00:00"
+  },
+  "8d9f2e0e3652acc0": {
+    "phrase_id": "in_opt_doctor",
+    "lang": "en",
+    "text": "Doctor",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:12.346921+00:00"
+  },
+  "9c798ef0fa4489d1": {
+    "phrase_id": "in_opt_hospital",
+    "lang": "en",
+    "text": "Hospital",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:12.746996+00:00"
+  },
+  "b8aac2992a35458f": {
+    "phrase_id": "in_opt_no",
+    "lang": "en",
+    "text": "No, I'm fine",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:13.138971+00:00"
+  },
+  "57332db426a07126": {
+    "phrase_id": "in_doctor",
+    "lang": "en",
+    "text": "I am telling your caregiver to contact your doctor.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:13.837663+00:00"
+  },
+  "509cda8dfa80beeb": {
+    "phrase_id": "in_no",
+    "lang": "en",
+    "text": "Okay. Your caregiver knows, and I am here. Tell me if anything changes.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:15.459096+00:00"
+  },
+  "afdca776f16d5e12": {
+    "phrase_id": "in_busy",
+    "lang": "en",
+    "text": "I am on another call right now. Please call again in a moment.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:16.414688+00:00"
+  },
+  "b4c7d060f18c83a5": {
+    "phrase_id": "in_off",
+    "lang": "en",
+    "text": "Nadi's calls are switched off right now. Please ask your family.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:17.232158+00:00"
+  },
+  "6a8bb1fc85d833f4": {
+    "phrase_id": "sym_alert",
+    "lang": "en",
+    "text": "I am sorry you feel that way. I am letting your caregiver know right now.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:18.273941+00:00"
+  },
+  "fc71b99c8488b575": {
+    "phrase_id": "dose_silence_end",
+    "lang": "en",
+    "text": "I could not hear you, so I will call again a little later. Goodbye.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:19.310131+00:00"
+  },
+  "b20773927929cc69": {
+    "phrase_id": "w_next_none",
+    "lang": "en",
+    "text": "Your family is still setting up your medicines. I will call when they are ready.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:20.322898+00:00"
+  },
+  "e89aeea262084175": {
+    "phrase_id": "w_next_none_2",
+    "lang": "en",
+    "text": "Your family is still setting up your medicines. I will call you as soon as they are ready.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:21.381662+00:00"
+  },
+  "59a2978244ed0541": {
+    "phrase_id": "w_control",
+    "lang": "en",
+    "text": "You can say stop any time, and you can call me whenever you like.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:22.235868+00:00"
+  },
+  "ce583b7afde67fe1": {
+    "phrase_id": "w_control_2",
+    "lang": "en",
+    "text": "If you want me to stop, just say stop. And you can call me whenever you like.",
+    "model": "bulbul:v3",
+    "speaker": "priya",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:23.242346+00:00"
+  },
+  "8485c9ee5f7bc034": {
     "phrase_id": "test_call",
     "lang": "hi",
-    "text": "नमस्ते, यह Nadi है। यह एक टेस्ट कॉल है।",
+    "text": "नमस्ते, मैं Nadi हूँ। यह एक ऑटोमैटिक कॉल है, और मैं आपका ध्यान रखने के लिए यहाँ हूँ।",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-27T23:52:41.314712+00:00"
+    "generated_at": "2026-12-12T18:09:24.376810+00:00"
   },
   "b91861e0c9149595": {
     "phrase_id": "test_call_end",
@@ -1259,14 +1970,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:15.665590+00:00"
   },
-  "b06cf27470ee2eff": {
+  "9e14ffb10ebf29e5": {
     "phrase_id": "dose_ask_again",
     "lang": "hi",
-    "text": "क्या आपने अपनी दवाइयाँ ले ली हैं? कृपया बताइए, ले ली, या अभी नहीं।",
+    "text": "क्या आपने अपनी दवाइयाँ ले ली हैं? आप ले ली, या अभी नहीं कह सकते हैं।",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:17.017104+00:00"
+    "generated_at": "2026-12-12T18:09:25.333227+00:00"
   },
   "348951e5b6e173eb": {
     "phrase_id": "dose_tap_hint",
@@ -1277,14 +1988,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:17.766659+00:00"
   },
-  "9665301f4c2ba7fb": {
+  "0bc0252376dced33": {
     "phrase_id": "dose_confirm_taken",
     "lang": "hi",
-    "text": "बस पक्का करने के लिए: क्या आपने ले ली हैं? कृपया हाँ कहिए, या ले ली दबाइए।",
+    "text": "बस पक्का करने के लिए: क्या आपने ले ली हैं? आप हाँ कह सकते हैं, या ले ली दबा सकते हैं।",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:19.910599+00:00"
+    "generated_at": "2026-12-12T18:09:26.509720+00:00"
   },
   "571405d6aa72edc9": {
     "phrase_id": "meal_plain_breakfast",
@@ -1447,6 +2158,726 @@
     "speaker": "ritu",
     "pace": 0.9,
     "generated_at": "2026-11-30T06:25:19.657981+00:00"
+  },
+  "fa518d8afb26558e": {
+    "phrase_id": "ack_order_request",
+    "lang": "hi",
+    "text": "मैंने आपके परिवार से और दवाइयाँ मँगवाने के लिए कह दिया है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:27.264173+00:00"
+  },
+  "6fa79312eedd3b18": {
+    "phrase_id": "ack_order_damaged",
+    "lang": "hi",
+    "text": "यह सुनकर दुख हुआ। मैंने आपकी दवाइयों के बारे में आपके परिवार से कह दिया है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:28.236017+00:00"
+  },
+  "e887b5820d6ee0ed": {
+    "phrase_id": "ack_feeling_good",
+    "lang": "hi",
+    "text": "मुझे खुशी है कि आप अच्छा महसूस कर रहे हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:28.835772+00:00"
+  },
+  "d73012aaea789d86": {
+    "phrase_id": "ack_feeling_tired",
+    "lang": "hi",
+    "text": "अरे, मुझे दुख है कि आपको थकान लग रही है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:29.524000+00:00"
+  },
+  "a930fcb2a4da8b8d": {
+    "phrase_id": "ack_feeling_pain",
+    "lang": "hi",
+    "text": "अरे, मुझे दुख है कि आपको दर्द हो रहा है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:30.171113+00:00"
+  },
+  "5e608b10b6fa2fcf": {
+    "phrase_id": "ack_feeling_dizzy",
+    "lang": "hi",
+    "text": "अरे, मुझे दुख है कि आपको चक्कर आ रहे हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:30.768934+00:00"
+  },
+  "5ee6d62d9663b940": {
+    "phrase_id": "ack_feeling_weak",
+    "lang": "hi",
+    "text": "अरे, मुझे दुख है कि आपको कमज़ोरी लग रही है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:31.481637+00:00"
+  },
+  "fe667cac99bdd230": {
+    "phrase_id": "ack_feeling_headache",
+    "lang": "hi",
+    "text": "अरे, मुझे दुख है कि आपके सिर में दर्द है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:32.204855+00:00"
+  },
+  "6df3710fe8fde84c": {
+    "phrase_id": "ack_feeling_other",
+    "lang": "hi",
+    "text": "अरे, मुझे दुख है कि आपकी तबीयत ठीक नहीं है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:32.916762+00:00"
+  },
+  "abc7f009d6fc890b": {
+    "phrase_id": "ack_water_yes",
+    "lang": "hi",
+    "text": "यह जानकर अच्छा लगा।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:33.430141+00:00"
+  },
+  "6de92bfe68f3f207": {
+    "phrase_id": "ack_water_no",
+    "lang": "hi",
+    "text": "ठीक है, मैंने नोट कर लिया है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:34.013180+00:00"
+  },
+  "b34dd3aef4661000": {
+    "phrase_id": "checkin_feeling",
+    "lang": "hi",
+    "text": "आज आप कैसा महसूस कर रहे हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:34.515514+00:00"
+  },
+  "a7c6d0709d69c4d8": {
+    "phrase_id": "checkin_walk",
+    "lang": "hi",
+    "text": "क्या आज आपने सैर या कसरत की?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:35.045562+00:00"
+  },
+  "60577db852eae403": {
+    "phrase_id": "checkin_water",
+    "lang": "hi",
+    "text": "क्या आज आपने पर्याप्त पानी पिया?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:35.562654+00:00"
+  },
+  "775f957e1db00d1b": {
+    "phrase_id": "checkin_end",
+    "lang": "hi",
+    "text": "धन्यवाद। अपना ध्यान रखिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:36.101607+00:00"
+  },
+  "d8fed075b5d229b3": {
+    "phrase_id": "checkin_yes_feeling",
+    "lang": "hi",
+    "text": "अच्छा",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:36.879903+00:00"
+  },
+  "301a8c2f6cd7f02b": {
+    "phrase_id": "checkin_no_feeling",
+    "lang": "hi",
+    "text": "ठीक नहीं",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:37.214459+00:00"
+  },
+  "c31c9b5924c80ce5": {
+    "phrase_id": "checkin_yes_water",
+    "lang": "hi",
+    "text": "हाँ",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:37.383665+00:00"
+  },
+  "8a6b0e3de54e8930": {
+    "phrase_id": "checkin_no_water",
+    "lang": "hi",
+    "text": "आज नहीं",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:37.599234+00:00"
+  },
+  "9d332056f2f917ec": {
+    "phrase_id": "ack_feeling_good_2",
+    "lang": "hi",
+    "text": "यह सुनकर बहुत अच्छा लगा।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:38.023200+00:00"
+  },
+  "1c332548127a9f05": {
+    "phrase_id": "ack_feeling_tired_2",
+    "lang": "hi",
+    "text": "यह सुनकर दुख हुआ कि आप थके हुए हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:38.616545+00:00"
+  },
+  "0b4a92af3185be6c": {
+    "phrase_id": "ack_feeling_pain_2",
+    "lang": "hi",
+    "text": "यह सुनकर दुख हुआ कि आपको दर्द है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:39.145669+00:00"
+  },
+  "a98a42890c059935": {
+    "phrase_id": "ack_feeling_dizzy_2",
+    "lang": "hi",
+    "text": "यह सुनकर दुख हुआ कि आपको चक्कर आ रहे हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:39.780083+00:00"
+  },
+  "a904af4c1aa08531": {
+    "phrase_id": "ack_feeling_weak_2",
+    "lang": "hi",
+    "text": "यह सुनकर दुख हुआ कि आपको कमज़ोरी लग रही है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:40.531755+00:00"
+  },
+  "265de77905e8a194": {
+    "phrase_id": "ack_feeling_headache_2",
+    "lang": "hi",
+    "text": "यह सुनकर दुख हुआ कि आपके सिर में दर्द है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:41.221977+00:00"
+  },
+  "934343e9d7543d55": {
+    "phrase_id": "ack_feeling_other_2",
+    "lang": "hi",
+    "text": "यह सुनकर दुख हुआ कि आपकी तबीयत ठीक नहीं है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:41.914819+00:00"
+  },
+  "ab4561a06338efac": {
+    "phrase_id": "ack_noted",
+    "lang": "hi",
+    "text": "मैं इसे नोट कर लेती हूँ, और आपके परिवार को बता दिया जाएगा।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:42.712496+00:00"
+  },
+  "2d1ed533cccdc8ea": {
+    "phrase_id": "ack_noted_2",
+    "lang": "hi",
+    "text": "मैंने इसे नोट कर लिया है, आपके परिवार को खबर दी जाएगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:43.517809+00:00"
+  },
+  "d8ca7b10f92cb66d": {
+    "phrase_id": "ack_noted_3",
+    "lang": "hi",
+    "text": "मैंने आपके परिवार के लिए इसे लिख लिया है।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:44.075689+00:00"
+  },
+  "c96cff66bc990338": {
+    "phrase_id": "ack_see_doctor",
+    "lang": "hi",
+    "text": "कृपया अपने परिवार या डॉक्टर को बताइए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:44.613700+00:00"
+  },
+  "bf55c8e5d1ce6e67": {
+    "phrase_id": "ack_nicety",
+    "lang": "hi",
+    "text": "कृपया थोड़ा आराम कर लीजिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:45.025186+00:00"
+  },
+  "aa5329f004d33d47": {
+    "phrase_id": "ack_nicety_2",
+    "lang": "hi",
+    "text": "थोड़ा पानी पी लीजिए, और आराम से रहिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:45.615978+00:00"
+  },
+  "dee3c4a681fc4b37": {
+    "phrase_id": "ack_nicety_3",
+    "lang": "hi",
+    "text": "थोड़ा आराम कीजिए और अपना ध्यान रखिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:46.317124+00:00"
+  },
+  "bf9c2ee8ec98ab90": {
+    "phrase_id": "dose_ask_soft",
+    "lang": "hi",
+    "text": "क्या आपने अपनी दवाइयाँ ले ली हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:46.824759+00:00"
+  },
+  "a668dab7dd9550a4": {
+    "phrase_id": "dose_ask_soft_2",
+    "lang": "hi",
+    "text": "क्या आपने गोलियाँ ले लीं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:47.182759+00:00"
+  },
+  "a5c4bf7f1c429a97": {
+    "phrase_id": "dose_ask_soft_3",
+    "lang": "hi",
+    "text": "क्या आपने अभी तक ले लीं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:47.562222+00:00"
+  },
+  "84f7c3e74c2c1284": {
+    "phrase_id": "dose_bridge_meds",
+    "lang": "hi",
+    "text": "कोई बात नहीं। चलिए, अब दवाइयों के बारे में पूछती हूँ।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:48.400290+00:00"
+  },
+  "a0cf3dd85a7a0baa": {
+    "phrase_id": "dose_ask_again_2",
+    "lang": "hi",
+    "text": "एक बार फिर: क्या आपने ले ली हैं? ले ली, या अभी नहीं कहिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:49.231163+00:00"
+  },
+  "b4789e5e6524b46a": {
+    "phrase_id": "ack_see_doctor_2",
+    "lang": "hi",
+    "text": "कृपया अपने परिवार या डॉक्टर को ज़रूर बता दीजिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:49.978884+00:00"
+  },
+  "c54fbe1e4e8168de": {
+    "phrase_id": "ack_see_doctor_3",
+    "lang": "hi",
+    "text": "अपने परिवार या डॉक्टर को बता देना अच्छा रहेगा।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:50.736048+00:00"
+  },
+  "41a92ddccb56e923": {
+    "phrase_id": "w_feeling",
+    "lang": "hi",
+    "text": "आप अभी कैसा महसूस कर रहे हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:51.193970+00:00"
+  },
+  "4678833c96684112": {
+    "phrase_id": "w_feeling_2",
+    "lang": "hi",
+    "text": "बताइए, इस समय आपकी तबीयत कैसी है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:51.803741+00:00"
+  },
+  "489505d953b66a58": {
+    "phrase_id": "w_feeling_3",
+    "lang": "hi",
+    "text": "और अभी आप कैसा महसूस कर रहे हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:52.265932+00:00"
+  },
+  "05d90d1fe5a1e4c2": {
+    "phrase_id": "w_walk",
+    "lang": "hi",
+    "text": "क्या आज आपने थोड़ी सैर या कसरत की?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:52.828178+00:00"
+  },
+  "be6fb86ed7c4603f": {
+    "phrase_id": "w_walk_2",
+    "lang": "hi",
+    "text": "क्या आज आप थोड़ा चल-फिर पाए?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:53.294233+00:00"
+  },
+  "a2e8beb70dc65472": {
+    "phrase_id": "w_water",
+    "lang": "hi",
+    "text": "क्या आज आपने काफ़ी पानी पिया?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:53.805654+00:00"
+  },
+  "0a7306ac6602e3de": {
+    "phrase_id": "w_water_2",
+    "lang": "hi",
+    "text": "क्या आप दिन भर पानी पी रहे हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:54.240192+00:00"
+  },
+  "612d8ea534bbcd22": {
+    "phrase_id": "w_family",
+    "lang": "hi",
+    "text": "क्या आप चाहते हैं कि मैं आपके परिवार को कुछ बता दूँ?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:55.035341+00:00"
+  },
+  "83f949a2df55be6f": {
+    "phrase_id": "w_family_2",
+    "lang": "hi",
+    "text": "क्या मैं आपके परिवार को कोई संदेश दे दूँ?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:55.583561+00:00"
+  },
+  "507b8eed3bd9f40c": {
+    "phrase_id": "w_family_what",
+    "lang": "hi",
+    "text": "बताइए, मैं उन्हें पहुँचा दूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:56.063655+00:00"
+  },
+  "6d9cc8d5dfdbe798": {
+    "phrase_id": "w_family_what_2",
+    "lang": "hi",
+    "text": "बोलिए, मैं सुन रही हूँ। उन्हें क्या बताऊँ?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:56.789933+00:00"
+  },
+  "205df44c444da3f5": {
+    "phrase_id": "w_ask",
+    "lang": "hi",
+    "text": "क्या आप अपनी दवाइयों के बारे में कुछ पूछना चाहते हैं?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:57.414728+00:00"
+  },
+  "2cca548f76a0e965": {
+    "phrase_id": "w_ask_2",
+    "lang": "hi",
+    "text": "क्या आपका दवाइयों के बारे में कोई सवाल है?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:57.967218+00:00"
+  },
+  "24cdff24ce925913": {
+    "phrase_id": "w_ask_go",
+    "lang": "hi",
+    "text": "जी, बोलिए, मैं सुन रही हूँ।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:58.446388+00:00"
+  },
+  "27a9c12585e399e1": {
+    "phrase_id": "w_reask",
+    "lang": "hi",
+    "text": "माफ़ कीजिए, मैं सुन नहीं पाई।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:58.934030+00:00"
+  },
+  "be5b9bb4d35005d6": {
+    "phrase_id": "w_reask_2",
+    "lang": "hi",
+    "text": "माफ़ कीजिए, क्या आप एक बार फिर कहेंगे?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:09:59.454183+00:00"
+  },
+  "8a947843a9fb22bd": {
+    "phrase_id": "w_bye",
+    "lang": "hi",
+    "text": "अपना ध्यान रखिए। मैं जल्दी ही आपसे बात करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:00.151831+00:00"
+  },
+  "17fe5732ff077b03": {
+    "phrase_id": "w_bye_2",
+    "lang": "hi",
+    "text": "मुझसे बात करने के लिए धन्यवाद। अपना ध्यान रखिए, मैं जल्दी ही बात करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:01.176095+00:00"
+  },
+  "28db3c28a7186c88": {
+    "phrase_id": "w_bye_3",
+    "lang": "hi",
+    "text": "आपसे बात करके अच्छा लगा। अपना ख़याल रखिए, मैं जल्दी ही बात करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:02.227389+00:00"
+  },
+  "b898d428cc588e0e": {
+    "phrase_id": "in_hello",
+    "lang": "hi",
+    "text": "नमस्ते, मैं Nadi बोल रही हूँ। मैं आपकी क्या मदद करूँ?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:03.126730+00:00"
+  },
+  "597ac52e4663caa0": {
+    "phrase_id": "in_hello_2",
+    "lang": "hi",
+    "text": "नमस्ते, Nadi यहाँ है। बताइए, मैं कैसे मदद करूँ?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:03.932597+00:00"
+  },
+  "245e7d2651226b4d": {
+    "phrase_id": "in_still",
+    "lang": "hi",
+    "text": "मैं यहीं हूँ। कुछ चाहिए तो बताइए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:04.446564+00:00"
+  },
+  "3c46b0b6f1689a70": {
+    "phrase_id": "in_bye",
+    "lang": "hi",
+    "text": "ठीक है। अपना ध्यान रखिए। नमस्ते।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:05.177176+00:00"
+  },
+  "af29692ed7fd14a6": {
+    "phrase_id": "in_bye_2",
+    "lang": "hi",
+    "text": "फ़ोन करने के लिए धन्यवाद। नमस्ते।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:05.790288+00:00"
+  },
+  "c447bfceef94574c": {
+    "phrase_id": "in_told",
+    "lang": "hi",
+    "text": "मैं अभी आपकी देखभाल करने वाले को बता दूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:06.418808+00:00"
+  },
+  "5bb05914135d4e7b": {
+    "phrase_id": "in_told_2",
+    "lang": "hi",
+    "text": "मैं अभी आपके देखभाल करने वाले को बता रही हूँ।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:07.059341+00:00"
+  },
+  "190c80d946c39e81": {
+    "phrase_id": "in_escalate",
+    "lang": "hi",
+    "text": "अगर आपको मुश्किल हो रही है, तो क्या मैं डॉक्टर या अस्पताल को भी बताने के लिए कहूँ?",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:08.051993+00:00"
+  },
+  "bfaf0cbd0261cb3d": {
+    "phrase_id": "in_opt_doctor",
+    "lang": "hi",
+    "text": "डॉक्टर",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:08.323226+00:00"
+  },
+  "80fd8229238aad49": {
+    "phrase_id": "in_opt_hospital",
+    "lang": "hi",
+    "text": "अस्पताल",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:08.552945+00:00"
+  },
+  "a60855976f0c4548": {
+    "phrase_id": "in_opt_no",
+    "lang": "hi",
+    "text": "नहीं, मैं ठीक हूँ",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:09.038146+00:00"
+  },
+  "6559bd76bc697cd1": {
+    "phrase_id": "in_doctor",
+    "lang": "hi",
+    "text": "मैं आपकी देखभाल करने वाले से कह रही हूँ कि वे आपके डॉक्टर से बात करें।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:09.958372+00:00"
+  },
+  "9d358beb39ca2d20": {
+    "phrase_id": "in_no",
+    "lang": "hi",
+    "text": "ठीक है। आपकी देखभाल करने वाले को पता है, और मैं यहीं हूँ। कुछ बदले तो मुझे बताइए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:11.138735+00:00"
+  },
+  "9678ff0323f60b10": {
+    "phrase_id": "in_busy",
+    "lang": "hi",
+    "text": "मैं अभी दूसरी कॉल पर हूँ। कृपया थोड़ी देर में फिर फ़ोन कीजिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:12.036482+00:00"
+  },
+  "d65ba403258f5fa9": {
+    "phrase_id": "in_off",
+    "lang": "hi",
+    "text": "Nadi की कॉल अभी बंद हैं। कृपया अपने परिवार से कहिए।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:13.063380+00:00"
+  },
+  "3881bb959652e3d1": {
+    "phrase_id": "sym_alert",
+    "lang": "hi",
+    "text": "मुझे दुख है कि आप ऐसा महसूस कर रहे हैं। मैं अभी आपके देखभाल करने वाले को बता रही हूँ।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:14.286292+00:00"
+  },
+  "fc0b96a80164fc3f": {
+    "phrase_id": "dose_silence_end",
+    "lang": "hi",
+    "text": "मैं आपको सुन नहीं पाई, इसलिए थोड़ी देर बाद फिर फ़ोन करूँगी। नमस्ते।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:15.218087+00:00"
+  },
+  "a0d2f1ab13b296e8": {
+    "phrase_id": "w_next_none",
+    "lang": "hi",
+    "text": "आपका परिवार अभी आपकी दवाइयाँ तैयार कर रहा है। जब वे तैयार होंगी, मैं फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:16.428693+00:00"
+  },
+  "1629271d1a6ea46e": {
+    "phrase_id": "w_next_none_2",
+    "lang": "hi",
+    "text": "आपका परिवार अभी आपकी दवाइयाँ जोड़ रहा है। तैयार होते ही मैं आपको फ़ोन करूँगी।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:17.470822+00:00"
+  },
+  "ed958f1500cdc12e": {
+    "phrase_id": "w_control",
+    "lang": "hi",
+    "text": "आप कभी भी रुकिए कह सकते हैं, और जब चाहें मुझे फ़ोन कर सकते हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:18.307459+00:00"
+  },
+  "187091f2a3840549": {
+    "phrase_id": "w_control_2",
+    "lang": "hi",
+    "text": "अगर आप चाहें कि मैं रुक जाऊँ, तो बस रुकिए बोल दीजिए। और आप जब चाहें मुझे फ़ोन कर सकते हैं।",
+    "model": "bulbul:v3",
+    "speaker": "ritu",
+    "pace": 0.9,
+    "generated_at": "2026-12-12T18:10:19.418763+00:00"
   },
   "17c205cadbac4f8f": {
     "phrase_id": "demo_line",
@@ -1943,14 +3374,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:23.624686+00:00"
   },
-  "64f4d8abca0363c6": {
+  "d68a02044d7ccc37": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "Sorry, I didn't catch that. Did you have your dinner? Please say yes, or not yet.",
+    "text": "Sorry, I didn't quite catch that. Did you have your dinner? You can say yes, or not yet.",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:25.108078+00:00"
+    "generated_at": "2026-12-12T18:10:20.426976+00:00"
   },
   "36df9310f1c75d8b": {
     "phrase_id": "demo_line",
@@ -2015,14 +3446,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:51:34.563061+00:00"
   },
-  "ca418b686944439a": {
+  "ca03109b56bc94d8": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "Sorry, I didn't catch that. Did you have your breakfast? Please say yes, or not yet.",
+    "text": "Sorry, I didn't quite catch that. Did you have your breakfast? You can say yes, or not yet.",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:51:35.776230+00:00"
+    "generated_at": "2026-12-12T18:10:21.769802+00:00"
   },
   "bfe461d5113bcc24": {
     "phrase_id": "demo_line",
@@ -2222,14 +3653,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:12.447076+00:00"
   },
-  "8c4744748511b8f6": {
+  "b397a61e19079a71": {
     "phrase_id": "demo_line",
     "lang": "en",
-    "text": "Sorry, I didn't catch that. Did you have your lunch? Please say yes, or not yet.",
+    "text": "Sorry, I didn't quite catch that. Did you have your lunch? You can say yes, or not yet.",
     "model": "bulbul:v3",
     "speaker": "priya",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:13.585417+00:00"
+    "generated_at": "2026-12-12T18:10:23.220878+00:00"
   },
   "c18eb4d3e6a4caac": {
     "phrase_id": "demo_line",
@@ -2753,14 +4184,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:19.636058+00:00"
   },
-  "2d00f7c9e571a0a4": {
+  "a925cd64d01ed48e": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "माफ़ कीजिए, मैं सुन नहीं पाई। क्या आपने रात का खाना खा लिया? कृपया हाँ कहिए, या अभी नहीं।",
+    "text": "माफ़ कीजिए, मैं ठीक से सुन नहीं पाई। क्या आपने रात का खाना खा लिया? आप हाँ, या अभी नहीं कह सकते हैं।",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:20.879376+00:00"
+    "generated_at": "2026-12-12T18:10:24.594052+00:00"
   },
   "af66cdd51d01d049": {
     "phrase_id": "demo_line",
@@ -2825,14 +4256,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:52:29.040158+00:00"
   },
-  "3e5c05edb78f78fa": {
+  "ff5c41acfbfcc8c9": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "माफ़ कीजिए, मैं सुन नहीं पाई। क्या आपने नाश्ता खा लिया? कृपया हाँ कहिए, या अभी नहीं।",
+    "text": "माफ़ कीजिए, मैं ठीक से सुन नहीं पाई। क्या आपने नाश्ता खा लिया? आप हाँ, या अभी नहीं कह सकते हैं।",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:52:30.463074+00:00"
+    "generated_at": "2026-12-12T18:10:26.009176+00:00"
   },
   "71352e186ba5aa4d": {
     "phrase_id": "demo_line",
@@ -3032,14 +4463,14 @@
     "pace": 0.9,
     "generated_at": "2026-11-29T19:53:04.358709+00:00"
   },
-  "275fbee229c1b7ac": {
+  "9463c311064402a2": {
     "phrase_id": "demo_line",
     "lang": "hi",
-    "text": "माफ़ कीजिए, मैं सुन नहीं पाई। क्या आपने दोपहर का खाना खा लिया? कृपया हाँ कहिए, या अभी नहीं।",
+    "text": "माफ़ कीजिए, मैं ठीक से सुन नहीं पाई। क्या आपने दोपहर का खाना खा लिया? आप हाँ, या अभी नहीं कह सकते हैं।",
     "model": "bulbul:v3",
     "speaker": "ritu",
     "pace": 0.9,
-    "generated_at": "2026-11-29T19:53:05.638153+00:00"
+    "generated_at": "2026-12-12T18:10:27.382099+00:00"
   },
   "80b81e55a02a985c": {
     "phrase_id": "demo_line",

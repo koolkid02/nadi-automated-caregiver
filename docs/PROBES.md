@@ -33,10 +33,10 @@ This block is replaced by the probe's own output.
 - Model: bulbul:v3
 - Pace: 0.9
 - Speakers: en priya, hi ritu
-- Pinned: yes (at 2026-11-27T23:54:06.143881+00:00)
-- Files generated: 18, already present (skipped): 328, failed: 0
+- Pinned: yes (at 2026-12-12T18:10:27.386708+00:00)
+- Files generated: 171, already present (skipped): 343, failed: 0
 
-Run at 2026-11-30T15:04:26.149522+00:00. Commit data/audio/ so no-key judges hear Bulbul.
+Run at 2026-12-12T18:10:27.386708+00:00. Commit data/audio/ so no-key judges hear Bulbul.
 <!-- probe:voice:end -->
 
 <!-- probe:tts:start -->
