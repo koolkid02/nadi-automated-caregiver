@@ -1,0 +1,34 @@
+{
+  "id": "real_citycare",
+  "category": "real_style",
+  "file": "real_citycare.png",
+  "lang": "en",
+  "noise": null,
+  "notes": "the user's real-style sample (CityCare Clinic letterhead, handwriting-style meds), not generated here",
+  "medicines": [
+    {
+      "brand": "Paracetamol",
+      "strength": "500 mg",
+      "dose_count": 1,
+      "pattern": "SOS",
+      "food": null,
+      "duration_days": 5
+    },
+    {
+      "brand": "Amoxicillin",
+      "strength": "500 mg",
+      "dose_count": 1,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 5
+    },
+    {
+      "brand": "Cetirizine",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 5
+    }
+  ]
+}

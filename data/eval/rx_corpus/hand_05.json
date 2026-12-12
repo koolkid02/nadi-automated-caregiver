@@ -1,0 +1,34 @@
+{
+  "id": "hand_05",
+  "category": "handwriting_font",
+  "file": "hand_05.png",
+  "notes": "handwriting-style font (markerfelt) with per-glyph jitter; a stand-in, easier than real handwriting",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Paracetamol",
+      "strength": "650 mg",
+      "dose_count": 1,
+      "pattern": "TDS",
+      "food": "PC",
+      "duration_days": 3
+    },
+    {
+      "brand": "Amoxicillin",
+      "strength": "500 mg",
+      "dose_count": 1,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 5
+    },
+    {
+      "brand": "Cetirizine",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 5
+    }
+  ]
+}

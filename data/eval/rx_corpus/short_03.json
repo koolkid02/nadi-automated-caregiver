@@ -1,0 +1,50 @@
+{
+  "id": "short_03",
+  "category": "shorthand",
+  "file": "short_03.png",
+  "notes": "SOS and positional codes, brand without a strength (Combiflam)",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Combiflam",
+      "strength": null,
+      "dose_count": null,
+      "pattern": "SOS",
+      "food": null,
+      "duration_days": null
+    },
+    {
+      "brand": "Telma 40",
+      "strength": "40 mg",
+      "dose_count": null,
+      "pattern": "1-0-0",
+      "food": null,
+      "duration_days": 30
+    },
+    {
+      "brand": "Omez 20",
+      "strength": "20 mg",
+      "dose_count": null,
+      "pattern": "1-0-0",
+      "food": "AC",
+      "duration_days": 14
+    },
+    {
+      "brand": "Ecosprin 75",
+      "strength": "75 mg",
+      "dose_count": null,
+      "pattern": "0-1-0",
+      "food": "PC",
+      "duration_days": 30
+    },
+    {
+      "brand": "Shelcal 500",
+      "strength": "500 mg",
+      "dose_count": null,
+      "pattern": "1-0-1",
+      "food": null,
+      "duration_days": 60
+    }
+  ]
+}

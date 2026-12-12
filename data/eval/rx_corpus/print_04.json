@@ -1,0 +1,34 @@
+{
+  "id": "print_04",
+  "category": "printed_list",
+  "file": "print_04.png",
+  "notes": "",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Ibuprofen",
+      "strength": "400 mg",
+      "dose_count": 1,
+      "pattern": "TDS",
+      "food": "PC",
+      "duration_days": 3
+    },
+    {
+      "brand": "Levocetirizine",
+      "strength": "5 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 5
+    },
+    {
+      "brand": "Montelukast",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 5
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "id": "letter_02",
+  "category": "letterhead",
+  "file": "letter_02.png",
+  "notes": "",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Azithromycin",
+      "strength": "500 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": "PC",
+      "duration_days": 3
+    },
+    {
+      "brand": "Pantoprazole",
+      "strength": "40 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": "AC",
+      "duration_days": 7
+    },
+    {
+      "brand": "Ondansetron",
+      "strength": "4 mg",
+      "dose_count": 1,
+      "pattern": "SOS",
+      "food": null,
+      "duration_days": 2
+    }
+  ]
+}

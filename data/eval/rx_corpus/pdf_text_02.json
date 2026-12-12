@@ -1,0 +1,42 @@
+{
+  "id": "pdf_text_02",
+  "category": "pdf_text",
+  "file": "pdf_text_02.pdf",
+  "notes": "PDF with a text layer, shorthand",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Paracetamol",
+      "strength": "500 mg",
+      "dose_count": null,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 3
+    },
+    {
+      "brand": "Azithromycin",
+      "strength": "500 mg",
+      "dose_count": null,
+      "pattern": "OD",
+      "food": "AC",
+      "duration_days": 3
+    },
+    {
+      "brand": "Ondansetron",
+      "strength": "4 mg",
+      "dose_count": null,
+      "pattern": "TDS",
+      "food": null,
+      "duration_days": 2
+    },
+    {
+      "brand": "Atorvastatin",
+      "strength": "20 mg",
+      "dose_count": null,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 30
+    }
+  ]
+}

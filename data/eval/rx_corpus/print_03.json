@@ -1,0 +1,50 @@
+{
+  "id": "print_03",
+  "category": "printed_list",
+  "file": "print_03.png",
+  "notes": "typed list, serif font, five medicines",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Atorvastatin",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 30
+    },
+    {
+      "brand": "Amlodipine",
+      "strength": "5 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": null,
+      "duration_days": 30
+    },
+    {
+      "brand": "Telmisartan",
+      "strength": "40 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": null,
+      "duration_days": 30
+    },
+    {
+      "brand": "Aspirin",
+      "strength": "75 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": "PC",
+      "duration_days": 30
+    },
+    {
+      "brand": "Folic Acid",
+      "strength": "5 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": null,
+      "duration_days": 30
+    }
+  ]
+}

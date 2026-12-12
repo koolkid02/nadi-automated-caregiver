@@ -1,0 +1,42 @@
+{
+  "id": "pdf_text_01",
+  "category": "pdf_text",
+  "file": "pdf_text_01.pdf",
+  "notes": "PDF with a text layer (written by hand, Helvetica)",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Paracetamol",
+      "strength": "500 mg",
+      "dose_count": 1,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 5
+    },
+    {
+      "brand": "Pantoprazole",
+      "strength": "40 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": "AC",
+      "duration_days": 7
+    },
+    {
+      "brand": "Cetirizine",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 5
+    },
+    {
+      "brand": "Metformin",
+      "strength": "500 mg",
+      "dose_count": 1,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 30
+    }
+  ]
+}

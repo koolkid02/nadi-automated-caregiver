@@ -1,0 +1,58 @@
+{
+  "id": "twocol_01",
+  "category": "two_column",
+  "file": "twocol_01.png",
+  "notes": "six medicines in two columns, read row by row by a line-based OCR",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Dolo 650",
+      "strength": "650 mg",
+      "dose_count": null,
+      "pattern": "1-0-1",
+      "food": "PC",
+      "duration_days": 5
+    },
+    {
+      "brand": "Pan 40",
+      "strength": "40 mg",
+      "dose_count": null,
+      "pattern": "1-0-0",
+      "food": "AC",
+      "duration_days": 7
+    },
+    {
+      "brand": "Cetzine 10",
+      "strength": "10 mg",
+      "dose_count": null,
+      "pattern": "0-0-1",
+      "food": null,
+      "duration_days": 5
+    },
+    {
+      "brand": "Azithromycin",
+      "strength": "500 mg",
+      "dose_count": null,
+      "pattern": "OD",
+      "food": "PC",
+      "duration_days": 3
+    },
+    {
+      "brand": "Montair LC",
+      "strength": null,
+      "dose_count": null,
+      "pattern": "0-0-1",
+      "food": null,
+      "duration_days": 7
+    },
+    {
+      "brand": "Ondem 4",
+      "strength": "4 mg",
+      "dose_count": null,
+      "pattern": "TDS",
+      "food": null,
+      "duration_days": 2
+    }
+  ]
+}

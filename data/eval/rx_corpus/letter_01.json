@@ -1,0 +1,34 @@
+{
+  "id": "letter_01",
+  "category": "letterhead",
+  "file": "letter_01.png",
+  "notes": "printed letterhead, name line + instruction line beneath + (N days)",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Paracetamol",
+      "strength": "650 mg",
+      "dose_count": 1,
+      "pattern": "TDS",
+      "food": "PC",
+      "duration_days": 3
+    },
+    {
+      "brand": "Amoxicillin",
+      "strength": "500 mg",
+      "dose_count": 1,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 5
+    },
+    {
+      "brand": "Cetirizine",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 5
+    }
+  ]
+}

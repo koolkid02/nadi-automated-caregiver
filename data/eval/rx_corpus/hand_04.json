@@ -1,0 +1,34 @@
+{
+  "id": "hand_04",
+  "category": "handwriting_font",
+  "file": "hand_04.png",
+  "notes": "handwriting-style font (noteworthy) with per-glyph jitter; a stand-in, easier than real handwriting",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Ibuprofen",
+      "strength": "400 mg",
+      "dose_count": 1,
+      "pattern": "SOS",
+      "food": null,
+      "duration_days": 3
+    },
+    {
+      "brand": "Doxycycline",
+      "strength": "100 mg",
+      "dose_count": 1,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 7
+    },
+    {
+      "brand": "Montelukast",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 7
+    }
+  ]
+}

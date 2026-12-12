@@ -1,0 +1,42 @@
+{
+  "id": "print_05",
+  "category": "printed_list",
+  "file": "print_05.png",
+  "notes": "",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Losartan",
+      "strength": "50 mg",
+      "dose_count": 1,
+      "pattern": "BD",
+      "food": null,
+      "duration_days": 30
+    },
+    {
+      "brand": "Glimepiride",
+      "strength": "1 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": "AC",
+      "duration_days": 30
+    },
+    {
+      "brand": "Clopidogrel",
+      "strength": "75 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": null,
+      "duration_days": 30
+    },
+    {
+      "brand": "Rosuvastatin",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 30
+    }
+  ]
+}

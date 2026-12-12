@@ -1,0 +1,34 @@
+{
+  "id": "noisy_hindi",
+  "category": "noisy",
+  "file": "noisy_hindi.jpg",
+  "notes": "",
+  "lang": "hi",
+  "noise": "phone",
+  "medicines": [
+    {
+      "brand": "Dolo 650",
+      "strength": "650 mg",
+      "dose_count": null,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 5
+    },
+    {
+      "brand": "Pan 40",
+      "strength": "40 mg",
+      "dose_count": null,
+      "pattern": "OD",
+      "food": "AC",
+      "duration_days": 10
+    },
+    {
+      "brand": "Cetzine 10",
+      "strength": "10 mg",
+      "dose_count": null,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 5
+    }
+  ]
+}

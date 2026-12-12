@@ -1,0 +1,42 @@
+{
+  "id": "short_01",
+  "category": "shorthand",
+  "file": "short_01.png",
+  "notes": "1-0-1 style codes, brand names with strength in the name",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Dolo 650",
+      "strength": "650 mg",
+      "dose_count": null,
+      "pattern": "1-0-1",
+      "food": "PC",
+      "duration_days": 5
+    },
+    {
+      "brand": "Pan 40",
+      "strength": "40 mg",
+      "dose_count": null,
+      "pattern": "1-0-0",
+      "food": "AC",
+      "duration_days": 10
+    },
+    {
+      "brand": "Cetzine 10",
+      "strength": "10 mg",
+      "dose_count": null,
+      "pattern": "0-0-1",
+      "food": null,
+      "duration_days": 5
+    },
+    {
+      "brand": "Glycomet 500",
+      "strength": "500 mg",
+      "dose_count": null,
+      "pattern": "1-0-1",
+      "food": "PC",
+      "duration_days": 30
+    }
+  ]
+}

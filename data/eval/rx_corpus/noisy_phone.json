@@ -1,0 +1,34 @@
+{
+  "id": "noisy_phone",
+  "category": "noisy",
+  "file": "noisy_phone.jpg",
+  "notes": "rotation + shadow + blur + JPEG: a bad phone photo",
+  "lang": "en",
+  "noise": "phone",
+  "medicines": [
+    {
+      "brand": "Ibuprofen",
+      "strength": "400 mg",
+      "dose_count": 1,
+      "pattern": "SOS",
+      "food": null,
+      "duration_days": 3
+    },
+    {
+      "brand": "Doxycycline",
+      "strength": "100 mg",
+      "dose_count": 1,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 7
+    },
+    {
+      "brand": "Montelukast",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 7
+    }
+  ]
+}

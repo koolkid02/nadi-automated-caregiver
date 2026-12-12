@@ -1,0 +1,34 @@
+{
+  "id": "hindi_02",
+  "category": "hindi",
+  "file": "hindi_02.png",
+  "notes": "Devanagari with a numeric dose",
+  "lang": "hi",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Glycomet 500",
+      "strength": "500 mg",
+      "dose_count": 1,
+      "pattern": "BD",
+      "food": "PC",
+      "duration_days": 30
+    },
+    {
+      "brand": "Telma 40",
+      "strength": "40 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": null,
+      "duration_days": 30
+    },
+    {
+      "brand": "Atorva 10",
+      "strength": "10 mg",
+      "dose_count": 1,
+      "pattern": "HS",
+      "food": null,
+      "duration_days": 30
+    }
+  ]
+}

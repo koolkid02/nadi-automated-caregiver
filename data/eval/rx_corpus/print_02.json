@@ -1,0 +1,34 @@
+{
+  "id": "print_02",
+  "category": "printed_list",
+  "file": "print_02.png",
+  "notes": "typed list, Arial",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Azithromycin",
+      "strength": "500 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": "PC",
+      "duration_days": 3
+    },
+    {
+      "brand": "Omeprazole",
+      "strength": "20 mg",
+      "dose_count": 1,
+      "pattern": "OD",
+      "food": "AC",
+      "duration_days": 14
+    },
+    {
+      "brand": "Ondansetron",
+      "strength": "4 mg",
+      "dose_count": 1,
+      "pattern": "TDS",
+      "food": null,
+      "duration_days": 2
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "id": "short_04",
+  "category": "shorthand",
+  "file": "short_04.png",
+  "notes": "shorthand in a handwriting-style font",
+  "lang": "en",
+  "noise": null,
+  "medicines": [
+    {
+      "brand": "Thyronorm 50",
+      "strength": "50 mcg",
+      "dose_count": null,
+      "pattern": "1-0-0",
+      "food": "AC",
+      "duration_days": 90
+    },
+    {
+      "brand": "Amaryl 1",
+      "strength": "1 mg",
+      "dose_count": null,
+      "pattern": "1-0-0",
+      "food": "AC",
+      "duration_days": 30
+    },
+    {
+      "brand": "Losar 50",
+      "strength": "50 mg",
+      "dose_count": null,
+      "pattern": "1-0-1",
+      "food": null,
+      "duration_days": 30
+    },
+    {
+      "brand": "Rosuvas 10",
+      "strength": "10 mg",
+      "dose_count": null,
+      "pattern": "0-0-1",
+      "food": null,
+      "duration_days": 30
+    }
+  ]
+}
