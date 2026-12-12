@@ -163,3 +163,17 @@ def test_compose_hands_lines_back_untouched_for_an_urgent_text():
     out = compose.compose(None, {}, "I have chest pain and order medicines", ref=__import__("app.refdata.loader", fromlist=["x"]).get_reference_data(
         __import__("pathlib").Path("data")), lang="en", now=None, feeling=[line])
     assert out.says == [line] and out.parts == ()
+
+
+@pytest.mark.checkins
+def test_medicines_are_over_in_a_taken_reply_records_the_dose_and_tells_the_family(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("I did take the medicines, but they are over right now."))
+    agree_setup(client)
+    call_id = next_slot(client)["call_id"]
+    turn = reach_meds(client, call_id)
+    done = voice(client, call_id, turn["version"]).json()
+    spoken = " ".join(s["text"] for s in done["say"])
+    assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "taken"
+    assert rows(client, "SELECT 1 FROM alerts WHERE type = 'refill_request'"), "no refill request was raised"
+    assert "asked your family to order" in spoken, spoken

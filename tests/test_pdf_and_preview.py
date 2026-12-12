@@ -54,3 +54,25 @@ def test_pattern_left_empty_by_the_reader_is_taken_from_the_food_text(client):
     _timing_from_food_text(cards, ctx)
     assert cards[0].fields["pattern"].value == "with evening meal"
     assert cards[0].fields["food"].value is None
+
+
+def test_running_out_is_heard_in_many_wordings():
+    from app.calls import events
+    from app.config import Settings
+    from app.refdata.loader import get_reference_data
+
+    ref = get_reference_data(Settings().nadi_data_dir)
+    out = [
+        "I did take the medicines, but they are over right now.",
+        "My medicines are over",
+        "the tablets got finished",
+        "my pills are empty",
+        "no more tablets left",
+        "dawai khatam ho gayi",
+        "दवाई खत्म हो गई",
+    ]
+    for text in out:
+        assert "order_request" in events.matched(text, ref), text
+    fine = ["I took them over dinner", "my medicines are not over", "I am over the fever", "I took my medicines"]
+    for text in fine:
+        assert "order_request" not in events.matched(text, ref), text

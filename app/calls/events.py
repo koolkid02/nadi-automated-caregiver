@@ -77,6 +77,8 @@ def matched(text: str, ref: ReferenceData | None = None, data_dir: Path | str | 
         for name in _PRIORITY
         if name in table and any(dose._has(r, table[name].get(lang, [])) for r in readings for lang in ("en", "hi"))
     ]
+    if "order_request" not in found and "refill_damaged" not in found and _ran_out(spoken):
+        found.append("order_request")
     if "urgent_symptom" not in found and ref is not None and dose.find_warning(text, ref) is not None:
         found.insert(0, "urgent_symptom")
     if "urgent_symptom" in found and "refill_damaged" in found and _fall_is_the_box(spoken, table, ref, text):
@@ -90,6 +92,33 @@ def matched(text: str, ref: ReferenceData | None = None, data_dir: Path | str | 
     if "feeling_bad" in found and "feeling_good" in found:
         found.remove("feeling_good")
     return found
+
+
+_STOCK_NOUNS = {
+    "medicine", "medicines", "medication", "medications", "tablet", "tablets", "pill", "pills", "capsule", "capsules",
+    "stock", "supply", "dawai", "dawaiyan", "dawa", "goli", "goliyan", "दवाई", "दवा", "दवाइयाँ", "दवाईयाँ", "गोली", "गोलियाँ", "गोलियां",
+}
+_STOCK_GONE = {"over", "finished", "finish", "gone", "empty", "exhausted", "ended", "khatam", "khatm", "खत्म"}
+_STOCK_AUX = {"are", "is", "were", "was", "got", "get", "have", "has", "been", "ho", "gayi", "gaye", "hai", "hain", "हो", "गई", "गए", "है", "हैं"}
+_STOCK_NEG = {"not", "nahi", "nahin", "never", "isnt", "arent", "haven't", "नहीं"}
+
+
+def _ran_out(spoken: list[str]) -> bool:
+    """"my medicines are over", "the tablets got finished", "they are over" after naming the medicine, "no more tablets left".
+
+    A medicine word, then within a few words a word for gone. "over" and the other plain words need a helper word between
+    ("are over", "got finished"), so "I took them over dinner" is not a refill request; a "not" in front cancels it."""
+    for i, word in enumerate(spoken):
+        if word in _STOCK_GONE:
+            before = spoken[max(0, i - 6):i]
+            if not any(w in _STOCK_NOUNS for w in before):
+                continue
+            if any(w in _STOCK_NEG for w in spoken[max(0, i - 2):i]):
+                continue
+            if word in {"empty", "gone", "khatam", "khatm", "खत्म"} or any(w in _STOCK_AUX for w in spoken[max(0, i - 3):i]):
+                return True
+    joined = " ".join(spoken)
+    return any(p in joined for p in ("no more tablets", "no more medicine", "no more pills", "none left", "nothing left", "no tablets left", "no medicine left"))
 
 
 def _fall_is_the_box(spoken: list[str], table: dict[str, dict[str, Any]], ref: ReferenceData | None, text: str) -> bool:
