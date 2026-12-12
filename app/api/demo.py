@@ -5,7 +5,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Request
 
 from app.calls import dose_store
-from app.calls.orchestrator import next_event_after, tick
+from app.calls.orchestrator import _iso, end_call, next_event_after, tick
 from app.clock import format_ist, format_offset
 from app.db.connection import connect
 from app.db.repo import clear_calls_stopped
@@ -79,6 +79,8 @@ async def reset_demo(request: Request) -> dict:
         conn.execute("DELETE FROM call_turns")
         conn.execute("DELETE FROM calls")
         conn.execute("DELETE FROM alerts")
+        conn.execute("DELETE FROM caregiver_calls")
+        conn.execute("DELETE FROM emergency_events")
         dose_store.clear(conn)
         clear_calls_stopped(conn)  # the demo can be rerun after a stop the patient asked for; the profile and saved schedules are kept
         conn.commit()
@@ -87,4 +89,32 @@ async def reset_demo(request: Request) -> dict:
     payload = clock_payload(state.clock)
     state.bus.publish("clock.changed", payload)
     state.bus.publish("calls.reset", {})
+    return payload
+
+
+@router.post("/api/demo/reset-clock")
+async def reset_clock(request: Request) -> dict:
+    """Move ONLY the clock back to real time (offset 0, persisted). Nothing is deleted and no tick runs here.
+
+    Calls that were created while the clock was ahead now sit in the 'future'. A ringing or active one would block every new
+    call ('busy') and never time out, so those are ended: ringing as 'declined' (not shown as a missed call, so nothing spams),
+    active as 'abandoned'. Finished calls, slots and alerts stay as history. The next tick settles the ended ones as usual
+    (at most one re-call, never a burst)."""
+    state = request.app.state
+    state.clock.reset()
+    now = state.clock.now()
+    ended: list[tuple[int, str]] = []
+    conn = connect(state.settings.db_path)
+    try:
+        for row in conn.execute("SELECT id, state FROM calls WHERE state IN ('ringing', 'active') AND created_at > ?", (_iso(now),)).fetchall():
+            outcome = "declined" if row["state"] == "ringing" else "abandoned"
+            if end_call(conn, row["id"], outcome, now, (row["state"],)):
+                ended.append((row["id"], outcome))
+        conn.commit()
+    finally:
+        conn.close()
+    for call_id, outcome in ended:
+        state.bus.publish("call.ended", {"call_id": call_id, "outcome": outcome})
+    payload = clock_payload(state.clock)
+    state.bus.publish("clock.changed", payload)
     return payload

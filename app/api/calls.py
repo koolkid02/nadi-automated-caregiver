@@ -13,10 +13,11 @@ from starlette.datastructures import UploadFile
 
 from app.api.chat import setup_turn
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
-from app.calls import dose_store
+from app import emergency
+from app.calls import checkins, dose_store, talk
 from app.calls.dose import DOSE_KIND, find_warning, wants_stop
 from app.calls.orchestrator import TEST_KIND, end_call, expire_ringing
-from app.calls.safety import raise_warning, stop_all
+from app.calls.safety import raise_warning, raise_warning_once, stop_all
 from app.calls.setup import SETUP_KIND
 from app.calls.turns import TEST_CALL_QUICK_REPLIES, Received, Say, TurnOut, closing_turn, opening_turn
 from app.clock import format_ist
@@ -96,8 +97,20 @@ def _require_test_call(conn: sqlite3.Connection, call_id: int) -> None:
     and a dose call by dose-reply / dose-voice: these routes must never end or write to them (review WR-04).
     The kind is read on its own, so the check does not depend on which columns the caller's row carries."""
     kind = conn.execute("SELECT kind FROM calls WHERE id = ?", (call_id,)).fetchone()
-    if kind is None or kind["kind"] != TEST_KIND:
+    if kind is None or kind["kind"] not in (TEST_KIND, emergency.EMERGENCY_KIND):  # Nadi's emergency calls end like the test call
         raise HTTPException(status_code=409, detail=NOT_A_TEST_CALL)
+
+
+def _resume_turn(conn: sqlite3.Connection, row: sqlite3.Row, ref: ReferenceData) -> TurnOut | None:
+    """An open conversation (inbound call, or the welcome check-in after her OK) re-says its last question on a reload."""
+    talking = row["kind"] == talk.INBOUND_KIND or (
+        row["kind"] == TEST_KIND and row["slot_label"] == "welcome"
+        and conn.execute("SELECT 1 FROM call_turns WHERE call_id = ? AND speaker = 'patient' LIMIT 1", (row["id"],)).fetchone()
+    )
+    if not talking:
+        return None
+    say, options = talk.current_turn(conn, row, ref)
+    return TurnOut(call_id=row["id"], state="active", say=say, expects="reply", quick_replies=[], ended=False, options=options)
 
 
 def _expire(request: Request, conn: sqlite3.Connection) -> None:
@@ -120,6 +133,10 @@ async def phone_state(request: Request) -> dict:
         active_turn = None
         if row and row["state"] == "active" and row["kind"] == DOSE_KIND:
             active_turn = dose_store.current_turn(conn, row, _ref(request))
+        elif row and row["state"] == "active" and row["kind"] == emergency.EMERGENCY_KIND:
+            active_turn = emergency.call_turn(conn, row)
+        elif row and row["state"] == "active" and _resume_turn(conn, row, _ref(request)) is not None:
+            active_turn = _resume_turn(conn, row, _ref(request))
         elif row and row["state"] == "active" and row["kind"] == SETUP_KIND:
             try:
                 active_turn = setup_turn(request, conn, row)
@@ -158,6 +175,8 @@ async def answer_call(call_id: int, request: Request) -> TurnOut:
             turn = setup_turn(request, conn, row)
         elif row["kind"] == DOSE_KIND:
             turn = dose_store.current_turn(conn, row, _ref(request))
+        elif row["kind"] == emergency.EMERGENCY_KIND:
+            turn = emergency.call_turn(conn, row)
         else:
             turn = opening_turn(call_id, _ref(request), row["language"])
         now_iso = state.clock.now().isoformat(timespec="microseconds")
@@ -168,11 +187,11 @@ async def answer_call(call_id: int, request: Request) -> TurnOut:
         if cur.rowcount != 1:
             conn.rollback()
             raise HTTPException(status_code=409, detail="call is no longer ringing")
-        conn.execute(
-            "INSERT INTO call_turns (call_id, seq, speaker, phrase_id, text, created_at) "
-            "VALUES (?, 1, 'nadi', ?, ?, ?)",
-            (call_id, turn.say[0].phrase_id, turn.say[0].text, now_iso),
-        )
+        for position, line in enumerate(turn.say, start=1):  # every spoken line is its own row
+            conn.execute(
+                "INSERT INTO call_turns (call_id, seq, speaker, phrase_id, text, created_at) VALUES (?, ?, 'nadi', ?, ?, ?)",
+                (call_id, position, line.phrase_id, line.text, now_iso),
+            )
         conn.commit()
     finally:
         conn.close()
@@ -198,6 +217,14 @@ async def reply_to_call(call_id: int, body: ReplyIn, request: Request) -> TurnOu
             raise HTTPException(status_code=409, detail="call is not active")
         now = state.clock.now()
         now_iso = now.isoformat(timespec="microseconds")
+        kind_now = conn.execute("SELECT kind, slot_label FROM calls WHERE id = ?", (call_id,)).fetchone()
+        if kind_now is not None and kind_now["kind"] == TEST_KIND and kind_now["slot_label"] == "welcome" and checkins.ENABLED:
+            started = _welcome_continue(conn, row, now, now_iso, _ref(request), state.settings.nadi_data_dir)
+            if started is not None:  # her OK is recorded and the check-in begins; the call stays open
+                conn.commit()
+                for event_type, data in started[1]:
+                    state.bus.publish(event_type, data)
+                return await _voiced(request, started[0])
         # Claim the active -> ended transition first: only the request that wins it may
         # write the closing turns and publish call.ended (a double submit gets 409).
         if not end_call(conn, call_id, "replied", now, ("active",)):
@@ -215,11 +242,42 @@ async def reply_to_call(call_id: int, body: ReplyIn, request: Request) -> TurnOu
             "VALUES (?, 3, 'nadi', ?, ?, ?)",
             (call_id, turn.say[0].phrase_id, turn.say[0].text, now_iso),
         )
+        if row["slot_label"] == "welcome":
+            # Her tap on OK on the welcome call is her agreement to the daily calls (the stamp repo.upsert_patient writes).
+            from app.patients import CONSENT_TEXT_VERSION
+
+            conn.execute(
+                "UPDATE patients SET consent_calls = 1, consent_recorded_at = ?, consent_text_version = ?, updated_at = ? "
+                "WHERE id = 1 AND consent_calls = 0",
+                (now_iso, CONSENT_TEXT_VERSION, now_iso),
+            )
         conn.commit()
     finally:
         conn.close()
     state.bus.publish("call.ended", {"call_id": call_id, "outcome": "replied"})
     return await _voiced(request, turn)
+
+
+def _welcome_continue(conn, row, now, now_iso, ref, data_dir):
+    """Her OK on the welcome call: record the consent, log the tap, and ask the first check-in question. None when the
+    check-in already started (a second OK is then the old closing path's 409)."""
+    if conn.execute("SELECT 1 FROM call_turns WHERE call_id = ? AND speaker = 'patient' LIMIT 1", (row["id"],)).fetchone():
+        return None
+    from app.patients import CONSENT_TEXT_VERSION
+
+    conn.execute(
+        "UPDATE patients SET consent_calls = 1, consent_recorded_at = ?, consent_text_version = ?, updated_at = ? "
+        "WHERE id = 1 AND consent_calls = 0",
+        (now_iso, CONSENT_TEXT_VERSION, now_iso),
+    )
+    talk.log_turn(conn, row["id"], now_iso, "patient", intent="ack", source="tap", text="OK")
+    patient = get_patient(conn)
+    out = talk.welcome_step(conn, row, patient, None, "tap", now, ref, data_dir)
+    for line in out.say:
+        talk.log_turn(conn, row["id"], now_iso, "nadi", phrase_id=line.phrase_id, text=line.text)
+    turn = TurnOut(call_id=row["id"], state="ended" if out.ended else "active", say=out.say, expects="none" if out.ended else "reply",
+                   quick_replies=[], ended=out.ended, received=Received(kind="tap", text="OK", note="Reply received"))
+    return turn, out.events
 
 
 @router.post("/api/calls/{call_id}/reply-voice")
@@ -305,11 +363,16 @@ async def reply_voice(call_id: int, request: Request) -> TurnOut:
         events: list[tuple[str, dict]] = []
         patient = get_patient(conn)
         if (warned or stop) and patient is not None:
-            lead = [_line(ref, language, "call_warning")] if warned else []
+            redirect = emergency.warning_line(conn, patient, language) if warned else None  # the calm caregiver line, or None
+            lead = [redirect or _line(ref, language, "call_warning")] if warned else []
             closing = [_line(ref, language, "setup_refused")] if stop else turn.say
             turn = turn.model_copy(update={"say": [*lead, *closing]})
             if warned:
-                events += raise_warning(conn, ref, patient, now_iso)
+                if row["kind"] == emergency.EMERGENCY_KIND:  # on Nadi's own check-back call a repeat is not a second card
+                    events += raise_warning_once(conn, ref, patient, now)
+                else:
+                    events += raise_warning(conn, ref, patient, now_iso)
+                events += emergency.start(conn, patient, now, call_id=call_id, source="test_call", alert_events=events, quote=transcript_text, quote_lang=language)
             if stop:
                 events += stop_all(conn, ref, patient, now_iso)
         intent = "stop" if stop else "warning" if warned else "voice"

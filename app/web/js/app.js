@@ -1,14 +1,12 @@
 // Page router. One module serves every page; the path decides what mounts where.
 import { mountHeader } from "./header.js";
-import { mountSetup } from "./setup.js";
 import { mountDashboard } from "./dashboard.js";
 import { mountPhone } from "./phone.js";
 
 export function route(pathname) {
   const caregiver = document.getElementById("caregiver-pane");
   if (caregiver) {
-    if (pathname === "/dashboard") mountDashboard(caregiver);
-    else mountSetup(caregiver); // "/caregiver" and "/setup"
+    mountDashboard(caregiver); // "/dashboard", "/legacy" and "/caregiver": the older caregiver page; setup is /setup
   }
   const phonePane = document.getElementById("phone-pane");
   if (phonePane) mountPhone(phonePane, { fullScreen: pathname === "/phone" });

@@ -1,0 +1,38 @@
+{
+  "_meta": {
+    "purpose": "Fixed lines of the emergency redirect (app/emergency). Nothing here is written by a model. No line names an illness or gives treatment advice. The 108 line stays in every patient line that tells her what Nadi is doing.",
+    "review": "Hindi author-written, NOT native-reviewed"
+  },
+  "phrases": {
+    "alerting": "मैं अभी {caregiver} को खबर दे रही हूँ। कृपया जहाँ हैं, वहीं रहिए। अगर गंभीर लगे, तो 108 पर फ़ोन कीजिए।",
+    "connecting": "मैं आपको अभी {caregiver} से जोड़ रही हूँ।",
+    "unreached": "मैं आपके परिवार तक नहीं पहुँच पाई। कृपया अभी 108 पर फ़ोन कीजिए।",
+    "followup": "मैं Nadi बोल रही हूँ। क्या आप ठीक हैं? क्या कोई आप तक पहुँचा?",
+    "reached": "{caregiver} आप तक पहुँच गए हैं।",
+    "strip_contacting": "Nadi {caregiver} को बुला रही है (सिमुलेशन)",
+    "strip_connected": "{caregiver} से जुड़ गए (सिमुलेशन)",
+    "strip_unreached": "परिवार तक नहीं पहुँच पाए। कृपया अभी 108 पर फ़ोन कीजिए।",
+    "strip_reached": "{caregiver} आपके साथ हैं।",
+    "alert_unreached_title": "परिवार तक नहीं पहुँच पाए",
+    "alert_unreached_body": "{patient} के गंभीर लक्षण के बारे में Nadi ने परिवार के हर संपर्क को फ़ोन किया, किसी ने नहीं उठाया। कृपया अभी उनका हाल पूछें, और ज़रूरत हो तो 108 पर फ़ोन करें।",
+    "cg_title": "देखभाल करने वाले का फ़ोन (सिमुलेशन)",
+    "cg_sim_note": "सिमुलेशन फ़ोन। कोई असली कॉल नहीं होती।",
+    "cg_idle": "अभी कोई आपात स्थिति नहीं है।",
+    "cg_urgent": "Nadi: तुरंत",
+    "cg_said": "{nickname} ने कहा:",
+    "cg_calling_as": "{name} को कॉल जा रही है",
+    "cg_accept": "उठाएं",
+    "cg_decline": "काटें",
+    "cg_connected": "जुड़ गए",
+    "cg_connected_to": "{nickname} से जुड़े (सिमुलेशन)",
+    "cg_sim_banner": "सिमुलेशन कनेक्शन। कोई असली आवाज़ नहीं।",
+    "cg_with_her": "मैं उनके साथ हूँ",
+    "cg_call108": "108 पर कॉल करें",
+    "cg_cant_reach": "मैं उन तक नहीं पहुँच पा रहा",
+    "cg_ack_done": "ठीक है। Nadi ने आगे की फ़ोन कॉल बंद कर दी हैं।",
+    "cg_cant_note": "अगर गंभीर हो, तो अभी 108 पर फ़ोन कीजिए।",
+    "cg_hang_up": "कॉल खत्म करें",
+    "cg_open_alert": "अलर्ट खोलें",
+    "cg_ended": "वह कॉल खत्म हो गई।"
+  }
+}

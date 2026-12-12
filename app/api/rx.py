@@ -467,11 +467,27 @@ async def answer_turn(request: Request, rx_id: str, body: AnswerIn, *, voiced: b
     return await respond(request, rx_id, new, turn, ctx, voiced=voiced)
 
 
+def save_schedule(request: Request, conn: sqlite3.Connection, rx_id: str, session: Session, ctx: Ctx) -> int:
+    """Rows first (one transaction), then the event, then the photo copy is deleted. Returns the new version."""
+    state = request.app.state
+    try:
+        rows = finalise_rows(session, ctx)
+        store.finalise(conn, rx_id, rows, ctx.now.isoformat())  # commits
+    except (FinaliseError, store.RxStoreError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    state.bus.publish("schedule.changed", {"prescription_id": rx_id})
+    try:
+        store.delete_photo(conn, state.settings, rx_id, ctx.now.isoformat())  # commit first, unlink second
+    except OSError as exc:
+        # The janitor sweeps any file no open prescription references, so a failed unlink is retried at startup.
+        log.warning("photo copy not deleted after confirm: %s", type(exc).__name__)
+    return conn.execute("SELECT version FROM prescriptions WHERE id = ?", (rx_id,)).fetchone()["version"]
+
+
 @router.post("/api/rx/{rx_id}/confirm")
 async def confirm(rx_id: str, body: ConfirmIn, request: Request) -> RxTurn:
     """Save the schedule: rows first (one transaction), then the event, then the photo copy is deleted."""
     rx_id = _check(rx_id)
-    state = request.app.state
     conn = _open(request)
     try:
         row = _row(conn, rx_id)
@@ -487,18 +503,7 @@ async def confirm(rx_id: str, body: ConfirmIn, request: Request) -> RxTurn:
         if session.awaiting.kind != "summary":
             raise HTTPException(status_code=409, detail="Finish reading every medicine before confirming")
         ctx = build_ctx(request, _patient(conn))
-        try:
-            rows = finalise_rows(session, ctx)
-            store.finalise(conn, rx_id, rows, ctx.now.isoformat())  # commits
-        except (FinaliseError, store.RxStoreError) as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from None
-        state.bus.publish("schedule.changed", {"prescription_id": rx_id})
-        try:
-            store.delete_photo(conn, state.settings, rx_id, ctx.now.isoformat())  # commit first, unlink second
-        except OSError as exc:
-            # The janitor sweeps any file no open prescription references, so a failed unlink is retried at startup.
-            log.warning("photo copy not deleted after confirm: %s", type(exc).__name__)
-        version = conn.execute("SELECT version FROM prescriptions WHERE id = ?", (rx_id,)).fetchone()["version"]
+        version = save_schedule(request, conn, rx_id, session, ctx)
     finally:
         conn.close()
     return await respond(request, rx_id, session, _done_turn(session, ctx, version), ctx)

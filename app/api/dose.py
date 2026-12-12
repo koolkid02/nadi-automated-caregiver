@@ -14,6 +14,7 @@ import json
 import logging
 import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime
 from time import perf_counter
 from typing import Any
@@ -25,7 +26,9 @@ from starlette.datastructures import UploadFile
 from app.api.calls import _call_row, _expire, _open, _ref, _voiced
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.api.rx import MAX_ANSWER_CHARS
-from app.calls import dose, dose_store, safety
+from app import emergency
+from app.calls import checkins, compose, dose, dose_store, safety, talk
+from app.calls import events as call_events
 from app.calls.orchestrator import end_call
 from app.calls.turns import Say, TurnOut
 from app.db.repo import get_patient
@@ -33,6 +36,7 @@ from app.providers.base import ProviderUnavailable
 from app.providers.sarvam.client import SarvamError
 from app.refdata.loader import ReferenceData, phrase
 from app.rx.llm_fallback import LLM_TIMEOUT_SECONDS
+from app import debug_trace
 from app.stt_answer import transcribe_answer
 
 log = logging.getLogger("nadi")
@@ -135,6 +139,8 @@ def _apply_intent(
     text: str | None,
     now: datetime,
     ref: ReferenceData,
+    heard: str | None = None,
+    ack_ids: list[str] | None = None,
 ) -> tuple[TurnOut, Events, str | None]:
     """The one step shared by dose-reply and dose-voice (D-P5): advance the conversation by what the patient meant.
 
@@ -143,24 +149,76 @@ def _apply_intent(
     Returns the turn to send back, the events, and the call outcome (None while the call goes on).
     """
     call_id = row["id"]
-    adv = dose.advance(conv, intent, script, ref)
+    lang = row["language"]
+    person = get_patient(conn) or {"id": 1, "name": "", "language": lang}
+    out = talk.Out()
+    sent = True
+    if intent == "esc_hospital":  # Nadi never calls a hospital: the 108 line, the caregiver alert and the emergency redirect
+        says = dose.safety_lines(True, False, lang, ref, emergency.warning_line(conn, person, lang))
+
+        def write_hospital(now_iso: str) -> Events:
+            written: Events = []
+            written += safety.raise_warning_once(conn, ref, person, now)
+            written += emergency.start(conn, person, now, call_id=call_id, source="dose_call", alert_events=written)
+            return written
+
+        events = _conclude(conn, call_id, "warning", (intent, source, text), says, now, ref, write_hospital)
+        return _ended_turn(call_id, says, version + 1), events, "warning"
+    if intent == "symptom" and heard:
+        sent = talk.report_symptom(conn, person, call_id, lang, heard, now, ref, None, out, record=False)
+    elif intent == "esc_doctor":
+        sent = talk._doctor_alert(conn, person, row, now, out)
+    if intent == "taken" and conv.step == "meds" and not script.checkin:
+        planned = checkins.plan(conn, row, person, now, heard, ref)  # a proactive question rides on this call (checkins.py)
+        if planned:
+            script = replace(script, checkin=planned)
+    if conv.step in dose.CHECKIN_STEPS:
+        kind = conv.step.removeprefix("checkin_")
+        if not ack_ids:
+            ack_ids = checkins.ack_for_answer(conn, kind, intent, ref, lang, call_id + version)
+        if source == "tap" or not checkins.topic_in(heard, kind, ref):
+            checkins.record_answer(conn, person, call_id, kind, intent, now, lang)  # words that name the topic are recorded by process_transcript
+    soft = call_id + version if ack_ids and intent == "unclear" else None  # a mood reply: ask again gently, not as a failure
+    adv = dose.advance(conv, intent, script, ref, soft)
+    feeling = [dose._say(ref, lang, phrase_id) for phrase_id in (ack_ids or [])]
+    spoken_intent = bool(heard) and intent not in ("symptom", "repeat") and not intent.startswith(("which_one", "esc_"))
+    if spoken_intent and not compose.symptomatic(heard):
+        # One utterance, several meanings: dose, order, answer, feeling, then the next question (calls/compose.py).
+        ended = adv.outcome is not None and conv.step not in dose.CHECKIN_STEPS  # "checkin_end" is a goodbye, not the dose outcome
+        split = 1 if adv.dose_outcome is not None else 0
+        composed = compose.compose(
+            conn, person, heard, ref=ref, lang=lang, now=now, feeling=feeling,
+            dose_lines=list(adv.say) if ended else list(adv.say[:split]), question=[] if ended else list(adv.say[split:]),
+            dose_read=intent if intent in ("taken", "not_yet") else None,
+        )
+        says = composed.says
+        out.events += composed.events
+    else:
+        says = [*feeling, *adv.say]
+    if not sent and says:  # the family cannot see alerts: never say "I am letting your caregiver know"
+        says[0] = talk._ask_line(lang, "told_family_no_family")
     patient = (intent, source, text)
+    now_iso = now.isoformat(timespec="microseconds")
     if adv.outcome is not None:
-        events = _conclude(conn, call_id, adv.outcome, patient, adv.say, now, ref)
-        return _ended_turn(call_id, adv.say, version + 1), events, adv.outcome
-    _write_turns(conn, call_id, patient, adv.say, now.isoformat(timespec="microseconds"))
+        events = [*out.events, *_conclude(conn, call_id, adv.outcome, patient, says, now, ref)]
+        return _ended_turn(call_id, says, version + 1), events, adv.outcome
+    _write_turns(conn, call_id, patient, says, now_iso)
+    events = list(out.events)
+    if adv.dose_outcome is not None:  # the dose is settled now; the call stays open for the check-in question
+        conn.execute("UPDATE calls SET outcome = ? WHERE id = ? AND state = 'active'", (adv.dose_outcome, call_id))
+        events += dose_store.settle(conn, now, ref)
     conn.commit()
     turn = TurnOut(
         call_id=call_id,
         state="active",
-        say=adv.say,
+        say=says,
         expects="reply",
         quick_replies=[],
         ended=False,
         options=dose.step_options(adv.conv.step, row["language"]),
         version=version + 1,
     )
-    return turn, [], None
+    return turn, events, None
 
 
 @router.post("/api/calls/{call_id}/dose-reply")
@@ -246,11 +304,17 @@ def _heard_intent(heard: str | None, conv: dose.Conv, script: dose.Script, ref: 
     """
     if heard is None:
         return dose.NO_SPEECH
+    if conv.step == "escalate":  # after a symptom: doctor / hospital / no, or something else (back to the question)
+        choice = talk._escalation(heard)
+        return f"esc_{choice}" if choice else "esc_other"
     if dose.wants_repeat(heard, ref):
         return "repeat"
-    which = dose.which_one(heard, list(script.items), ref)
+    which = None if conv.step in dose.CHECKIN_STEPS else dose.which_one(heard, list(script.items), ref)
     if which is not None:
         return f"which_one:{which}"
+    if conv.step in dose.CHECKIN_STEPS:
+        meant = checkins.meaning(heard, conv.step.removeprefix("checkin_"), ref)
+        return "skip" if meant == "unclear" else meant
     if conv.step == "meds":
         return dose.dose_meaning(heard, ref)
     return dose.meal_meaning(heard, ref)
@@ -280,6 +344,26 @@ async def _understand(
         log.info("dose understanding unavailable: %s", type(exc).__name__)
         return None
     return dose.from_model(step, raw)
+
+
+def _record_events(request: Request, call_id: int, heard: str | None, lang: str, ref: ReferenceData, reading: str | None = None) -> Events:
+    """call_events, activity_events and their alerts for what was just said. Never lets a failure touch the call."""
+    if not heard:
+        return []
+    conn = _open(request)
+    try:
+        patient = get_patient(conn)
+        if patient is None:
+            return []
+        written = call_events.process_transcript(conn, patient, call_id, heard, lang, request.app.state.clock.now(), ref, reading=reading)
+        conn.commit()
+        return written
+    except Exception:
+        conn.rollback()
+        log.exception("recording call events failed")
+        return []
+    finally:
+        conn.close()
 
 
 @router.post("/api/calls/{call_id}/dose-voice", response_model=None)
@@ -361,6 +445,7 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
             unavailable = True  # no speech-to-text without a key: say so, never invent a transcript
         else:
             heard = transcript.text.strip() or None  # an empty transcript counts as nothing heard
+            debug_trace.trace("dose_voice", call_id=call_id, lang=lang, transcript=transcript.text.strip())
             silent = heard is None
     except (SarvamError, ProviderUnavailable) as exc:
         timing["stt"] = (perf_counter() - stt_started) * 1000
@@ -376,6 +461,8 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
     # dropped: its 108 line is said first and its alert is written in the same transaction.
     warning = heard is not None and dose.find_warning(heard, ref) is not None
     stop = heard is not None and dose.wants_stop(heard, ref)
+    debug_trace.trace("dose_parse", call_id=call_id, warning=warning, stop=stop,
+                      events=call_events.classify(heard, ref) if heard else None)
 
     # D-P7: only when the deterministic reading is unclear at the meal or medicine question and a live key exists, the model
     # may choose one meaning from a closed list. It is never asked about a warning, a stop, a tap, silence or the food question.
@@ -401,9 +488,12 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
         events: Events = []
         outcome: str | None = None
         no_words = False
+        reading: str | None = None
+        recorded = False
         if stop or warning:
             patient = get_patient(conn) or {"name": "", "language": lang}
-            says = dose.safety_lines(warning, stop, lang, ref)
+            redirect = emergency.warning_line(conn, patient, lang) if warning else None  # the calm line that alerts the caregiver, or None
+            says = dose.safety_lines(warning, stop, lang, ref, redirect)
             outcome = "stopped" if stop else "warning"
             if outcome == "warning":
                 # "I took it but I feel dizzy": the alert fires AND the dose is recorded. Only a confident taken at the
@@ -412,11 +502,13 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
                 script, conv = dose_store.conversation(conn, row, ref)
                 if conv.step == "meds" and _heard_intent(heard, conv, script, ref) == "taken":
                     outcome = "taken"
+                    reading = "taken"
 
             def write_safety(now_iso: str) -> Events:
                 written: Events = []
                 if warning:
                     written += safety.raise_warning(conn, ref, patient, now_iso)
+                    written += emergency.start(conn, patient, now, call_id=call_id, source="dose_call", alert_events=written)
                 if stop:
                     written += safety.stop_all(conn, ref, patient, now_iso)
                 return written
@@ -430,11 +522,34 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
             else:
                 intent = llm_intent or _heard_intent(heard, conv, script, ref)
                 source = "silence" if heard is None else "llm" if llm_intent else "stt"
-                turn, events, outcome = _apply_intent(conn, row, script, conv, version, intent, source, None, now, ref)
+                pre_events: Events = []
+                acks = [] if intent == "repeat" or intent.startswith("which_one") else checkins.ack_ids(conn, heard, ref, lang, call_id + version)
+                if conv.step != "escalate" and talk.has_symptom(heard):
+                    if conv.step == "meds" and intent == "taken":
+                        # "I took it but I feel dizzy": the dose is recorded AND the caregiver is told
+                        side = talk.Out()
+                        told = talk.report_symptom(conn, get_patient(conn) or {}, call_id, lang, heard, now, ref, None, side, record=False)
+                        acks = ["sym_alert"] if told else []
+                        pre_events += side.events
+                    else:
+                        intent, acks = "symptom", []
+                reading = intent if intent in ("taken", "not_yet", "eaten", "not_eaten") else None  # what the call understood
+                # The events and alerts are written first, in this transaction, so the spoken order line can only claim a
+                # card that really exists (calls/compose.py). A failure here never stops the call.
+                try:
+                    pre_events += call_events.process_transcript(conn, get_patient(conn) or {"id": 1}, call_id, heard, lang, now, ref, reading=reading)
+                    recorded = True
+                except Exception:
+                    conn.rollback()
+                    log.exception("recording call events failed")
+                turn, events, outcome = _apply_intent(conn, row, script, conv, version, intent, source, None, now, ref, heard, acks)
+                events = [*pre_events, *events]
     finally:
         conn.close()
     if no_words:
         return await _voice_note(request, call_id, "voice_failed")
+    if not recorded:
+        events = [*events, *_record_events(request, call_id, heard, lang, ref, reading)]
     if outcome is not None:
         state.bus.publish("call.ended", {"call_id": call_id, "outcome": outcome})
     for event_type, data in events:

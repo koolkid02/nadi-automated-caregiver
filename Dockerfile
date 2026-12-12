@@ -8,13 +8,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /code
 
+# OCR for NADI_OCR_ENGINE=tesseract (on-device reading of a prescription photo, no AI model). English and Hindi language
+# packs. Without these packages the app still starts and the engine reports itself unavailable (about +150 MB; see docs/OCR_BENCH.md).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin \
+    && rm -rf /var/lib/apt/lists/*
+
 # Dependencies first so editing app code does not reinstall them.
 # Dev deps (pytest) stay in the image so judges can run the tests.
 COPY requirements.txt requirements-dev.txt ./
 RUN pip install -r requirements-dev.txt
 
 # Build-time import smoke: fail the build, not the first request.
-RUN python -c "import fastapi, uvicorn, apscheduler, httpx, pydantic_settings, PIL, rapidfuzz, jellyfish, presidio_analyzer; from zoneinfo import ZoneInfo; ZoneInfo('Asia/Kolkata'); print('imports ok')"
+RUN python -c "import fastapi, uvicorn, apscheduler, httpx, pydantic_settings, PIL, rapidfuzz, jellyfish, presidio_analyzer, pdfplumber, pytesseract; from zoneinfo import ZoneInfo; ZoneInfo('Asia/Kolkata'); print('imports ok')"
 
 # Non-root user; the runtime dir must exist and be owned by it before any volume mounts there.
 RUN useradd --uid 1000 --create-home nadi \

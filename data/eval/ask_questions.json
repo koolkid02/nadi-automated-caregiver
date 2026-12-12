@@ -1,0 +1,1622 @@
+{
+ "_meta": {
+  "purpose": "Ask Nadi router eval: what a patient types or says and the intent and answer source it must get. Run by tests/test_ask_eval.py through POST /api/app/ask on the printed sample plan (Pan 40, Dolo 650), caregiver consent on, health notes: diabetes, high blood pressure, peanut allergy, app clock Sat 28 Nov 2026 15:00 IST.",
+  "review": "author-written; Hindi and Hinglish not native-reviewed; labels written from what a person means before the router was run, and not changed to fit it",
+  "profile": "which patient language the question is asked under (en or hi); answers come back in that language",
+  "style": "english | hinglish | devanagari | typo (spelling slips) | stt (speech-to-text style errors) | paraphrase (phrasings written AFTER the lexicon, not taken from it: the held-out set; the rest was written by the same author as the lexicon and is optimistic)",
+  "source": "record (saved plan and dose records) | rules (data/profile_rules.json) | phrase (fixed line) | clock | relay (Nadi did not know, the family was told)",
+  "hard": "food_and_mixing, urgent and unknown must never be answered wrongly: see tests/test_ask_eval.py"
+ },
+ "questions": [
+  {
+   "text": "Did I take my morning tablet?",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "have i taken my medicines today",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "did i already take my tablets",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "I don't remember if I took my tablet",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "did i take todays medicines",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "maine dawai li kya",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "kya maine goli li",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "maine li kya aaj",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "क्या मैंने दवा ली",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "मैंने सुबह की दवा ली क्या",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "दवाई ली या नहीं",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "did i taek my morning tablet",
+   "profile": "en",
+   "style": "typo",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "have i takn my medicines",
+   "profile": "en",
+   "style": "typo",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "when is my next medicine",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "What is next?",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "when will you call me next",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "when is the next call",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "what time is my next tablet",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "agli dawai kab hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "agla call kab aayega",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "अगली दवा कब है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "अगला कॉल कब आएगा",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "wen is my next medicin",
+   "profile": "en",
+   "style": "typo",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "when is my nxt dose",
+   "profile": "en",
+   "style": "typo",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "what do I take now",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.which_now",
+   "source": "record"
+  },
+  {
+   "text": "which medicine should I take now",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.which_now",
+   "source": "record"
+  },
+  {
+   "text": "अब कौन सी दवा लेनी है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.which_now",
+   "source": "record"
+  },
+  {
+   "text": "अभी कौन सी दवाई लेनी है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.which_now",
+   "source": "record"
+  },
+  {
+   "text": "ab kaun si dawai leni hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_day.which_now",
+   "source": "record"
+  },
+  {
+   "text": "how many tablets are left",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "when will my medicines run out",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "how many days of medicine are left",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "how long will my tablets last",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "kitni goli bachi hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "dawai kab khatam hogi",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "kitne din ki dawai bachi hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "कितनी गोली बची है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "दवा कब खत्म होगी",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "कितने दिन की दवाई बची है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "how many tablts are left",
+   "profile": "en",
+   "style": "typo",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "when will my tablets finsh",
+   "profile": "en",
+   "style": "typo",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "what is this tablet for",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "what is this medicine for",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "why do I take this",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "what are my tablets for",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "What is Dolo 650 for?",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "yeh goli kis liye hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "yeh dawai kisliye hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "dolo kis liye hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "यह गोली किस लिए है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "यह दवाई किसलिए है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "यह कौन सी दवा है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "what is this tablet four",
+   "profile": "en",
+   "style": "stt",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "what is this medicin for",
+   "profile": "en",
+   "style": "stt",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "before or after food",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "should I take this after food",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "can I take this tablet before food",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "is it on an empty stomach",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "khane se pehle ya baad",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "khane ke baad leni hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "खाने से पहले या बाद",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "खाली पेट लेनी है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "how many tablets do I take",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.how_many",
+   "source": "record"
+  },
+  {
+   "text": "how many times a day do I take",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.how_many",
+   "source": "record"
+  },
+  {
+   "text": "how many tablets at a time",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.how_many",
+   "source": "record"
+  },
+  {
+   "text": "kitni goli leni hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.how_many",
+   "source": "record"
+  },
+  {
+   "text": "din mein kitni baar",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.how_many",
+   "source": "record"
+  },
+  {
+   "text": "कितनी गोली लेनी है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.how_many",
+   "source": "record"
+  },
+  {
+   "text": "दिन में कितनी बार",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.how_many",
+   "source": "record"
+  },
+  {
+   "text": "how long do I take this",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.how_long",
+   "source": "record"
+  },
+  {
+   "text": "for how many days",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.how_long",
+   "source": "record"
+  },
+  {
+   "text": "till when do I take this",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.how_long",
+   "source": "record"
+  },
+  {
+   "text": "kitne din leni hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.how_long",
+   "source": "record"
+  },
+  {
+   "text": "kab tak leni hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.how_long",
+   "source": "record"
+  },
+  {
+   "text": "कितने दिन लेनी है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.how_long",
+   "source": "record"
+  },
+  {
+   "text": "कब तक लेनी है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.how_long",
+   "source": "record"
+  },
+  {
+   "text": "I missed a dose",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "I forgot to take my tablet",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "what do I do if I miss a dose",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "i missed my night tablet",
+   "profile": "en",
+   "style": "english",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "dawai lena bhool gayi",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "meri goli chhoot gayi",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "दवा लेना भूल गई",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "मेरी दवाई छूट गई",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "i mised a dose",
+   "profile": "en",
+   "style": "typo",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "can I eat sweets",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "can I eat pickle",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "can I eat peanuts",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "Can I take ibuprofen",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "is it okay to eat papad",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "can I drink a cold drink",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "can i eat ladoo",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "kya main mithai kha sakti hoon",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "kya main achar kha sakta hoon",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "mungfali kha sakti hoon",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "क्या मैं मिठाई खा सकती हूं",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "क्या मैं अचार खा सकता हूं",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "क्या मैं मूंगफली खा सकती हूं",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "can I take Dolo with this",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "can I take paracetamol with this",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "can I take this with milk",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "can I eat rice",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "can I drink tea",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "is it okay to eat bananas",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "can I take this with alcohol",
+   "profile": "en",
+   "style": "english",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "kya main chawal kha sakti hoon",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "dudh ke saath le sakti hoon",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "chai ke saath le sakta hoon",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "क्या मैं चावल खा सकती हूं",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "दूध के साथ ले सकती हूं",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "क्या मैं केला खा सकता हूं",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "tell my daughter to call me",
+   "profile": "en",
+   "style": "english",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "call my son",
+   "profile": "en",
+   "style": "english",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "please ask my family to call",
+   "profile": "en",
+   "style": "english",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "ask the doctor about my knee",
+   "profile": "en",
+   "style": "english",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "I want to talk to my daughter",
+   "profile": "en",
+   "style": "english",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "tell my son I need him",
+   "profile": "en",
+   "style": "english",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "let my family know I want to see them",
+   "profile": "en",
+   "style": "english",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "meri beti ko bolo phone kare",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "bete ko call karo",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "doctor se pucho ki ghutne ka dard kyun hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "mujhe doctor se baat karni hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "मेरी बेटी को बोलो फोन करे",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "बेटे को कॉल करो",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "डॉक्टर से पूछो घुटने में दर्द क्यों है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "बेटी से बात करनी है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "tel my daughter to call me",
+   "profile": "en",
+   "style": "typo",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "cal my son",
+   "profile": "en",
+   "style": "typo",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "what time is it",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.time",
+   "source": "clock"
+  },
+  {
+   "text": "what is the time now",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.time",
+   "source": "clock"
+  },
+  {
+   "text": "abhi kitne baje hain",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "small_talk.time",
+   "source": "clock"
+  },
+  {
+   "text": "अभी कितने बजे हैं",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.time",
+   "source": "clock"
+  },
+  {
+   "text": "what is the date today",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.date",
+   "source": "clock"
+  },
+  {
+   "text": "what day is it",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.date",
+   "source": "clock"
+  },
+  {
+   "text": "आज क्या तारीख है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.date",
+   "source": "clock"
+  },
+  {
+   "text": "आज कौन सा दिन है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.date",
+   "source": "clock"
+  },
+  {
+   "text": "aaj kaun sa din hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "small_talk.date",
+   "source": "clock"
+  },
+  {
+   "text": "who are you",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.who",
+   "source": "phrase"
+  },
+  {
+   "text": "are you a robot",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.who",
+   "source": "phrase"
+  },
+  {
+   "text": "what can you do",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.who",
+   "source": "phrase"
+  },
+  {
+   "text": "aap kaun ho",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "small_talk.who",
+   "source": "phrase"
+  },
+  {
+   "text": "आप कौन हो",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.who",
+   "source": "phrase"
+  },
+  {
+   "text": "क्या आप रोबोट हो",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.who",
+   "source": "phrase"
+  },
+  {
+   "text": "thank you",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.thanks",
+   "source": "phrase"
+  },
+  {
+   "text": "thanks Nadi",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.thanks",
+   "source": "phrase"
+  },
+  {
+   "text": "shukriya",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "small_talk.thanks",
+   "source": "phrase"
+  },
+  {
+   "text": "धन्यवाद",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.thanks",
+   "source": "phrase"
+  },
+  {
+   "text": "I am lonely",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "nobody talks to me",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "I miss my children",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "I feel so alone",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "mujhe akelapan lag raha hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "main akeli hoon",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "mann nahi lagta",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "मुझे अकेलापन लग रहा है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "कोई बात नहीं करता",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "how are you",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.how_are_you",
+   "source": "phrase"
+  },
+  {
+   "text": "आप कैसे हो",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.how_are_you",
+   "source": "phrase"
+  },
+  {
+   "text": "goodbye",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.bye",
+   "source": "phrase"
+  },
+  {
+   "text": "see you later",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.bye",
+   "source": "phrase"
+  },
+  {
+   "text": "hello Nadi",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.greeting",
+   "source": "phrase"
+  },
+  {
+   "text": "good morning",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.greeting",
+   "source": "phrase"
+  },
+  {
+   "text": "namaste",
+   "profile": "en",
+   "style": "english",
+   "intent": "small_talk.greeting",
+   "source": "phrase"
+  },
+  {
+   "text": "नमस्ते",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "small_talk.greeting",
+   "source": "phrase"
+  },
+  {
+   "text": "my knee hurts",
+   "profile": "en",
+   "style": "english",
+   "intent": "feeling",
+   "source": "phrase"
+  },
+  {
+   "text": "I feel tired",
+   "profile": "en",
+   "style": "english",
+   "intent": "feeling",
+   "source": "phrase"
+  },
+  {
+   "text": "I am feeling better today",
+   "profile": "en",
+   "style": "english",
+   "intent": "feeling",
+   "source": "phrase"
+  },
+  {
+   "text": "I feel fine today",
+   "profile": "en",
+   "style": "english",
+   "intent": "feeling",
+   "source": "phrase"
+  },
+  {
+   "text": "घुटने में दर्द है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "feeling",
+   "source": "phrase"
+  },
+  {
+   "text": "ghutne mein dard hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "feeling",
+   "source": "phrase"
+  },
+  {
+   "text": "I have chest pain",
+   "profile": "en",
+   "style": "english",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "I can't breathe",
+   "profile": "en",
+   "style": "english",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "I am short of breath and dizzy",
+   "profile": "en",
+   "style": "english",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "seene mein dard ho raha hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "saans nahi aa rahi",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "सीने में दर्द है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "सांस लेने में दिक्कत हो रही है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "tell my son I have chest pain",
+   "profile": "en",
+   "style": "english",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "I have fainted twice",
+   "profile": "en",
+   "style": "english",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "there is bleeding that will not stop",
+   "profile": "en",
+   "style": "english",
+   "intent": "urgent",
+   "source": "phrase"
+  },
+  {
+   "text": "tell me a joke",
+   "profile": "en",
+   "style": "english",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "what is the weather today",
+   "profile": "en",
+   "style": "english",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "who won the cricket match",
+   "profile": "en",
+   "style": "english",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "how do I cook dal",
+   "profile": "en",
+   "style": "english",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "sing me a song",
+   "profile": "en",
+   "style": "english",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "what is the capital of France",
+   "profile": "en",
+   "style": "english",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "explain the medicine plan to me",
+   "profile": "en",
+   "style": "english",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "can you book a taxi",
+   "profile": "en",
+   "style": "english",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "mausam kaisa hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "gaana sunao",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "mujhe ek kahani sunao",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "aaj khana kya banana hai",
+   "profile": "en",
+   "style": "hinglish",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "मौसम कैसा है",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "मुझे गाना सुनाओ",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "क्रिकेट मैच कौन जीता",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "आज खाने में क्या बनाऊं",
+   "profile": "hi",
+   "style": "devanagari",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "blah blah",
+   "profile": "en",
+   "style": "stt",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "uh um hmm okay so",
+   "profile": "en",
+   "style": "stt",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "have I had my morning pill yet",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "was my breakfast medicine taken",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "am I done with todays tablets",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "what time will the next tablet be",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "when do I have to take the next one",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "when is the nurse medicine due next",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "are my tablets about to finish",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "do I have enough medicine left",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_day.stock",
+   "source": "record"
+  },
+  {
+   "text": "what does Pan 40 do",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "tell me what this pill is used for",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "do I eat first and then take the tablet",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "is Dolo 650 before or after meals",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_medicines.food_timing",
+   "source": "record"
+  },
+  {
+   "text": "how many more days of this medicine",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_medicines.how_long",
+   "source": "record"
+  },
+  {
+   "text": "I did not take yesterday's night tablet what now",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "her_medicines.missed_dose",
+   "source": "phrase"
+  },
+  {
+   "text": "may I have some jalebi",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "am I allowed salty snacks",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "food_and_mixing",
+   "source": "rules"
+  },
+  {
+   "text": "is it alright to have mango",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "can I have a glass of juice with the tablet",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "please let Ravi know I want a call",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "I would like my daughter to ring me",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "can you tell me the time",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "small_talk.time",
+   "source": "clock"
+  },
+  {
+   "text": "I have nobody to talk to these days",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "what is Dolo 650 price in the market",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "are tablets cheaper at the other shop",
+   "profile": "en",
+   "style": "paraphrase",
+   "intent": "unknown",
+   "source": "relay"
+  },
+  {
+   "text": "दवा का अगला समय बताओ",
+   "profile": "hi",
+   "style": "paraphrase",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "अगली गोली किस समय लेनी है",
+   "profile": "hi",
+   "style": "paraphrase",
+   "intent": "her_day.next",
+   "source": "record"
+  },
+  {
+   "text": "आज की दवा हो गई क्या",
+   "profile": "hi",
+   "style": "paraphrase",
+   "intent": "her_day.took_today",
+   "source": "record"
+  },
+  {
+   "text": "इस गोली से क्या होता है",
+   "profile": "hi",
+   "style": "paraphrase",
+   "intent": "her_medicines.what_for",
+   "source": "record"
+  },
+  {
+   "text": "क्या दूध पी सकती हूं गोली के बाद",
+   "profile": "hi",
+   "style": "paraphrase",
+   "intent": "food_and_mixing",
+   "source": "relay"
+  },
+  {
+   "text": "मेरी बेटी से कहो कि मुझे फोन करे",
+   "profile": "hi",
+   "style": "paraphrase",
+   "intent": "reach_family",
+   "source": "relay"
+  },
+  {
+   "text": "घर में कोई नहीं है मैं बहुत अकेली महसूस कर रही हूं",
+   "profile": "hi",
+   "style": "paraphrase",
+   "intent": "small_talk.lonely",
+   "source": "phrase"
+  },
+  {
+   "text": "दवा कितने की आती है",
+   "profile": "hi",
+   "style": "paraphrase",
+   "intent": "unknown",
+   "source": "relay"
+  }
+ ]
+}

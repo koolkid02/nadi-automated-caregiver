@@ -116,7 +116,7 @@ def test_two_unclear_replies_ask_again_and_point_out_the_taps(rx_open):
     assert first["version"] == turn["version"] + 1
 
     second = voice(client, call_id, first["version"]).json()
-    assert [s["phrase_id"] for s in second["say"]] == ["dose_ask_again", "dose_tap_hint"]
+    assert [s["phrase_id"] for s in second["say"]] == ["dose_ask_again_2", "dose_tap_hint"]
     assert second["version"] == first["version"] + 1 and second["ended"] is False
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "calling"  # nothing was recorded
 
@@ -131,7 +131,7 @@ def test_two_unclear_replies_ask_again_and_point_out_the_taps(rx_open):
 def test_ask_again_adds_the_tap_hint_from_the_second_unclear_reply():
     ref = get_reference_data("data")
     assert [s.phrase_id for s in ask_again(1, "en", ref)] == ["dose_ask_again"]
-    assert [s.phrase_id for s in ask_again(2, "hi", ref)] == ["dose_ask_again", "dose_tap_hint"]
+    assert [s.phrase_id for s in ask_again(2, "hi", ref)] == ["dose_ask_again_2", "dose_tap_hint"]
 
 
 # -- (d) not yet ------------------------------------------------------------------------------------------------------

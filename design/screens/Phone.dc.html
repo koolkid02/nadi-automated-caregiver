@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nadi simulated phone</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F4EF;font-family:Inter,system-ui,sans-serif;color:#1C1B19}
+.row{display:flex;gap:24px;flex-wrap:wrap;padding:24px;align-items:flex-start}
+.note{width:390px;font-size:13px;line-height:1.5;color:#3D3B37}
+.screen{width:390px;height:844px;border-radius:44px;border:10px solid #111;box-sizing:border-box;overflow:hidden;position:relative;color:#fff;display:flex;flex-direction:column}
+.lock{background:linear-gradient(170deg,#0E6655 0%,#0A4D40 100%)}
+.ring{background:#0A3A31}
+.incall{background:#0A3A31}
+.ended{background:#0A3A31}
+h1,h2{font-family:Manrope,sans-serif;margin:0}
+.btn{min-height:44px;border-radius:999px;border:0;font:600 15px Inter;color:#fff}
+.banner{background:rgba(255,255,255,.14);border-radius:16px;padding:12px 14px;margin:0 16px 10px}
+</style>
+</head>
+<body>
+<!--
+  SPEC: /phone, the patient's SIMULATED phone. Tokens: design/tokens.md (teal #0E6655 / #0A4D40, urgent #B42318,
+  min tap target 44px). English and Hindi only: every string below is shown in the patient's language (patients.language).
+  Honesty: a banner says "Simulated phone. No real call is placed." No real telephony is claimed anywhere on this page.
+  Data contracts (no new fields): calls.id, kind (dose|setup|test), slot_label, state, outcome, created_at, language,
+  turn.say[] / options[] / version / ended / heard / received (existing TurnOut), dose_slots.items_json[].name (medicine
+  names of a dose call), app clock (now_iso). Nothing else is invented.
+  Layout: a centered 390px frame (bezel, radius 44, 10px) on desktop; edge-to-edge 100dvh below 500px wide.
+  Beside the frame (NOT inside it): "Demo controls" panel, collapsible. Above the frame: the simulation banner.
+-->
+<div class="row">
+
+<!-- 1. IDLE / LOCK -->
+<div>
+<p class="note"><b>1 Lock screen (idle).</b> Time (large, IST from the app clock) and date. Under it a notification stack, newest first, max 4:
+"Missed call from Nadi" with a Call back button (asks the server to ring Nadi's call again, see Demo controls rules), and
+"Medicine reminder" banners from recent ended calls (title = kind, body = medicine names or the slot label, time).
+Empty stack: "No notifications". Wallpaper brand teal. Bottom: small "Nadi" wordmark and "Simulated phone".</p>
+<div class="screen lock">
+ <div style="padding:56px 24px 12px;text-align:center">
+  <div style="font-size:15px;opacity:.85">Fri, 12 Dec</div>
+  <div style="font:700 72px Manrope;letter-spacing:-2px;line-height:1.05">8:30</div>
+ </div>
+ <div style="flex:1;padding-top:12px">
+  <div class="banner"><div style="display:flex;justify-content:space-between;font-size:12px;opacity:.85"><span>Nadi</span><span>8:05 AM</span></div>
+   <div style="font-weight:600;margin-top:4px">Missed call from Nadi</div><div style="font-size:13px;opacity:.9">Time for your Metformin</div>
+   <button class="btn" style="margin-top:8px;background:#fff;color:#0A4D40;padding:0 18px">Call back</button></div>
+  <div class="banner"><div style="display:flex;justify-content:space-between;font-size:12px;opacity:.85"><span>Nadi</span><span>8:00 AM</span></div>
+   <div style="font-weight:600;margin-top:4px">Medicine reminder</div><div style="font-size:13px;opacity:.9">Metformin, Amlodipine</div></div>
+ </div>
+ <div style="padding:12px;text-align:center;font-size:12px;opacity:.8">Nadi - Simulated phone</div>
+</div>
+</div>
+
+<!-- 2. INCOMING -->
+<div>
+<p class="note"><b>2 Incoming call.</b> Full screen. Kicker "Nadi is calling" (hi: "Nadi फ़ोन कर रही है"), avatar circle with N and a pulsing
+ring (2 rings, CSS only; stopped under prefers-reduced-motion, the whole card also shakes lightly: vibrate animation, off under reduced motion),
+name "Nadi", small label "Automated assistant", subject line from the call: dose = "Time for your {medicines}" (else the slot label), setup =
+"Setting up your medicines", test = "A test call". Two 72px round buttons: Decline (red #B42318) and Accept (green #1E8E3E), each with a word under it.
+Sound: WebAudio two-tone ring (440 + 480 Hz, 0.4 s on / 0.2 s off x2, 2 s pause) looping until accepted, declined, or the server ends the call.
+navigator.vibrate pattern [400,200,400,2000] where available. Browsers block autoplay: a one-time "Tap to enable sound" gate sits on the lock screen
+until the first tap, remembered for the tab session (sessionStorage); the ring still shows without sound.</p>
+<div class="screen ring" style="align-items:center;text-align:center">
+ <div style="margin-top:96px;font-size:14px;opacity:.85">Nadi is calling</div>
+ <div style="margin-top:28px;width:112px;height:112px;border-radius:56px;background:#0E6655;display:flex;align-items:center;justify-content:center;font:700 48px Manrope;box-shadow:0 0 0 14px rgba(14,102,85,.4)">N</div>
+ <h1 style="margin-top:24px;font-size:32px">Nadi</h1>
+ <div style="font-size:13px;opacity:.8">Automated assistant</div>
+ <div style="margin-top:14px;font-size:18px;font-weight:500">Time for your Metformin</div>
+ <div style="flex:1"></div>
+ <div style="display:flex;gap:96px;margin-bottom:72px">
+  <div><div style="width:72px;height:72px;border-radius:36px;background:#B42318"></div><div style="margin-top:8px;font-size:13px">Decline</div></div>
+  <div><div style="width:72px;height:72px;border-radius:36px;background:#1E8E3E"></div><div style="margin-top:8px;font-size:13px">Accept</div></div>
+ </div>
+</div>
+</div>
+
+<!-- 3. IN CALL -->
+<div>
+<p class="note"><b>3 In call (a voice call: NO reply chips, NO hold-to-talk mic on the phone).</b> Top: "Nadi", the running timer (mm:ss), and "Simulated call".
+Middle: live captions in a role=log aria-live=polite list: Nadi's lines as left bubbles (shown at once, spoken aloud in turn), what the patient said as right bubbles
+("You said: ..."). Under the captions a passive STATUS area (role=status, no buttons): "Nadi is speaking" / "Listening..." (with a live level bar, animation off under
+prefers-reduced-motion) / "Thinking..." / "Microphone muted". Hands-free loop: Nadi speaks, then the microphone opens by itself (never while Nadi is speaking or a request
+is running), end of speech is detected in the browser (speech starts after ~150 ms above the level threshold, ends after 1.2 s of silence, hard stop at 15 s, no speech
+for 8 s sends the existing silence reply), the audio goes to the call's existing voice route, Nadi's reply plays, the microphone opens again. Round row: Mute (mutes the
+PATIENT's microphone like a real phone: no listening, status "Microphone muted"), Speaker (Nadi's volume loud / normal, aria-pressed), Keypad (dial pad: digits in a read-out
+and DTMF tones; honest note "The keypad does nothing in this demo"). Red End call (44px+) hangs up: POST /api/calls/{id}/hangup ends the call as 'abandoned' (nothing is ever marked taken).
+Microphone: asked when the call is accepted. Denied or unavailable: the status area says "Allow the microphone so Nadi can hear you" with one Retry button; the call stays up.
+No live speech-to-text (demo mode, no keys) or no microphone: the phone shows NO reply buttons; status says what is missing, and replies are tapped in the DEMO CONTROLS panel (see 5).</p>
+<div class="screen incall">
+ <div style="padding:48px 20px 8px;text-align:center"><h2 style="font-size:22px">Nadi</h2><div style="font-size:13px;opacity:.85">00:23 - Simulated call</div></div>
+ <div style="flex:1;padding:8px 16px;display:flex;flex-direction:column;gap:8px">
+  <div style="align-self:flex-start;max-width:80%;background:rgba(255,255,255,.14);border-radius:16px;padding:10px 12px">Have you taken your Metformin?</div>
+  <div style="align-self:flex-end;max-width:80%;background:#0E6655;border-radius:16px;padding:10px 12px">You said: I took it</div>
+ </div>
+ <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 20px;min-height:64px"><span style="width:12px;height:12px;border-radius:6px;background:#7FE0C3"></span><b>Listening...</b><span style="width:140px;height:6px;border-radius:3px;background:rgba(255,255,255,.2)"></span></div>
+ <div style="display:flex;justify-content:center;gap:28px;padding:16px 0 4px"><span>Mute</span><span>Speaker</span><span>Keypad</span></div>
+ <div style="padding:12px 24px 28px"><div class="btn" style="background:#B42318;display:flex;align-items:center;justify-content:center">End call</div></div>
+</div>
+</div>
+
+<!-- 3b. WELCOME CALL: consent sheet (the one exception) -->
+<div>
+<p class="note"><b>3b Welcome call consent (the only buttoned reply on the phone).</b> Consent for calls is recorded only by an explicit tap, never by voice (locked safeguard).
+So during the welcome call ONLY, after Nadi's opening line a white permission-sheet card appears above the tool row: one line "Tap to agree to Nadi's daily medicine calls."
+and one full-width button "OK, call me" (hi: "ठीक है, मुझे कॉल करें"), 56px tall. The card disappears for the rest of the call once she taps. From the next line on the welcome call is a voice call like a dose call (listens after every Nadi line, "Listening, speak now" cue, tap answers only when there is no microphone or live speech-to-text): greeting, how are you feeling, a reflect-back line, what happens next from her saved schedule, anything for your family, the stop / call-me-any-time line, and "Take care. I will talk to you soon." No other reply buttons.</p>
+<div class="screen incall">
+ <div style="padding:48px 20px 8px;text-align:center"><h2 style="font-size:22px">Nadi</h2><div style="font-size:13px;opacity:.85">00:08 - Simulated call</div></div>
+ <div style="flex:1;padding:8px 16px"><div style="max-width:80%;background:rgba(255,255,255,.14);border-radius:16px;padding:10px 12px">Hello, this is Nadi. I will call you at medicine time. Is that OK?</div></div>
+ <div style="margin:0 14px 8px;padding:14px;border-radius:20px;background:#fff;color:#1C1B19;text-align:center"><div style="font-size:14px;color:#5C5A55">Tap to agree to Nadi's daily medicine calls.</div><div class="btn" style="margin-top:10px;background:#0E6655;min-height:56px;display:flex;align-items:center;justify-content:center;font-size:18px;border-radius:14px">OK, call me</div></div>
+ <div style="display:flex;justify-content:center;gap:28px;padding:8px 0 4px"><span>Mute</span><span>Speaker</span><span>Keypad</span></div>
+ <div style="padding:12px 24px 28px"><div class="btn" style="background:#B42318;display:flex;align-items:center;justify-content:center">End call</div></div>
+</div>
+</div>
+
+<!-- 4. ENDED -->
+<div>
+<p class="note"><b>4 Call ended.</b> "Call ended", the duration (mm:ss), and ONE outcome line from the call's real outcome (calls.outcome):
+taken "Dose marked taken", not_yet "Dose not taken yet, Nadi will call again", not_eaten "Waiting until you have eaten", warning "A warning sign was reported: your family was alerted",
+stopped "Calls stopped as you asked", agreed "Your medicine plan is saved", not_now "Nothing was saved", refused "Nothing was saved", replied "Reply received", declined "Call declined", no_answer "Missed call",
+abandoned "Call ended". A single Done button returns to the lock screen (it also returns by itself after 20 s).</p>
+<div class="screen ended" style="align-items:center;text-align:center">
+ <h2 style="margin-top:140px;font-size:26px">Call ended</h2><div style="margin-top:6px;opacity:.85">01:12</div>
+ <div style="margin:28px 28px 0;font-size:18px;line-height:1.4">Dose marked taken</div>
+ <div style="flex:1"></div>
+ <div class="btn" style="margin-bottom:56px;background:#fff;color:#0A4D40;display:flex;align-items:center;justify-content:center;width:200px">Done</div>
+</div>
+</div>
+
+<!-- 3c. CALL NADI + CONVERSATION CONTROLS -->
+<div>
+<p class="note"><b>3c Call Nadi (simulated) and open conversations.</b> The lock screen has one full-width teal dial button under the notification stack:
+"Call Nadi" (hi: "Nadi को कॉल करें") with the small line "Simulated call". Pressing it shows a dialing card ("Calling Nadi..." and "Simulated call") for about a second, then the call opens and
+listens FIRST for about 2.5 seconds with the microphone open: if the patient speaks, Nadi answers that; if not, Nadi greets ("Hello, this is Nadi. How can I help you?").
+If another call is open, or calls are off, one fixed line is shown and spoken with a Done button instead. The call screen is the usual in-call screen. After the welcome call's OK the welcome call is the same kind of
+spoken conversation (a short check-in). When the patient talks over Nadi's voice on an inbound call, Nadi stops and listens (barge-in).
+Only one new control on the call screen: while the escalation question "If this is hard for you, should I also contact your doctor or the hospital?" is open, three
+full-width white buttons sit above the tool row: Doctor / Hospital / No, I'm fine (hi: डॉक्टर / अस्पताल / नहीं, मैं ठीक हूँ). They can be spoken too.
+Demo controls gain "Next call" (moves the demo clock to a few seconds before the next scheduled dose slot, says which slot it jumped to, or says there are none; Reset clock still works), "Simulate patient calling Nadi" and, in Demo replies, a text box "Type what the patient says" with Send (for no microphone or no live speech-to-text).</p>
+<p class="note"><b>3d Listening.</b> While the microphone is open the status line reads "Listening, speak now" (hi: "सुन रही है, अब बोलिए") with the live level bar. The first silence waits 12 seconds, later ones 8;
+Nadi re-asks once in a shorter, different way; a third silence ends the call politely ("I could not hear you, so I will call again a little later") and the dose stays unanswered with no alert.
+With no microphone, permission denied or no live speech-to-text, the reply choices appear as full-width white buttons above the tool row (the same ones as the escalation choices) and Nadi stays quiet. A late reply after the call already ended returns to the lock screen with no message.</p>
+</div>
+
+<!-- 5. MISSED + DEMO PANEL -->
+<div>
+<p class="note"><b>5 Missed call.</b> When the server ends a ringing call as no_answer (nobody accepted within the ring time) the ring stops, and the lock screen shows
+"Missed call from Nadi" + the subject + time, with Call back. Declined calls are not shown as missed.</p>
+<p class="note"><b>Demo controls (outside the phone, collapsible, labelled "Demo controls").</b> Banner above everything: "Simulated phone. No real call is placed."
+Panel rows: <b>Ring now</b> (rings the next scheduled dose call right away by moving the demo clock to it; with no schedule: "Ring a test call"; with calls
+not allowed: a disabled button and the exact reason, e.g. "Calls are off: the welcome call has not recorded consent yet" with a "Start the welcome call" button),
+<b>Skip 15 minutes</b>, <b>Show clock</b> (app clock now and offset, live, e.g. "App clock: Sat 15:00 IST (+2d 3h 26m ahead of real time)"),
+<b>Reset clock to real time</b> (always shown; sets the offset back to 0, deletes nothing; calls still ringing from the "future" are ended as declined, so nothing spams),
+a small amber hint "The demo clock is ahead of real time" shown only while the offset is above 0, and the "Next call" line (what and when). Reasons shown: no profile, consent not recorded,
+calls stopped by the patient, reminders off, quiet hours, another call in progress, nothing scheduled.</p>
+<div style="width:320px;background:#fff;border:1px solid #E6E2D8;border-radius:16px;padding:16px;font-size:14px">
+ <b>Demo controls</b>
+ <div style="margin-top:8px;background:#FFFAEB;color:#93370D;border:1px solid #F5D9A8;border-radius:10px;padding:8px 10px">Calls are off: the welcome call has not recorded consent yet.</div>
+ <div class="btn" style="margin-top:10px;background:#0E6655;display:flex;align-items:center;justify-content:center">Start the welcome call</div>
+ <div class="btn" style="margin-top:8px;background:#ECF7F3;color:#0A4D40;display:flex;align-items:center;justify-content:center">Skip 15 minutes</div>
+ <div style="margin-top:8px;background:#FFFAEB;color:#93370D;border:1px solid #F5D9A8;border-radius:10px;padding:8px 10px;font-size:13px">The demo clock is ahead of real time</div>
+ <div class="btn" style="margin-top:8px;background:#ECF7F3;color:#0A4D40;display:flex;align-items:center;justify-content:center">Reset clock to real time</div>
+ <div style="margin-top:12px;border-top:1px solid #E6E2D8;padding-top:6px"><b>Demo replies</b> (collapsible)
+  <div style="font-size:13px;color:#5C5A55;margin-top:2px">Demo only: reply without a microphone</div>
+  <div class="btn" style="margin-top:8px;background:#ECF7F3;color:#0A4D40;display:flex;align-items:center;justify-content:center">Taken</div>
+  <div class="btn" style="margin-top:8px;background:#ECF7F3;color:#0A4D40;display:flex;align-items:center;justify-content:center">Not yet</div>
+ </div>
+</div>
+<p class="note"><b>Demo replies.</b> Inside the Demo controls, OUTSIDE the phone. Shown only during a call while speech-to-text is not live (no keys) or the microphone is
+unavailable or denied; hidden otherwise and during the welcome call. Buttons are the labels the server offers for the current step (turn.options, else quick_replies), sent
+through the existing tap routes (dose-reply / setup-reply / reply). The phone itself never shows them.</p>
+</div>
+
+</div>
+</body>
+</html>

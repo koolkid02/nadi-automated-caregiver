@@ -1,17 +1,21 @@
-"""The patient asks a question about the saved plan (plan 03.1-03, D-07).
+"""The patient asks a question (plan 03.1-03, D-07; the router of docs/ASK_NADI.md).
 
-POST /api/app/ask (typed or tapped), POST /api/app/ask-voice (a held mic) and GET /api/app/ask-config. This is the one
-place a model may write words a patient hears, so the order is fixed and every step can only narrow what is shown:
+POST /api/app/ask (typed or tapped), POST /api/app/ask-voice (a held mic) and GET /api/app/ask-config. The order is fixed
+and every step can only narrow what is shown:
 
 1. the saved profile (409 without one);
-2. warning words first: the fixed 108 line and a caregiver alert, and nothing else runs (no intent, no model);
-3. with no saved plan yet: small talk (app.calls.small_talk) or, for a line of medicine names, kind "medicines" (the
-   page then sends the text to /api/chat/typed); otherwise the saved plan, then, with no key, four fixed intents or the fixed line;
-4. with a key, sarvam-105b behind the PII scrubber with a plan-only prompt, reasoning off, a token cap, a timeout and a
-   rate cap, and only a reply that passes ask_plan.check_answer is shown; anything else is the fixed line.
+2. warning words and urgent symptom phrases first: the fixed 108 line and a caregiver alert, and nothing else runs;
+3. with no saved plan: a line of medicine names (kind "medicines"; the page sends it to /api/chat/typed), a question the
+   deterministic router answers (app/ask: family messages, food notes, small talk, feelings), or the fixed help line;
+4. with a saved plan: the four original fixed intents (no key), then the deterministic router (app/ask/router.py): the
+   patient's own records, the sourced food/medicine rules, fixed lines, or the family relay;
+5. only with a key and only for a question the router does not know: sarvam-105b behind the PII scrubber with a plan-only
+   prompt, and only a reply that passes ask_plan.check_answer is shown;
+6. anything else: "I'm not sure about that. I've asked your family." and the question goes to the family (family_questions
+   and an info alert, once per day per identical question; nothing is written without the caregiver-view consent).
 
-Nothing a patient asks or hears is stored or logged: the question, the transcript and the answer never reach the
-database, the log or an alert (the alert holds the fixed warning template and the patient's name only).
+What a patient asks or hears is never logged. It is stored only when Nadi passes the question to the family (step 6, or an
+explicit "tell my daughter ..."), with phone and ID numbers removed; an answer is never stored.
 """
 
 import asyncio
@@ -27,12 +31,15 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.datastructures import UploadFile
 
+from app import emergency
 from app.api.calls import _open, _ref
 from app.api.dose import _declared_length
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.api.rx import build_ctx
+from app.ask import answers as ask_answers
+from app.ask import router as ask_router
 from app.calls import ask_plan, safety, small_talk
-from app.calls.dose import DoseItem, find_warning
+from app.calls.dose import DoseItem
 from app.calls.dose_store import meal_times
 from app.calls.plan_view import GroupView
 from app.clock import IST
@@ -91,8 +98,21 @@ def _redact_values(patient: dict[str, Any]) -> list[str]:
     return [str(patient.get(key) or "") for key in ("name", "caregiver_name", "phone", "caregiver_phone")]
 
 
-def _reply(answer: str, lang: str, kind: str, heard: str | None, voice: str | None) -> dict[str, Any]:
-    return {"answer": answer, "lang": lang, "kind": kind, "heard": heard, "voice": voice}
+def _reply(
+    answer: str, lang: str, kind: str, heard: str | None, voice: str | None, intent: str | None = None, source: str | None = None
+) -> dict[str, Any]:
+    return {"answer": answer, "lang": lang, "kind": kind, "heard": heard, "voice": voice, "intent": intent, "source": source}
+
+
+def _from(reply: "ask_answers.Reply", lang: str, heard: str | None, voice: str | None) -> dict[str, Any]:
+    return _reply(reply.text, lang, reply.kind, heard, voice, reply.intent, reply.source)
+
+
+# Questions that need a saved plan: with none, the no-plan flow below answers them.
+_PLAN_PARENTS = ("her_day", "her_medicines")
+_LEGACY_INTENT = {
+    "which_now": "her_day.which_now", "next_call": "her_day.next", "repeat_plan": "her_day.plan", "what_for": "her_medicines.what_for"
+}
 
 
 async def _ask_model(
@@ -139,46 +159,88 @@ async def answer_question(
     ref = _ref(request)
     conn = _open(request)
     events: Events = []
+    made: ask_answers.Reply | None = None
     try:
         patient = get_patient(conn)
         if patient is None:
             raise HTTPException(status_code=409, detail="Save the patient profile first.")
         lang = patient["language"]
         now = state.clock.now()
-        if find_warning(text, ref) is not None:
+        live = state.providers.llm.live
+        if ask_router.is_urgent(text, ref):
             events = safety.raise_warning_once(conn, ref, patient, now)
+            events += emergency.start(conn, patient, now, call_id=None, source="ask", alert_events=events, quote=text, quote_lang=lang)
             conn.commit()
-            kind, answer = "warning", phrase(ref, lang, "call_warning")
+            lead = emergency.warning_line(conn, patient, lang)  # "I'm alerting {caregiver} right now ... call 108", or the plain 108 line
+            kind, answer = "warning", lead.text if lead is not None else phrase(ref, lang, "call_warning")
         else:
             rows = active_medicines(conn, 1)
             if not rows:
-                # No saved plan yet: this is small talk, or a line of medicine names for the typed flow (the page
-                # sends those on to /api/chat/typed). Nothing here ever creates a medicine.
+                # No saved plan yet: a line of medicine names for the typed flow (the page sends those on to
+                # /api/chat/typed), a question the router knows (family, food notes, small talk), or the fixed help line.
+                # Nothing here ever creates a medicine.
                 spoken = small_talk.route_text(text, build_ctx(request, patient))
                 if spoken == small_talk.MEDICINES:
                     return _reply("", lang, "medicines", heard, voice)
-                return _reply(small_talk.reply(spoken, lang, patient["name"], ref), lang, "talk", heard, voice)
-            if small_talk.is_greeting(text):  # a bare "hi" is not a question about the plan: greet back, no model call
-                return _reply(small_talk.reply(small_talk.GREETING, lang, patient["name"], ref), lang, "talk", heard, voice)
-            facts = ask_plan.build_facts(rows, meal_times(patient), now, _due_group(conn), lang, ref)
+                routed = ask_router.route(text, ref)
+                if routed.intent not in (ask_router.UNKNOWN, ask_router.GREETING) and routed.parent not in _PLAN_PARENTS:
+                    made = ask_answers.answer(conn, patient, text, routed, rows=[], now=now, ref=ref)
+                if made is None:
+                    greeted = routed.intent == ask_router.GREETING
+                    return _reply(
+                        small_talk.reply(spoken, lang, patient["name"], ref), lang, "talk", heard, voice,
+                        ask_router.GREETING if greeted else None, "phrase" if greeted else None,
+                    )
+                conn.commit()
+            else:
+                if small_talk.is_greeting(text):  # a bare "hi" is not a question about the plan: greet back, no model call
+                    return _reply(small_talk.reply(small_talk.GREETING, lang, patient["name"], ref), lang, "talk", heard, voice, ask_router.GREETING, "phrase")
+                facts = ask_plan.build_facts(rows, meal_times(patient), now, _due_group(conn), lang, ref)
+                if not live:  # the four original fixed intents first: they match the whole question
+                    found = ask_plan.answer_intent(text, facts, ref)
+                    if found is not None:
+                        return _reply(found.text, lang, found.kind, heard, voice, _LEGACY_INTENT.get(ask_plan.detect(text, facts, ref)), "record")
+                routed = ask_router.route(text, ref)
+                if not (live and routed.intent == ask_router.UNKNOWN):
+                    made = ask_answers.answer(conn, patient, text, routed, rows=rows, now=now, ref=ref, due=_due_group(conn))
+                    if made is not None:
+                        conn.commit()
             kind, answer = "", ""
     finally:
         conn.close()
     for event_type, data in events:
         state.bus.publish(event_type, data)
     if kind == "warning":
-        return _reply(answer, lang, kind, heard, voice)
+        return _reply(answer, lang, kind, heard, voice, "urgent", "phrase")
+    if made is not None:
+        for event_type, data in made.events:
+            state.bus.publish(event_type, data)
+        return _from(made, lang, heard, voice)
 
-    fixed = phrase(ref, lang, ask_plan.FIXED_ID)
-    if state.providers.llm.live:
-        written = await _ask_model(request, facts, patient, text, ref)
-        if written is None:
-            return _reply(fixed, lang, "fixed", heard, voice)
-        return _reply(written, lang, "model", heard, voice)
-    found = ask_plan.answer_intent(text, facts, ref)
-    if found is None:
-        return _reply(fixed, lang, "fixed", heard, voice)
-    return _reply(found.text, lang, found.kind, heard, voice)
+    # Only here: a live model and a question the router did not know. The model never writes freely: its reply is shown
+    # only after ask_plan.check_answer; otherwise the question goes to the family like any unknown question.
+    written = await _ask_model(request, facts, patient, text, ref) if state.providers.llm.live else None
+    if written is not None:
+        return _reply(written, lang, "model", heard, voice, "model", "model")
+    return _from(_relay_unknown(request, text), lang, heard, voice)
+
+
+def _relay_unknown(request: Request, text: str) -> "ask_answers.Reply":
+    """The honest "I'm not sure" line, with the question passed to the family (deduped per day)."""
+    state = request.app.state
+    conn = _open(request)
+    try:
+        patient = get_patient(conn)
+        made = ask_answers.answer(
+            conn, patient, text, ask_router.Route(ask_router.UNKNOWN, "none"), rows=[], now=state.clock.now(), ref=_ref(request)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    assert made is not None
+    for event_type, data in made.events:
+        state.bus.publish(event_type, data)
+    return made
 
 
 @router.post("/api/app/ask")

@@ -122,8 +122,8 @@ def test_next_slot_rings_a_dose_call_that_names_the_medicines_and_taken_is_recor
     slots = rows(client, "SELECT status, settled_at FROM dose_slots")
     assert len(slots) == 1 and slots[0]["status"] == "taken" and slots[0]["settled_at"]
     turns = rows(client, f"SELECT speaker, intent, intent_source, text FROM call_turns WHERE call_id = {ring['call_id']} ORDER BY seq")
-    assert [t["speaker"] for t in turns] == ["nadi", "patient", "nadi", "patient", "nadi"]
-    assert (turns[3]["intent"], turns[3]["intent_source"], turns[3]["text"]) == ("taken", "tap", "Taken")
+    assert [t["speaker"] for t in turns] == ["nadi", "nadi", "patient", "nadi", "patient", "nadi"]  # the greeting and the meal question are two rows
+    assert (turns[4]["intent"], turns[4]["intent_source"], turns[4]["text"]) == ("taken", "tap", "Taken")
 
     # Commit first, publish second: the call ends, then the slot change is told.
     types = []

@@ -1,7 +1,7 @@
 import pytest
 
 
-@pytest.mark.parametrize("path", ["/caregiver", "/setup", "/dashboard"])
+@pytest.mark.parametrize("path", ["/caregiver", "/dashboard"])
 def test_caregiver_pages_have_both_panes(client, path):
     res = client.get(path)
     assert res.status_code == 200
@@ -10,16 +10,14 @@ def test_caregiver_pages_have_both_panes(client, path):
     assert 'id="phone-pane"' in res.text
 
 
-@pytest.mark.parametrize("path", ["/", "/app"])
-def test_the_first_page_is_the_patient_chat(client, path):
-    res = client.get(path)
+def test_the_first_page_is_the_patient_chat(client):
+    res = client.get("/app")
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/html")
     html = res.text
     assert 'id="pa-thread"' in html and 'id="pa-dock"' in html and 'id="pa-overlay"' in html
     assert "/static/js/patient.js" in html
     assert 'id="caregiver-pane"' not in html and 'id="phone-pane"' not in html
-    assert client.get("/").text == client.get("/app").text
 
 
 def test_the_old_first_page_is_the_caregiver_page(client):
@@ -27,15 +25,16 @@ def test_the_old_first_page_is_the_caregiver_page(client):
     assert 'id="caregiver-pane"' in html and 'id="mode-badge"' in html
 
 
-def test_phone_page_is_phone_only(client):
+def test_phone_page_is_the_simulated_phone_only(client):
     res = client.get("/phone")
     assert res.status_code == 200
     assert res.headers["content-type"].startswith("text/html")
-    assert 'id="phone-pane"' in res.text
-    assert 'id="caregiver-pane"' not in res.text
+    assert 'id="ph-screen"' in res.text and 'id="ph-demo"' in res.text
+    assert 'id="caregiver-pane"' not in res.text and 'id="phone-pane"' not in res.text
+    assert 'id="app-header"' not in res.text  # the old shell tabs are gone from this page
 
 
-@pytest.mark.parametrize("path", ["/caregiver", "/setup", "/dashboard", "/phone"])
+@pytest.mark.parametrize("path", ["/caregiver", "/dashboard"])
 def test_every_page_has_header_and_safe_title(client, path):
     html = client.get(path).text
     assert 'id="app-header"' in html
@@ -199,7 +198,7 @@ def test_chat_offers_call_again_through_the_call_route_and_redraws_when_a_call_e
 def test_chat_sends_a_photo_through_the_chat_upload_and_polls_the_chat_extraction(client):
     js = client.get("/static/js/chat.js").text
     assert "/api/chat/upload" in js and '"/extraction"' in js and "POLL_MS = 2500" in js
-    assert 'photoInput.accept = "image/*"' in js and '"capture", "environment"' in js
+    assert 'photoInput.accept = "image/*,application/pdf"' in js and '"capture", "environment"' in js
     assert 'form.append("photo"' in js  # the multipart field the Phase 2 upload route reads
     assert "Reading your prescription" in js
     assert '"Retake photo"' not in js and 'reply.kind === "retake"' in js and 'reply.kind === "type"' in js
@@ -207,16 +206,22 @@ def test_chat_sends_a_photo_through_the_chat_upload_and_polls_the_chat_extractio
     assert "img.src = photoUrl" in js  # the photo bubble is the sender's own file, never a server string
 
 
-def test_setup_page_has_one_way_to_set_up_through_the_chat(client):
-    js = client.get("/static/js/setup.js").text
-    assert "mountUpload" not in js and "mountSamples" not in js  # the two Phase 2 mounts are gone from the page
-    assert "upload.js" not in js and "samples.js" not in js
-    assert "Set up the prescription" in js and '"/phone"' in js
-    assert "Nadi also asks these on the setup call" in js
-    assert "Patient profile" in js and "Save profile" in js  # the profile form stays
-    # The files stay in the repo and are still served; they are only not mounted.
-    for name in ("samples.js", "upload.js", "confirm.js"):
-        assert client.get(f"/static/js/{name}").status_code == 200
+def test_setup_page_is_the_four_step_setup_not_the_old_profile_form(client):
+    res = client.get("/setup")
+    assert res.status_code == 200 and res.headers["content-type"].startswith("text/html")
+    html = res.text
+    assert 'id="step"' in html and 'id="caregiver-pane"' not in html and 'id="phone-pane"' not in html
+    for name in ("setup", "setup_step1", "setup_step2", "setup_step3", "setup_step4"):
+        assert f"/static/js/{name}.js" in html
+        assert client.get(f"/static/js/{name}.js").status_code == 200
+    assert "/static/css/setup_steps23.css" in html
+    step1 = client.get("/static/js/setup_step1.js").text  # quiet hours are an opt-in switch, not an always-on chip
+    assert 'title: "Quiet hours"' in step1 and "Nadi won't call during these hours" in step1
+    assert "quiet: { enabled: on }" in step1 and "quietRow.hidden = !on" in step1 and "Never call between" not in step1
+    # the old form (Patient profile / Save profile, mountSetup) is gone from every served script
+    old = client.get("/static/js/app.js").text
+    assert "mountSetup" not in old
+    assert "Save profile" not in client.get("/static/js/setup.js").text
 
 
 def test_css_styles_the_chat_as_bubbles_with_big_text_and_tap_targets(client):
@@ -250,3 +255,38 @@ def test_css_marks_the_demo_controls_as_not_product(client):
     css = client.get("/static/css/app.css").text
     block = css[css.index(".demo-controls {") :].split("}")[0]
     assert "dashed" in block and "background" in block
+
+
+APP_PAGES = {"/": "alerts", "/medicines": "medicines", "/activity": "activity", "/visit-prep": "visit_prep"}
+
+
+@pytest.mark.parametrize("path", list(APP_PAGES))
+def test_caregiver_app_pages_have_stylesheet_and_mounts(client, path):
+    res = client.get(path)
+    assert res.status_code == 200 and res.headers["content-type"].startswith("text/html")
+    assert "/static/css/caregiver.css" in res.text and 'id="app"' in res.text
+    assert f"/static/js/cg_{APP_PAGES[path]}.js" in res.text
+    assert ('id="cg-nav"' in res.text) == (path != "/visit-prep")  # visit prep has a back link, not the tab bar
+    assert ('id="cg-back"' in res.text) == (path == "/visit-prep")
+    assert client.get(f"/static/js/cg_{APP_PAGES[path]}.js").status_code == 200
+    assert ".innerHTML" not in client.get("/static/js/cg_common.js").text
+
+
+def test_legacy_caregiver_page_is_still_served(client):
+    html = client.get("/legacy").text
+    assert 'id="caregiver-pane"' in html and "/static/js/app.js" in html
+    assert client.get("/static/js/dashboard.js").status_code == 200
+
+
+def test_call_link_buttons_keep_white_text():
+    from pathlib import Path
+    css = (Path(__file__).resolve().parent.parent / "app/web/css/cg_alerts.css").read_text()
+    assert ".cg a.cg-action" in css and "color: #fff" in css.split(".cg a.cg-action", 1)[1].split("}", 1)[0]
+
+
+def test_static_files_are_always_revalidated(client):
+    """A changed script must never be served from an old browser cache (a stale voice_io.js blanked the new phone page)."""
+    for path in ("/static/js/voice_io.js", "/static/css/caregiver.css"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-cache"

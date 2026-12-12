@@ -2,18 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nadi — demo mode</title>
-  <link rel="stylesheet" href="/static/css/app.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nadi phone (simulated)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/phone.css">
 </head>
-<body class="page-phone">
-  <header id="app-header" class="app-header">
-    <h1 id="app-title">Nadi — demo mode</h1>
-    <button id="mode-badge" class="pill" type="button">Demo mode</button>
-  </header>
-  <main class="shell shell--phone">
-    <aside id="phone-pane" class="pane pane--phone" aria-label="Patient's phone"></aside>
+<body class="ph-body">
+  <p class="ph-sim" role="note">Simulated phone. No real call is placed.</p>
+  <main class="ph-stage">
+    <div class="ph-frame">
+      <div class="ph-screen" id="ph-screen" data-mode="lock" aria-label="Simulated phone screen"></div>
+      <button type="button" class="ph-gate" id="ph-gate">Tap to enable sound</button>
+    </div>
+    <aside class="dm" id="ph-demo" aria-label="Demo controls"></aside>
   </main>
-  <script type="module" src="/static/js/app.js"></script>
+  <script type="module" src="/static/js/phone_main.js"></script>
 </body>
 </html>

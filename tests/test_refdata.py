@@ -48,8 +48,8 @@ def test_real_data_loads():
 
 def test_phrase_lookup():
     ref = load_reference_data(REAL_DATA)
-    assert phrase(ref, "en", "test_call") == "Hello, this is Nadi. This is a test call."
-    assert "टेस्ट कॉल" in phrase(ref, "hi", "test_call")
+    assert phrase(ref, "en", "test_call") == "Hi, I am Nadi. I am an automated call, and I am here to take care of you."
+    assert "ऑटोमैटिक" in phrase(ref, "hi", "test_call")
     with pytest.raises(KeyError):
         phrase(ref, "ta", "test_call")
     with pytest.raises(KeyError):

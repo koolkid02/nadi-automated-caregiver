@@ -182,6 +182,19 @@ def save_session(
         raise
 
 
+def _flag_profile(conn: sqlite3.Connection, now_iso: str) -> None:
+    """Check the new schedule against the saved allergies and conditions (caregiver alerts, same transaction).
+
+    A failure here must never stop a schedule from being saved, so it is logged and skipped.
+    """
+    try:
+        from app import profile_flags
+
+        profile_flags.medicine_flag_events(conn, now_iso)
+    except Exception:  # noqa: BLE001
+        logging.getLogger("nadi").exception("profile flags failed")
+
+
 def finalise(conn: sqlite3.Connection, rx_id: str, rows: list[dict[str, Any]], now_iso: str) -> None:
     """Make this prescription the active schedule in one transaction.
 
@@ -244,6 +257,7 @@ def finalise(conn: sqlite3.Connection, rx_id: str, rows: list[dict[str, Any]], n
             "WHERE id = ?",
             (now_iso, now_iso, rx_id),
         )
+        _flag_profile(conn, now_iso)
         conn.commit()
     except Exception:
         conn.rollback()

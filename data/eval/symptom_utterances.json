@@ -1,0 +1,2353 @@
+{
+ "_meta": {
+  "purpose": "Labelled utterances for the symptom reader (tests/test_symptoms.py): tier urgent|notify|null, ids when given. The labels are author-written product assumptions, not clinical truth.",
+  "review": "not clinician-reviewed"
+ },
+ "utterances": [
+  {
+   "text": "Today I have chest pain since yesterday",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "chest_pain"
+   ]
+  },
+  {
+   "text": "seene mein dard subah se",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "chest_pain"
+   ]
+  },
+  {
+   "text": "सीने में दर्द",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "chest_pain"
+   ]
+  },
+  {
+   "text": "can't breathe",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "breathless"
+   ]
+  },
+  {
+   "text": "mujhe saans nahi",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "breathless"
+   ]
+  },
+  {
+   "text": "मुझे साँस नहीं",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "breathless"
+   ]
+  },
+  {
+   "text": "Doctor, i feel faint",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "fainting"
+   ]
+  },
+  {
+   "text": "behosh ho gaya subah se",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "fainting"
+   ]
+  },
+  {
+   "text": "बेहोश हो गया",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "fainting"
+   ]
+  },
+  {
+   "text": "Since morning I have i fell down and hurt",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "fall_injury"
+   ]
+  },
+  {
+   "text": "mujhe gir pada",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "fall_injury"
+   ]
+  },
+  {
+   "text": "मुझे गिर पड़ा",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "fall_injury"
+   ]
+  },
+  {
+   "text": "Nadi, mouth is drooping since yesterday",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "stroke_face"
+   ]
+  },
+  {
+   "text": "munh tedha subah se",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "stroke_face"
+   ]
+  },
+  {
+   "text": "मुँह टेढ़ा",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "stroke_face"
+   ]
+  },
+  {
+   "text": "Today trouble speaking",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "stroke_speech"
+   ]
+  },
+  {
+   "text": "mujhe bol nahi pa raha",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "stroke_speech"
+   ]
+  },
+  {
+   "text": "मुझे ज़ुबान लड़खड़ा",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "stroke_speech"
+   ]
+  },
+  {
+   "text": "I have half my body is numb",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "one_side_weak"
+   ]
+  },
+  {
+   "text": "haath nahi utha pa raha subah se",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "one_side_weak"
+   ]
+  },
+  {
+   "text": "हाथ नहीं उठ रहा",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "one_side_weak"
+   ]
+  },
+  {
+   "text": "Doctor, bleeding a lot",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "heavy_bleeding"
+   ]
+  },
+  {
+   "text": "mujhe khoon aa raha hai",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "heavy_bleeding"
+   ]
+  },
+  {
+   "text": "मुझे खून बह रहा",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "heavy_bleeding"
+   ]
+  },
+  {
+   "text": "Since morning sudden terrible headache since yesterday",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "severe_headache"
+   ]
+  },
+  {
+   "text": "achanak tez sar dard subah se",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "severe_headache"
+   ]
+  },
+  {
+   "text": "अचानक बहुत तेज़ सिर दर्द",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "severe_headache"
+   ]
+  },
+  {
+   "text": "Nadi, I have shaking uncontrollably",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "seizure"
+   ]
+  },
+  {
+   "text": "mujhe daura aa gaya",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "seizure"
+   ]
+  },
+  {
+   "text": "मुझे दौरा पड़ा",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "seizure"
+   ]
+  },
+  {
+   "text": "Today vomiting blood",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "vomit_blood"
+   ]
+  },
+  {
+   "text": "ulti mein khoon subah se",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "vomit_blood"
+   ]
+  },
+  {
+   "text": "उल्टी में खून",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "vomit_blood"
+   ]
+  },
+  {
+   "text": "i am choking",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "choking"
+   ]
+  },
+  {
+   "text": "mujhe gale mein kuch atka",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "choking"
+   ]
+  },
+  {
+   "text": "मुझे गले में कुछ अटका",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "choking"
+   ]
+  },
+  {
+   "text": "Doctor, I have i want to die since yesterday",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "self_harm"
+   ]
+  },
+  {
+   "text": "marna chahta hoon subah se",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "self_harm"
+   ]
+  },
+  {
+   "text": "मरना चाहता",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "self_harm"
+   ]
+  },
+  {
+   "text": "Since morning heart is pounding and chest hurts",
+   "lang": "en",
+   "tier": "urgent",
+   "ids": [
+    "palpitation_urgent"
+   ]
+  },
+  {
+   "text": "mujhe dil ghabra raha",
+   "lang": "hinglish",
+   "tier": "urgent",
+   "ids": [
+    "palpitation_urgent"
+   ]
+  },
+  {
+   "text": "मुझे दिल घबरा रहा",
+   "lang": "hi",
+   "tier": "urgent",
+   "ids": [
+    "palpitation_urgent"
+   ]
+  },
+  {
+   "text": "Nadi, headache",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "headache"
+   ]
+  },
+  {
+   "text": "sar dard subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "headache"
+   ]
+  },
+  {
+   "text": "सिर दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "headache"
+   ]
+  },
+  {
+   "text": "Today I have giddiness",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "dizzy"
+   ]
+  },
+  {
+   "text": "mujhe chakkar",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "dizzy"
+   ]
+  },
+  {
+   "text": "मुझे सिर घूम रहा",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "dizzy"
+   ]
+  },
+  {
+   "text": "feeling sick since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "nausea"
+   ]
+  },
+  {
+   "text": "ji michla raha hai subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "nausea"
+   ]
+  },
+  {
+   "text": "मतली",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "nausea"
+   ]
+  },
+  {
+   "text": "Doctor, throwing up",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "vomiting"
+   ]
+  },
+  {
+   "text": "mujhe ulti ho rahi hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "vomiting"
+   ]
+  },
+  {
+   "text": "मुझे उल्टी हुई",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "vomiting"
+   ]
+  },
+  {
+   "text": "Since morning I have hands are shaking",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "shivering"
+   ]
+  },
+  {
+   "text": "kaap raha hoon subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "shivering"
+   ]
+  },
+  {
+   "text": "काँप रही",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "shivering"
+   ]
+  },
+  {
+   "text": "Nadi, body is hot",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "fever"
+   ]
+  },
+  {
+   "text": "mujhe tez bukhar",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "fever"
+   ]
+  },
+  {
+   "text": "मुझे बुखार है",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "fever"
+   ]
+  },
+  {
+   "text": "Today cough since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "cough"
+   ]
+  },
+  {
+   "text": "khansi subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "cough"
+   ]
+  },
+  {
+   "text": "खांसी आ रही",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "cough"
+   ]
+  },
+  {
+   "text": "I have runny nose",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "cold"
+   ]
+  },
+  {
+   "text": "mujhe jukam",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "cold"
+   ]
+  },
+  {
+   "text": "मुझे जुकाम",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "cold"
+   ]
+  },
+  {
+   "text": "Doctor, throat pain",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "sore_throat"
+   ]
+  },
+  {
+   "text": "gale me dard subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "sore_throat"
+   ]
+  },
+  {
+   "text": "गले में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "sore_throat"
+   ]
+  },
+  {
+   "text": "Since morning i am weak",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "weak"
+   ]
+  },
+  {
+   "text": "mujhe kamzori ho rahi hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "weak"
+   ]
+  },
+  {
+   "text": "मुझे बहुत कमजोरी",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "weak"
+   ]
+  },
+  {
+   "text": "Nadi, I have tired in the morning since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "tired_morning"
+   ]
+  },
+  {
+   "text": "subah thakaan subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "tired_morning"
+   ]
+  },
+  {
+   "text": "सुबह थकान",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "tired_morning"
+   ]
+  },
+  {
+   "text": "Today feel tired",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "tired"
+   ]
+  },
+  {
+   "text": "mujhe thakaan",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "tired"
+   ]
+  },
+  {
+   "text": "मुझे थकान लग रही है",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "tired"
+   ]
+  },
+  {
+   "text": "knees hurt",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "knee_pain"
+   ]
+  },
+  {
+   "text": "ghutnon mein dard subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "knee_pain"
+   ]
+  },
+  {
+   "text": "घुटने में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "knee_pain"
+   ]
+  },
+  {
+   "text": "Doctor, I have back is paining",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "back_pain"
+   ]
+  },
+  {
+   "text": "mujhe kamar dard",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "back_pain"
+   ]
+  },
+  {
+   "text": "मुझे कमर में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "back_pain"
+   ]
+  },
+  {
+   "text": "Since morning neck pain since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "neck_pain"
+   ]
+  },
+  {
+   "text": "gardan me dard subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "neck_pain"
+   ]
+  },
+  {
+   "text": "गर्दन में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "neck_pain"
+   ]
+  },
+  {
+   "text": "Nadi, pain in my shoulder",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "shoulder_pain"
+   ]
+  },
+  {
+   "text": "mujhe kandhe me dard",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "shoulder_pain"
+   ]
+  },
+  {
+   "text": "मुझे कंधे में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "shoulder_pain"
+   ]
+  },
+  {
+   "text": "Today I have joint pain",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "joint_pain"
+   ]
+  },
+  {
+   "text": "jodon mein dard subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "joint_pain"
+   ]
+  },
+  {
+   "text": "जोड़ों में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "joint_pain"
+   ]
+  },
+  {
+   "text": "my hands hurt",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "hand_pain"
+   ]
+  },
+  {
+   "text": "mujhe haath me dard",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "hand_pain"
+   ]
+  },
+  {
+   "text": "मुझे हाथों में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "hand_pain"
+   ]
+  },
+  {
+   "text": "Doctor, leg pain since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "leg_pain"
+   ]
+  },
+  {
+   "text": "pairon mein dard subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "leg_pain"
+   ]
+  },
+  {
+   "text": "पैर में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "leg_pain"
+   ]
+  },
+  {
+   "text": "Since morning I have pain in my feet",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "foot_pain"
+   ]
+  },
+  {
+   "text": "mujhe talvon mein jalan",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "foot_pain"
+   ]
+  },
+  {
+   "text": "मुझे तलवों में जलन",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "foot_pain"
+   ]
+  },
+  {
+   "text": "Nadi, pain in my hip",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "hip_pain"
+   ]
+  },
+  {
+   "text": "kulhe mein dard subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "hip_pain"
+   ]
+  },
+  {
+   "text": "कूल्हे में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "hip_pain"
+   ]
+  },
+  {
+   "text": "Today my stomach hurts",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "stomach_pain"
+   ]
+  },
+  {
+   "text": "mujhe pet mein marod",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "stomach_pain"
+   ]
+  },
+  {
+   "text": "मुझे पेट में ऐंठन",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "stomach_pain"
+   ]
+  },
+  {
+   "text": "I have acidity since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "acidity"
+   ]
+  },
+  {
+   "text": "pet mein jalan subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "acidity"
+   ]
+  },
+  {
+   "text": "एसिडिटी",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "acidity"
+   ]
+  },
+  {
+   "text": "Doctor, bloating",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "bloating"
+   ]
+  },
+  {
+   "text": "mujhe pet phula hua",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "bloating"
+   ]
+  },
+  {
+   "text": "मुझे पेट फूला",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "bloating"
+   ]
+  },
+  {
+   "text": "Since morning not passing stool",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "constipation"
+   ]
+  },
+  {
+   "text": "pet saaf nahi subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "constipation"
+   ]
+  },
+  {
+   "text": "पेट साफ नहीं",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "constipation"
+   ]
+  },
+  {
+   "text": "Nadi, I have loose stools",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "diarrhoea"
+   ]
+  },
+  {
+   "text": "mujhe pet kharab hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "diarrhoea"
+   ]
+  },
+  {
+   "text": "मुझे दस्त",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "diarrhoea"
+   ]
+  },
+  {
+   "text": "Today black stool since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "black_stool"
+   ]
+  },
+  {
+   "text": "potty mein khoon subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "black_stool"
+   ]
+  },
+  {
+   "text": "काला पाखाना",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "black_stool"
+   ]
+  },
+  {
+   "text": "burning urine",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "urine_burning"
+   ]
+  },
+  {
+   "text": "mujhe peshab mein dard",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "urine_burning"
+   ]
+  },
+  {
+   "text": "मुझे पेशाब में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "urine_burning"
+   ]
+  },
+  {
+   "text": "Doctor, I have going to toilet every hour",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "frequent_urine"
+   ]
+  },
+  {
+   "text": "baar baar peshab subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "frequent_urine"
+   ]
+  },
+  {
+   "text": "बार बार पेशाब",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "frequent_urine"
+   ]
+  },
+  {
+   "text": "Since morning cannot pass urine",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "no_urine"
+   ]
+  },
+  {
+   "text": "mujhe peshab nahi ho raha",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "no_urine"
+   ]
+  },
+  {
+   "text": "मुझे पेशाब नहीं हो रहा",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "no_urine"
+   ]
+  },
+  {
+   "text": "Nadi, swollen legs since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "swelling_feet"
+   ]
+  },
+  {
+   "text": "pairon mein sujan subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "swelling_feet"
+   ]
+  },
+  {
+   "text": "पैरों में सूजन है",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "swelling_feet"
+   ]
+  },
+  {
+   "text": "Today I have swelling on my face",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "swelling_face"
+   ]
+  },
+  {
+   "text": "mujhe chehra sooj gaya",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "swelling_face"
+   ]
+  },
+  {
+   "text": "मुझे चेहरा सूज",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "swelling_face"
+   ]
+  },
+  {
+   "text": "did not sleep",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "poor_sleep"
+   ]
+  },
+  {
+   "text": "raat bhar neend nahi subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "poor_sleep"
+   ]
+  },
+  {
+   "text": "नींद नहीं आती",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "poor_sleep"
+   ]
+  },
+  {
+   "text": "Doctor, drowsy",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "sleepy"
+   ]
+  },
+  {
+   "text": "mujhe susti lag rahi hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "sleepy"
+   ]
+  },
+  {
+   "text": "मुझे सुस्ती",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "sleepy"
+   ]
+  },
+  {
+   "text": "Since morning I have no appetite since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "low_appetite"
+   ]
+  },
+  {
+   "text": "bhookh kam hai subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "low_appetite"
+   ]
+  },
+  {
+   "text": "भूख नहीं",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "low_appetite"
+   ]
+  },
+  {
+   "text": "Nadi, always thirsty",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "thirst"
+   ]
+  },
+  {
+   "text": "mujhe pyaas bahut lag rahi hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "thirst"
+   ]
+  },
+  {
+   "text": "मुझे मुँह सूख",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "thirst"
+   ]
+  },
+  {
+   "text": "Today i am itching",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "itching"
+   ]
+  },
+  {
+   "text": "khujli ho rahi subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "itching"
+   ]
+  },
+  {
+   "text": "खुजली",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "itching"
+   ]
+  },
+  {
+   "text": "I have spots on my body",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "rash"
+   ]
+  },
+  {
+   "text": "mujhe dane nikle hain",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "rash"
+   ]
+  },
+  {
+   "text": "मुझे छाले",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "rash"
+   ]
+  },
+  {
+   "text": "Doctor, pus in my wound since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "skin_wound"
+   ]
+  },
+  {
+   "text": "ghaav mein mawad subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "skin_wound"
+   ]
+  },
+  {
+   "text": "घाव में मवाद",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "skin_wound"
+   ]
+  },
+  {
+   "text": "Since morning eyes are blurry",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "blurred_vision"
+   ]
+  },
+  {
+   "text": "mujhe aankhon ke aage andhera",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "blurred_vision"
+   ]
+  },
+  {
+   "text": "मुझे धुंधला दिखाई",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "blurred_vision"
+   ]
+  },
+  {
+   "text": "Nadi, I have eye pain",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "eye_pain"
+   ]
+  },
+  {
+   "text": "aankhon mein jalan subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "eye_pain"
+   ]
+  },
+  {
+   "text": "आंखों में जलन",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "eye_pain"
+   ]
+  },
+  {
+   "text": "Today hearing problem",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "ear_pain"
+   ]
+  },
+  {
+   "text": "mujhe kaan mein dard",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "ear_pain"
+   ]
+  },
+  {
+   "text": "मुझे कम सुनाई",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "ear_pain"
+   ]
+  },
+  {
+   "text": "my tooth hurts since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "toothache"
+   ]
+  },
+  {
+   "text": "daant mein dard subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "toothache"
+   ]
+  },
+  {
+   "text": "मसूड़ों में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "toothache"
+   ]
+  },
+  {
+   "text": "Doctor, I have my heart is racing",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "palpitations"
+   ]
+  },
+  {
+   "text": "mujhe dhadkan badh gayi",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "palpitations"
+   ]
+  },
+  {
+   "text": "मुझे धड़कन तेज",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "palpitations"
+   ]
+  },
+  {
+   "text": "Since morning panicking",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "anxiety"
+   ]
+  },
+  {
+   "text": "bechaini subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "anxiety"
+   ]
+  },
+  {
+   "text": "डर लग रहा",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "anxiety"
+   ]
+  },
+  {
+   "text": "Nadi, i feel lonely",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "low_mood"
+   ]
+  },
+  {
+   "text": "mujhe akela lag raha hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "low_mood"
+   ]
+  },
+  {
+   "text": "मुझे रोना आ रहा",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "low_mood"
+   ]
+  },
+  {
+   "text": "Today I have memory problem since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "confusion"
+   ]
+  },
+  {
+   "text": "bhool jaata hoon subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "confusion"
+   ]
+  },
+  {
+   "text": "भ्रम",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "confusion"
+   ]
+  },
+  {
+   "text": "tingling in my feet",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "numbness"
+   ]
+  },
+  {
+   "text": "mujhe sunn pad gaya",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "numbness"
+   ]
+  },
+  {
+   "text": "मुझे झुनझुनी",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "numbness"
+   ]
+  },
+  {
+   "text": "Doctor, muscle pain",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "cramps"
+   ]
+  },
+  {
+   "text": "body pain ho raha hai subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "cramps"
+   ]
+  },
+  {
+   "text": "बदन दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "cramps"
+   ]
+  },
+  {
+   "text": "Since morning I have body ache",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "body_ache"
+   ]
+  },
+  {
+   "text": "mujhe poore badan mein dard",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "body_ache"
+   ]
+  },
+  {
+   "text": "मुझे पूरे शरीर में दर्द",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "body_ache"
+   ]
+  },
+  {
+   "text": "Nadi, cannot balance since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "balance"
+   ]
+  },
+  {
+   "text": "chal nahi pa raha subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "balance"
+   ]
+  },
+  {
+   "text": "लड़खड़ा रहा",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "balance"
+   ]
+  },
+  {
+   "text": "Today sweating a lot",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "sweating"
+   ]
+  },
+  {
+   "text": "mujhe paseena aa raha hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "sweating"
+   ]
+  },
+  {
+   "text": "मुझे ठंडा पसीना",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "sweating"
+   ]
+  },
+  {
+   "text": "I have feel very cold",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "chills"
+   ]
+  },
+  {
+   "text": "thand lag rahi hai subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "chills"
+   ]
+  },
+  {
+   "text": "ठंड लग रही",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "chills"
+   ]
+  },
+  {
+   "text": "Doctor, blood sugar is high",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "low_sugar"
+   ]
+  },
+  {
+   "text": "mujhe sugar low hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "low_sugar"
+   ]
+  },
+  {
+   "text": "मुझे शुगर लो",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "low_sugar"
+   ]
+  },
+  {
+   "text": "Since morning pressure is high since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "high_bp"
+   ]
+  },
+  {
+   "text": "pressure low hai subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "high_bp"
+   ]
+  },
+  {
+   "text": "बीपी हाई",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "high_bp"
+   ]
+  },
+  {
+   "text": "Nadi, I have losing weight",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "weight_loss"
+   ]
+  },
+  {
+   "text": "mujhe wazan kam ho raha hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "weight_loss"
+   ]
+  },
+  {
+   "text": "मुझे वज़न कम",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "weight_loss"
+   ]
+  },
+  {
+   "text": "Today burping a lot",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "hiccups"
+   ]
+  },
+  {
+   "text": "hichki aa rahi hai subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "hiccups"
+   ]
+  },
+  {
+   "text": "हिचकी",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "hiccups"
+   ]
+  },
+  {
+   "text": "ulcer in my mouth",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "mouth_ulcer"
+   ]
+  },
+  {
+   "text": "mujhe jeebh mein jalan",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "mouth_ulcer"
+   ]
+  },
+  {
+   "text": "मुझे जीभ में जलन",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "mouth_ulcer"
+   ]
+  },
+  {
+   "text": "Doctor, I have skin is dry since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "hair_skin_dry"
+   ]
+  },
+  {
+   "text": "skin sookhi hai subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "hair_skin_dry"
+   ]
+  },
+  {
+   "text": "त्वचा सूख",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "hair_skin_dry"
+   ]
+  },
+  {
+   "text": "Since morning yellow urine",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "yellow"
+   ]
+  },
+  {
+   "text": "mujhe ankhein peeli",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "yellow"
+   ]
+  },
+  {
+   "text": "मुझे आँखें पीली",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "yellow"
+   ]
+  },
+  {
+   "text": "Nadi, bleeding from my nose",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "nosebleed"
+   ]
+  },
+  {
+   "text": "naak se khoon subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "nosebleed"
+   ]
+  },
+  {
+   "text": "नाक से खून",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "nosebleed"
+   ]
+  },
+  {
+   "text": "Today I have gums are bleeding",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "gum_bleed"
+   ]
+  },
+  {
+   "text": "mujhe masoodon se khoon",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "gum_bleed"
+   ]
+  },
+  {
+   "text": "मुझे मसूड़ों से खून",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "gum_bleed"
+   ]
+  },
+  {
+   "text": "ants on my urine since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "sweet_urine"
+   ]
+  },
+  {
+   "text": "peshab par cheentiyan subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "sweet_urine"
+   ]
+  },
+  {
+   "text": "पेशाब पर चींटियां",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "sweet_urine"
+   ]
+  },
+  {
+   "text": "Doctor, wake up gasping",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "snoring"
+   ]
+  },
+  {
+   "text": "mujhe neend mein saans ruk jati hai",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "snoring"
+   ]
+  },
+  {
+   "text": "मुझे नींद में सांस रुक",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "snoring"
+   ]
+  },
+  {
+   "text": "Since morning I have hit my head",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "injury"
+   ]
+  },
+  {
+   "text": "chot lag gayi subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "injury"
+   ]
+  },
+  {
+   "text": "जल गई",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "injury"
+   ]
+  },
+  {
+   "text": "Nadi, dog bite",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "insect_bite"
+   ]
+  },
+  {
+   "text": "mujhe saanp ne kata",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "insect_bite"
+   ]
+  },
+  {
+   "text": "मुझे सांप ने काटा",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "insect_bite"
+   ]
+  },
+  {
+   "text": "Today side effects since yesterday",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "medicine_reaction"
+   ]
+  },
+  {
+   "text": "dawa suit nahi kar rahi subah se",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "medicine_reaction"
+   ]
+  },
+  {
+   "text": "दवा सूट नहीं",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "medicine_reaction"
+   ]
+  },
+  {
+   "text": "I have i feel unwell",
+   "lang": "en",
+   "tier": "notify",
+   "ids": [
+    "unwell"
+   ]
+  },
+  {
+   "text": "mujhe theek nahi lag raha",
+   "lang": "hinglish",
+   "tier": "notify",
+   "ids": [
+    "unwell"
+   ]
+  },
+  {
+   "text": "मुझे तबीयत खराब",
+   "lang": "hi",
+   "tier": "notify",
+   "ids": [
+    "unwell"
+   ]
+  },
+  {
+   "text": "my head is aching and my hands are shivering",
+   "lang": "multi",
+   "tier": "notify",
+   "ids": [
+    "headache",
+    "shivering"
+   ]
+  },
+  {
+   "text": "मेरे सिर में दर्द है और हाथ काँप रहे हैं",
+   "lang": "multi",
+   "tier": "notify",
+   "ids": [
+    "headache",
+    "shivering"
+   ]
+  },
+  {
+   "text": "sar dard hai aur haath kaap rahe hain",
+   "lang": "mixed",
+   "tier": "notify",
+   "ids": [
+    "headache",
+    "shivering"
+   ]
+  },
+  {
+   "text": "I have fever and cough since two days",
+   "lang": "multi",
+   "tier": "notify",
+   "ids": [
+    "fever",
+    "cough"
+   ]
+  },
+  {
+   "text": "bukhar hai aur khansi bhi",
+   "lang": "mixed",
+   "tier": "notify",
+   "ids": [
+    "fever",
+    "cough"
+   ]
+  },
+  {
+   "text": "bukhar hai aur ulti ho rahi hai",
+   "lang": "mixed",
+   "tier": "notify",
+   "ids": [
+    "fever",
+    "vomiting"
+   ]
+  },
+  {
+   "text": "I feel dizzy and nauseous",
+   "lang": "multi",
+   "tier": "notify",
+   "ids": [
+    "dizzy",
+    "nausea"
+   ]
+  },
+  {
+   "text": "pet mein dard hai aur dast ho rahe hain",
+   "lang": "mixed",
+   "tier": "notify",
+   "ids": [
+    "stomach_pain",
+    "diarrhoea"
+   ]
+  },
+  {
+   "text": "chest pain and I cannot breathe",
+   "lang": "multi",
+   "tier": "urgent",
+   "ids": [
+    "chest_pain",
+    "breathless"
+   ]
+  },
+  {
+   "text": "I took the tablet but I feel dizzy",
+   "lang": "multi",
+   "tier": "notify",
+   "ids": [
+    "dizzy"
+   ]
+  },
+  {
+   "text": "dawai le li lekin chakkar aa rahe hain",
+   "lang": "mixed",
+   "tier": "notify",
+   "ids": [
+    "dizzy"
+   ]
+  },
+  {
+   "text": "I have a headache and my face is drooping",
+   "lang": "multi",
+   "tier": "urgent",
+   "ids": [
+    "headache",
+    "stroke_face"
+   ]
+  },
+  {
+   "text": "I fell and I am bleeding a lot",
+   "lang": "multi",
+   "tier": "urgent",
+   "ids": [
+    "fall_injury",
+    "heavy_bleeding"
+   ]
+  },
+  {
+   "text": "mujhe ghabrahat ho rahi hai aur neend nahi aa rahi",
+   "lang": "mixed",
+   "tier": "notify",
+   "ids": [
+    "anxiety",
+    "poor_sleep"
+   ]
+  },
+  {
+   "text": "pairon mein sujan hai aur saans phool rahi hai",
+   "lang": "mixed",
+   "tier": "urgent",
+   "ids": [
+    "swelling_feet",
+    "breathless"
+   ]
+  },
+  {
+   "text": "मुझे बुखार है और खांसी है",
+   "lang": "multi",
+   "tier": "notify",
+   "ids": [
+    "fever",
+    "cough"
+   ]
+  },
+  {
+   "text": "मुझे चक्कर आ रहे हैं और उल्टी हो रही है",
+   "lang": "multi",
+   "tier": "notify",
+   "ids": [
+    "dizzy",
+    "vomiting"
+   ]
+  },
+  {
+   "text": "knee pain and back pain both are there",
+   "lang": "multi",
+   "tier": "notify",
+   "ids": [
+    "knee_pain",
+    "back_pain"
+   ]
+  },
+  {
+   "text": "ghutne mein dard aur kamar mein dard",
+   "lang": "mixed",
+   "tier": "notify",
+   "ids": [
+    "knee_pain",
+    "back_pain"
+   ]
+  },
+  {
+   "text": "main behosh ho gaya tha",
+   "lang": "multi",
+   "tier": "urgent",
+   "ids": [
+    "fainting"
+   ]
+  },
+  {
+   "text": "no headache",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "I do not have a headache",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "I have no fever",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "sar dard nahi hai",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "bukhar nahi hai",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "mujhe koi dard nahi hai",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "no chest pain today",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "seene mein dard nahi hai",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "I am not dizzy",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "chakkar nahi aa rahe",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "मुझे सिर दर्द नहीं है",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "बुखार नहीं है",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "कोई तकलीफ नहीं है",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "no pain at all",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "I don't have any cough",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "khansi nahi hai",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "I am not feeling any weakness",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "no vomiting",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "ulti nahi hui",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "मुझे चक्कर नहीं आ रहे",
+   "lang": "negation",
+   "tier": null
+  },
+  {
+   "text": "I am fine",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "I took the tablet",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "taken",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "not yet",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "please call me later",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "what time is the next medicine",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "I had my breakfast",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "main theek hoon",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "dawai le li",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "abhi nahi li",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "मैं ठीक हूँ",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "मैंने दवा ले ली",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "good morning Nadi",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "thank you",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "I went for a walk today",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "maine paani piya",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "आज मैं टहलने गया",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "what is this tablet for",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "kal subah call karna",
+   "lang": "none",
+   "tier": null
+  },
+  {
+   "text": "I am feeling good",
+   "lang": "none",
+   "tier": null
+  }
+ ]
+}

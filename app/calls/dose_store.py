@@ -16,11 +16,13 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from typing import Any
 
+from app import profile_settings
 from app.calls import dose
 from app.calls.slots import ACTIVE_TIMEOUT, DEFAULT_MEAL_TIMES, MEAL_LABELS, RING_TIMEOUT, SLOT_GRACE, Slot
 from app.calls.turns import TurnOut
 from app.clock import IST
-from app.db.repo import add_alert, calls_stopped, get_patient
+from app.alerts.service import create_alert
+from app.db.repo import calls_stopped, get_patient
 from app.refdata.loader import ReferenceData, phrase
 from app.rx import store
 from app.rx.readback import fill, short_date, when_label
@@ -162,11 +164,94 @@ def _finish(conn: sqlite3.Connection, slot: sqlite3.Row, status: str, now: datet
     if cur.rowcount != 1:
         return []
     events: list[Event] = [("dose.changed", {"slot_id": slot["id"], "status": status})]
+    record_dose_events(conn, slot, "taken" if status == "taken" else "missed" if status in ("missed", "no_response") else None)
     if status == "taken":
         conn.execute("DELETE FROM app_state WHERE key = ?", (MISSED_INCIDENT_KEY,))  # the incident resets after a Taken
     elif status in ("missed", "no_response"):
         events += _escalate(conn, now, ref)
     return events
+
+
+def _slot_medicines(conn: sqlite3.Connection, slot: sqlite3.Row) -> list[tuple[int, float]]:
+    """(medicine id, dose count) of each item the slot snapshot names; a snapshot without ids is matched to active medicines by name."""
+    found: list[tuple[int, float]] = []
+    for entry in json.loads(slot["items_json"] or "[]"):
+        med_id = entry.get("medicine_id")
+        if med_id is None:
+            row = conn.execute(
+                "SELECT id FROM medicines WHERE patient_id = 1 AND active = 1 AND (matched_brand = ? OR brand = ?) LIMIT 1",
+                (entry.get("name"), entry.get("name")),
+            ).fetchone()
+            med_id = row["id"] if row else None
+        if med_id is not None:
+            found.append((int(med_id), float(entry.get("count") or 0)))
+    return found
+
+
+def record_dose_events(conn: sqlite3.Connection, slot: sqlite3.Row, status: str | None) -> None:
+    """One dose_events row per medicine of the slot (taken | missed | pending); a pending row is updated when the slot finishes.
+
+    A taken dose also takes its count off medicines.stock_left (never below 0). Called only by the writer that won the
+    slot's guarded UPDATE, so a repeat settle adds nothing. Never raises into the call flow's own writes.
+    """
+    if status is None:
+        return
+    call = _newest_call(conn, slot["id"])
+    call_id = call["id"] if call is not None else None
+    for med_id, count in _slot_medicines(conn, slot):
+        existing = conn.execute(
+            "SELECT id FROM dose_events WHERE medicine_id = ? AND scheduled_at = ?", (med_id, slot["ring_at"])
+        ).fetchone()
+        if existing:
+            conn.execute("UPDATE dose_events SET status = ?, call_id = ? WHERE id = ?", (status, call_id, existing["id"]))
+        else:
+            conn.execute(
+                "INSERT INTO dose_events (medicine_id, scheduled_at, status, call_id) VALUES (?, ?, ?, ?)",
+                (med_id, slot["ring_at"], status, call_id),
+            )
+        if status == "taken":
+            conn.execute(
+                "UPDATE medicines SET stock_left = MAX(0, stock_left - ?) WHERE id = ? AND stock_left IS NOT NULL",
+                (count, med_id),
+            )
+
+
+def caregiver_took_dose(conn: sqlite3.Connection, alert_created_at: str) -> int:
+    """The caregiver says the patient took the dose a missed-dose alert is about: record it as taken. Returns how many
+    medicines were recorded.
+
+    The slot is the latest one with a missed dose_event at or before the alert, on the alert's IST day. A real slot goes
+    through record_dose_events (so stock goes down by the slot's counts and the slot reads taken); a dose_event with no slot
+    row (seeded history) is set taken and loses one slot count from stock. Nothing commits.
+    """
+    created = _parse(alert_created_at)
+    day = created.astimezone(IST).date()
+    missed = [
+        row["scheduled_at"]
+        for row in conn.execute("SELECT scheduled_at FROM dose_events WHERE status = 'missed'")
+        if _parse(row["scheduled_at"]) <= created and _parse(row["scheduled_at"]).astimezone(IST).date() == day
+    ]
+    if not missed:
+        return 0
+    at = max(missed, key=_parse)
+    slot = conn.execute(
+        "SELECT * FROM dose_slots WHERE ring_at = ? AND status IN ('missed', 'no_response', 'waiting', 'calling') ORDER BY id DESC LIMIT 1", (at,)
+    ).fetchone()
+    count = conn.execute("SELECT COUNT(*) FROM dose_events WHERE status = 'missed' AND scheduled_at = ?", (at,)).fetchone()[0]
+    if slot is not None:
+        conn.execute("UPDATE dose_slots SET status = 'taken', settled_at = COALESCE(settled_at, ?) WHERE id = ?", (_iso(created), slot["id"]))
+        record_dose_events(conn, slot, "taken")
+    else:
+        for event in conn.execute("SELECT id, medicine_id FROM dose_events WHERE status = 'missed' AND scheduled_at = ?", (at,)).fetchall():
+            conn.execute("UPDATE dose_events SET status = 'taken' WHERE id = ?", (event["id"],))
+            med = conn.execute("SELECT slots_json FROM medicines WHERE id = ?", (event["medicine_id"],)).fetchone()
+            try:
+                per_dose = float(json.loads(med["slots_json"] or "[]")[0][1]) if med else 1.0
+            except (ValueError, TypeError, IndexError):
+                per_dose = 1.0
+            conn.execute("UPDATE medicines SET stock_left = MAX(0, stock_left - ?) WHERE id = ? AND stock_left IS NOT NULL", (per_dose, event["medicine_id"]))
+    conn.execute("DELETE FROM app_state WHERE key = ?", (MISSED_INCIDENT_KEY,))  # the incident resets after a Taken
+    return count
 
 
 def _escalate(conn: sqlite3.Connection, now: datetime, ref: ReferenceData) -> list[Event]:
@@ -196,7 +281,10 @@ def _escalate(conn: sqlite3.Connection, now: datetime, ref: ReferenceData) -> li
     if claimed.rowcount != 1:
         return []
     message = fill(phrase(ref, patient["language"], "alert_missed_doses"), patient=patient["name"])
-    alert_id = add_alert(conn, "missed_doses", message, _iso(now))
+    prior = conn.execute("SELECT COUNT(*) FROM alerts WHERE kind = 'missed_doses'").fetchone()[0]
+    alert_id = create_alert(conn, type="missed_dose", severity="warning", title="Missed doses", body=message, title_hi="दवाइयाँ छूटीं",
+                            body_hi="लगातार दो खुराकें छूट गईं। कृपया उनका हाल पूछें।",
+                            now_iso=_iso(now), subject=f"incident-{prior}", kind="missed_doses").id
     conn.execute(
         "UPDATE app_state SET value = ? WHERE key = ?",
         (json.dumps({"alert_id": alert_id, "at": _iso(now)}), MISSED_INCIDENT_KEY),
@@ -238,21 +326,24 @@ def settle(conn: sqlite3.Connection, now: datetime, ref: ReferenceData) -> list[
     (c) While calls are stopped, a waiting slot becomes stopped.
     """
     events: list[Event] = []
+    retry = profile_settings.rule_on(conn, "missed_dose_retry")  # the family may turn the one re-call off
     for slot in conn.execute("SELECT * FROM dose_slots WHERE status = 'calling'").fetchall():
         call = _newest_call(conn, slot["id"])
-        if call is None or call["state"] != "ended":
+        # A call held open for a check-in question has its dose settled already: outcome taken, state still active.
+        if call is None or not (call["state"] == "ended" or (call["state"] == "active" and call["outcome"] == "taken")):
             continue
         if call["outcome"] == "taken":
             events += _finish(conn, slot, "taken", now, ref)
         elif call["outcome"] == "stopped":
             events += _finish(conn, slot, "stopped", now, ref)
-        elif call["attempt_no"] == 1:
+        elif call["attempt_no"] == 1 and (retry or call["outcome"] == "not_eaten"):  # "not eaten yet" is the meal call-back, not a retry
             recall_at = _parse(call["ended_at"]) + _recall_delay(call)
             cur = conn.execute(
                 "UPDATE dose_slots SET status = 'waiting', recall_at = ? WHERE id = ? AND status = 'calling'",
                 (_iso(recall_at), slot["id"]),
             )
             if cur.rowcount == 1:
+                record_dose_events(conn, slot, "pending")
                 events.append(("dose.changed", {"slot_id": slot["id"], "status": "waiting"}))
         else:
             events += _finish(conn, slot, _miss_kind(conn, slot["id"]), now, ref)
@@ -282,6 +373,9 @@ def script_for(conn: sqlite3.Connection, call_row: sqlite3.Row) -> dose.Script:
         attempt=call_row["attempt_no"],
         lang=call_row["language"],
         name=patient.get("name") or "",
+        checkin=tuple(
+            row["kind"] for row in conn.execute("SELECT kind FROM checkin_asked WHERE call_id = ? ORDER BY id", (call_row["id"],))
+        ),
     )
 
 

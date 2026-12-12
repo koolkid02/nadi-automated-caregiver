@@ -28,6 +28,24 @@ def _scrub_sarvam_key(monkeypatch):
     monkeypatch.delenv("SARVAM_API_KEY", raising=False)
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "checkins: the proactive dose-call check-ins are on (they are off in every other test)")
+
+
+@pytest.fixture(autouse=True)
+def _no_checkins(request, monkeypatch):
+    # The check-in questions keep a dose call open after "taken"; the older dose-call tests pin the call ending there.
+    from app.calls import checkins
+
+    monkeypatch.setattr(checkins, "ENABLED", request.node.get_closest_marker("checkins") is not None)
+
+
+@pytest.fixture(autouse=True)
+def _no_demo_seed(monkeypatch):
+    # Most tests expect an empty install; the demo seed has its own tests (tests/test_demo_seed.py).
+    monkeypatch.setenv("NADI_SEED_DEMO", "0")
+
+
 @pytest.fixture(autouse=True)
 def _allow_testserver_host(monkeypatch):
     # TestClient sends Host: testserver; the Host guard (WR-01) refuses it unless listed.

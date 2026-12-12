@@ -103,11 +103,15 @@ def stop_flag(client):
 
 
 def every_stored_word(client):
-    """Every string the database keeps about calls, alerts and turns, lower-cased, to scan for the patient's words."""
+    """Every string the database keeps about calls, alerts and turns, lower-cased, to scan for the patient's words.
+
+    Phase 5 deliberately keeps a quote of what the patient said in alerts.quote* (for the caregiver) and in call_events /
+    activity_events; those columns are the only places the words live, so they are left out of this scan.
+    """
     parts = []
     for table in ("call_turns", "alerts", "calls"):
         for row in rows(client, f"SELECT * FROM {table}"):
-            parts.extend(str(value).lower() for value in row.values() if value is not None)
+            parts.extend(str(v).lower() for k, v in row.items() if v is not None and not k.startswith("quote"))
     return " | ".join(parts)
 
 
@@ -123,8 +127,8 @@ def test_a_warning_ends_the_call_says_108_and_alerts_the_caregiver(rx_open):
 
     done = voice(client, call_id, turn["version"]).json()
     assert done["ended"] is True and done["voice"] == "ok"
-    assert [s["phrase_id"] for s in done["say"]] == ["call_warning"]
-    assert said(done) == "Please see a doctor right now. If it is serious, call 108."
+    assert [s["phrase_id"] for s in done["say"]] == ["emergency_alerting"]
+    assert said(done) == "I'm alerting Care right now. Please stay where you are. If it feels serious, please call 108."
     assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "warning"
     found = alerts(client, "warning")
     assert len(found) == 1 and found[0]["message"] == WARNING_MESSAGE
@@ -134,7 +138,7 @@ def test_a_warning_ends_the_call_says_108_and_alerts_the_caregiver(rx_open):
     types = []
     while not queue.empty():
         types.append(queue.get_nowait()["type"])
-    assert types == ["call.ended", "alert.created", "dose.changed"]
+    assert types == ["call.ended", "alert.created", "emergency.started", "caregiver.ringing", "emergency.changed", "dose.changed"]
     for spoken in ("seene mein dard", "dard"):
         assert spoken not in every_stored_word(client)
 
@@ -160,7 +164,7 @@ def test_a_taken_phrase_with_a_warning_word_raises_the_alert_and_records_the_dos
     use_stt(client, ScriptedSTT("haan le li, but chest pain"))
     call_id, turn = ring(client)
     done = voice(client, call_id, turn["version"]).json()
-    assert done["ended"] is True and [s["phrase_id"] for s in done["say"]] == ["call_warning"]
+    assert done["ended"] is True and [s["phrase_id"] for s in done["say"]] == ["emergency_alerting"]
     assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "taken"
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "taken"
     found = alerts(client, "warning")
@@ -172,7 +176,7 @@ def test_i_took_it_but_i_feel_dizzy_records_the_dose_and_alerts_the_caregiver(rx
     use_stt(client, ScriptedSTT("I took it but I feel dizzy"))
     call_id, turn = ring(client)
     done = voice(client, call_id, turn["version"]).json()
-    assert done["ended"] is True and [s["phrase_id"] for s in done["say"]] == ["call_warning"]
+    assert done["ended"] is True and [s["phrase_id"] for s in done["say"]] == ["emergency_alerting"]
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "taken"
     assert len(alerts(client, "warning")) == 1
     patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][-1]
@@ -184,7 +188,7 @@ def test_a_warning_at_the_meal_question_never_records_a_dose(rx_open):
     use_stt(client, ScriptedSTT("I ate but I feel dizzy"))
     call_id, turn = ring_dinner(client)
     done = voice(client, call_id, turn["version"]).json()
-    assert [s["phrase_id"] for s in done["say"]] == ["call_warning"]
+    assert [s["phrase_id"] for s in done["say"]] == ["emergency_alerting"]
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] != "taken"
     assert len(alerts(client, "warning")) == 1
 
@@ -194,7 +198,7 @@ def test_a_not_taken_phrase_with_a_warning_word_is_not_taken(rx_open):
     use_stt(client, ScriptedSTT("I did not take them, I have chest pain"))
     call_id, turn = ring(client)
     done = voice(client, call_id, turn["version"]).json()
-    assert [s["phrase_id"] for s in done["say"]] == ["call_warning"]
+    assert [s["phrase_id"] for s in done["say"]] == ["emergency_alerting"]
     assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "warning"
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "waiting"
     assert len(alerts(client, "warning")) == 1
@@ -205,7 +209,7 @@ def test_no_chest_pain_still_warns_on_the_call(rx_open):
     use_stt(client, ScriptedSTT("no chest pain"))
     call_id, turn = ring(client)
     done = voice(client, call_id, turn["version"]).json()
-    assert [s["phrase_id"] for s in done["say"]] == ["call_warning"] and len(alerts(client, "warning")) == 1
+    assert [s["phrase_id"] for s in done["say"]] == ["emergency_alerting"] and len(alerts(client, "warning")) == 1
 
 
 def test_band_karo_stops_all_calls_and_tells_the_caregiver(rx_open):
@@ -250,18 +254,18 @@ def test_a_warning_and_a_stop_in_one_reply_have_one_outcome_and_both_alerts(rx_o
 
     done = voice(client, call_id, turn["version"]).json()
     assert done["ended"] is True
-    assert [s["phrase_id"] for s in done["say"]] == ["call_warning", "setup_refused"]
+    assert [s["phrase_id"] for s in done["say"]] == ["emergency_alerting", "setup_refused"]
     assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "stopped"
     assert len(alerts(client, "warning")) == 1 and len(alerts(client, "stop_calls")) == 1
     assert stop_flag(client)["reason"] == "patient_stop"
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] == "stopped"
     patient_row = [t for t in turns_of(client, call_id) if t["speaker"] == "patient"][-1]
     assert patient_row["intent"] == "stop" and patient_row["text"] is None
-    assert [t["phrase_id"] for t in turns_of(client, call_id) if t["speaker"] == "nadi"][-2:] == ["call_warning", "setup_refused"]
+    assert [t["phrase_id"] for t in turns_of(client, call_id) if t["speaker"] == "nadi"][-2:] == ["emergency_alerting", "setup_refused"]
     types = []
     while not queue.empty():
         types.append(queue.get_nowait()["type"])
-    assert types == ["call.ended", "alert.created", "alert.created", "dose.changed"]
+    assert types == ["call.ended", "alert.created", "emergency.started", "caregiver.ringing", "emergency.changed", "alert.created", "dose.changed"]
     stored = every_stored_word(client)
     assert "seene mein dard" not in stored and "band karo" not in stored
 
@@ -299,3 +303,21 @@ def test_the_phrase_files_still_hold_the_safety_lines():
     assert phrase(REF, "en", "call_warning").endswith("call 108.")
     assert phrase(REF, "hi", "call_warning") and phrase(REF, "hi", "alert_warning")
     assert agree_setup and WARNING_MESSAGE and STOP_MESSAGE
+
+
+HEART_URGENT = [
+    "my heart is aching", "my heart is paining", "heart pain", "dil mein dard", "dil ghabra raha hai", "छाती में दर्द",
+    "सीने में दर्द", "दिल में दर्द", "दिल घबरा रहा है", "I am short of breath", "saans lene mein takleef", "I fell down",
+    "main gir gaya", "मैं गिर गई", "I fainted", "बेहोश हो गया",
+]
+NOT_URGENT = ["knee pain", "my head aches", "ghutne mein dard", "सिर में दर्द", "dabba gir gaya", "डब्बा गिर गया टूट गया", "back pain"]
+
+
+@pytest.mark.parametrize("text", HEART_URGENT)
+def test_heart_breath_fall_phrases_are_urgent(text):
+    assert find_warning(text, REF) is not None
+
+
+@pytest.mark.parametrize("text", NOT_URGENT)
+def test_generic_aches_and_a_dropped_box_are_not_urgent(text):
+    assert find_warning(text, REF) is None

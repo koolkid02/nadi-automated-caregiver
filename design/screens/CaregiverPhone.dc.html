@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nadi caregiver phone (simulated)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F4EF;font-family:Inter,system-ui,sans-serif;color:#1C1B19}
+.row{display:flex;gap:24px;flex-wrap:wrap;padding:24px;align-items:flex-start}
+.note{width:390px;font-size:13px;line-height:1.5;color:#3D3B37}
+.screen{width:390px;height:844px;border-radius:44px;border:10px solid #111;box-sizing:border-box;overflow:hidden;position:relative;color:#fff;display:flex;flex-direction:column}
+.idle{background:linear-gradient(170deg,#2B2A27 0%,#1C1B19 100%)}
+.urgent{background:#7A1A12}
+.connected{background:#0A3A31}
+h1,h2{font-family:Manrope,sans-serif;margin:0}
+.btn{min-height:56px;border-radius:999px;border:0;font:600 16px Inter;color:#fff}
+.sim{margin:0;padding:8px 16px;text-align:center;font-size:14px;font-weight:600;background:#FFFAEB;color:#93370D;border-bottom:1px solid #F5D9A8}
+</style>
+</head>
+<body>
+<!--
+  SPEC: /caregiver-phone, the CAREGIVER's SIMULATED phone for the emergency redirect. Tokens: design/tokens.md
+  (urgent #B42318 / deep #7A1A12, teal #0A3A31, min tap target 44px; the two call buttons are 56px).
+  English and Hindi only. The language is patients.language (the only language field that exists); every string comes from
+  data/emergency_phrases_{en,hi}.json through GET /api/caregiver-phone/state (`words`), so the page holds no copy of its own.
+  Honesty: a banner at the top says "Simulated phone. No real call is placed." and the Connected screen says
+  "Simulated connection. No real audio." Nothing here claims a real call, a real bridge or a real SMS.
+  Data contracts (no new fields): emergency {id, status alerting|connected|acknowledged|unreached|resolved, round},
+  call {id, state ringing|answered, contact_name, ring_seconds_left, answered_at}, patient_nickname (patient_profile.nickname,
+  else patients.name), quote (alerts.quote, the patient's own words as the alert already keeps them), quote_en (alerts.quote_en),
+  words{}. The patient's words are shown, never stored by the emergency tables.
+  Layout: centered 390px frame (bezel, radius 44, 10px) on desktop; edge to edge below 500px. DOM is built with el() and
+  textContent only (every string from the server is untrusted). A ringtone (phone_audio.js startRing) plays while ringing.
+-->
+<p class="sim">Simulated phone. No real call is placed.</p>
+<div class="row">
+
+<!-- 1. IDLE -->
+<div>
+<p class="note"><b>1 Idle.</b> Dark lock screen. Large clock (IST, app clock), under it one line "No emergency right now."
+(cg_idle). Small footer "Nadi - Caregiver phone (simulated)". The page listens to /api/events (emergency.*, caregiver.*) and
+re-reads GET /api/caregiver-phone/state; it also polls every 3 s as a fallback.</p>
+<div class="screen idle">
+ <div style="padding:64px 24px 12px;text-align:center"><div style="font-size:16px;opacity:.9">Fri, 12 Dec</div>
+  <div style="font:700 76px Manrope;letter-spacing:-2px;line-height:1.05">8:30</div></div>
+ <p style="text-align:center;opacity:.8;margin-top:24px;font-size:15px">No emergency right now.</p>
+ <p style="margin-top:auto;text-align:center;font-size:12px;opacity:.8;padding:12px">Nadi - Caregiver phone (simulated)</p>
+</div>
+</div>
+
+<!-- 2. RINGING -->
+<div>
+<p class="note"><b>2 Full-screen ring.</b> Deep-red screen, buzzing avatar "N". Kicker "Nadi: URGENT" (cg_urgent). Big line
+"{nickname} said:" (cg_said) and under it the patient's own words in quotes, as the alert keeps them (quote; with an English line
+under it when the quote is Hindi and quote_en exists). Small line "Ringing {contact}" (cg_calling_as) and the seconds left of the
+60 s ring. Two round buttons: Decline (red, X) and Accept (green, phone). Ringtone plays until answered or declined.
+Decline: POST /api/caregiver-phone/calls/{id}/decline, Nadi rings the next contact. Accept: POST .../answer.</p>
+<div class="screen urgent">
+ <div style="padding:56px 20px 24px;text-align:center;flex:1;display:flex;flex-direction:column;align-items:center">
+  <p style="margin:0;font-size:15px;opacity:.9;letter-spacing:.5px">Nadi: URGENT</p>
+  <div style="margin-top:24px;width:96px;height:96px;border-radius:50%;background:#B42318;display:grid;place-items:center;font:700 44px Manrope">N</div>
+  <h1 style="font-size:26px;margin-top:22px;line-height:1.25">Amma said:</h1>
+  <p style="font-size:22px;margin:10px 0 0;line-height:1.35">"I have a little chest pain"</p>
+  <p style="font-size:13px;opacity:.8;margin-top:14px">Ringing Priya - 52 s left</p>
+  <div style="margin-top:auto;display:flex;gap:88px"><div style="text-align:center"><button class="btn" style="width:72px;height:72px;background:#B42318">X</button><div style="font-size:14px;margin-top:8px">Decline</div></div>
+  <div style="text-align:center"><button class="btn" style="width:72px;height:72px;background:#1E8E3E">Tel</button><div style="font-size:14px;margin-top:8px">Accept</div></div></div>
+ </div>
+</div>
+</div>
+
+<!-- 3. CONNECTED -->
+<div>
+<p class="note"><b>3 Connected.</b> Teal screen. Title "Connected" (cg_connected), a running timer mm:ss since answered_at,
+the line "Connected to {nickname} (simulated)". The patient's words card (same quote as the ring). Amber banner
+"Simulated connection. No real audio." (cg_sim_banner). Buttons, 56px, full width, stacked: "I'm with her" (primary, green):
+POST /api/emergency/{id}/acknowledge, which stops the follow-up calls; "Call 108" (red): a plain tel:108 link, no API;
+"I can't reach her" (outline): keeps the call open, hides itself and shows the note "Please call 108 now if it is serious."
+(cg_cant_note) with the Call 108 link kept in view. A small "End call" (cg_hang_up) button ends the simulated call
+(POST .../hangup); the emergency stays open until someone taps "I'm with her" or marks the alert handled. After "I'm with her": the line "Noted. Nadi has stopped the follow-up
+calls." (cg_ack_done) and the page returns to Idle after 6 s.</p>
+<div class="screen connected">
+ <div style="padding:56px 20px 20px;flex:1;display:flex;flex-direction:column;gap:12px">
+  <h2 style="font-size:30px">Connected</h2><div style="opacity:.85;font-size:15px">00:42 - Connected to Amma (simulated)</div>
+  <div style="background:rgba(255,255,255,.14);border-radius:16px;padding:12px 14px;font-size:17px">"I have a little chest pain"</div>
+  <div style="background:#FFFAEB;color:#93370D;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600">Simulated connection. No real audio.</div>
+  <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px">
+   <button class="btn" style="background:#1E8E3E">I'm with her</button>
+   <button class="btn" style="background:#B42318">Call 108</button>
+   <button class="btn" style="background:transparent;border:2px solid #fff">I can't reach her</button></div>
+ </div>
+</div>
+</div>
+
+<!-- 4. STATES -->
+<div>
+<p class="note"><b>4 Other states.</b> Declined or timed out ring: the screen returns to Idle (Nadi has already moved to the next
+contact on the server). Emergency acknowledged elsewhere (the alert was marked handled, or another contact tapped "I'm with her"):
+the ring and the Connected screens close with "That call has ended." (cg_ended). The same page plays every contact in turn: the
+small "Ringing {contact}" line says which contact's phone this is. Hindi: the same layout with the Hindi lines; names and the
+patient's quote stay as spoken. Reduced motion: no buzz animation.</p>
+</div>
+
+</div>
+</body>
+</html>

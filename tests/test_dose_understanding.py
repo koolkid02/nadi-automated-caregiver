@@ -135,7 +135,7 @@ def test_a_model_taken_never_returns_an_outcome_and_a_second_one_points_out_the_
     first = dose.advance(meds, "taken_check", sc, REF)
     assert first.outcome is None and first.conv.step == "meds" and first.conv.unclear == 1
     assert [line.phrase_id for line in first.say] == ["dose_confirm_taken"]
-    assert first.say[0].text == "Just to check: have you taken them? Please say yes, or tap Taken."
+    assert first.say[0].text == "Just to be sure: have you taken them? You can say yes, or tap Taken."
     second = dose.advance(first.conv, "taken_check", sc, REF)
     assert second.outcome is None and [line.phrase_id for line in second.say] == ["dose_confirm_taken", "dose_tap_hint"]
     assert dose.advance(second.conv, "taken", sc, REF).outcome == "taken"  # only the real taken ends it
@@ -154,7 +154,7 @@ def test_the_model_is_asked_once_for_an_unclear_reply_at_each_of_the_two_questio
     meds = tap(client, call_id, first, "eaten")
     again = spoke(client, call_id, meds)
     assert len(model.texts) == 2 and phrases(again) == ["dose_ask_again"]
-    assert model.texts[1].startswith("Question: Have you taken your medicines? Please say taken, or not yet.. Reply: ")
+    assert model.texts[1].startswith("Question: Have you taken your medicines? You can say taken, or not yet.. Reply: ")
     assert [s["properties"]["meaning"]["enum"][0] for s in model.schemas] == ["eaten", "taken"]
 
 
@@ -280,7 +280,7 @@ def test_a_model_taken_is_never_recorded_and_only_a_deterministic_yes_records_th
     client, model, call_id, meds = at_meds(rx_open, ODD, "haan", llm=Model({"meaning": "taken"}))
     check = spoke(client, call_id, meds)
     assert check["ended"] is False and phrases(check) == ["dose_confirm_taken"] and ids(check) == ["taken", "not_yet"]
-    assert said(check) == "Just to check: have you taken them? Please say yes, or tap Taken."
+    assert said(check) == "Just to be sure: have you taken them? You can say yes, or tap Taken."
     assert slot(client)["status"] == "calling"
     assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] is None
     last = patient_rows(client, call_id)[-1]

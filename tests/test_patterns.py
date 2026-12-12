@@ -85,8 +85,10 @@ def test_half_tablets_per_slot(text):
 
 
 def test_separators_and_aliases():
-    for text in ("1–0–1", "1/0/1", "1 0 1", "morning and night", "Morning And Night"):
+    for text in ("1–0–1", "1/0/1", "1 0 1"):
         assert parse_pattern(text, SH).slots == (("breakfast", 1.0), ("dinner", 1.0)), text
+    for text in ("morning and night", "Morning And Night"):
+        assert parse_pattern(text, SH).code == "BD", text
     for text in ("o.d.", "OD", "once daily"):
         assert parse_pattern(text, SH).code == "OD", text
     for text in ("t.i.d.", "TID", "tid", "tds"):

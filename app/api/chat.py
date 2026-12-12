@@ -22,6 +22,7 @@ import json
 import logging
 import sqlite3
 import uuid
+from dataclasses import replace
 from datetime import datetime, timezone
 from time import perf_counter
 from typing import Any
@@ -39,6 +40,7 @@ from app.api.rx_upload import TYPED_LINE
 from app.calls.dose import find_warning
 from app.calls.orchestrator import end_call, expire_ringing
 from app.calls import small_talk
+from app import emergency
 from app.calls.safety import raise_warning, raise_warning_once
 from app.calls.setup import (
     SETUP_KIND,
@@ -59,6 +61,7 @@ from app.calls.setup import (
 )
 from app.calls.turns import Say, TurnOut
 from app.db.connection import connect
+from app import debug_trace
 from app.clock import format_ist
 from app.db.repo import calls_stopped, get_patient, recent_alerts
 from app.providers.base import ProviderUnavailable
@@ -401,7 +404,7 @@ def chat_view(
     call_info = call
 
     if row["status"] == "confirmed":
-        agreed = setup is not None and setup["state"].outcome == "agreed"
+        agreed = (setup is not None and setup["state"].outcome == "agreed") or session.saved_by_caregiver
         if not agreed:
             return _empty(request, conn)
         stage = "agreed"
@@ -445,7 +448,10 @@ def chat_view(
             phrase_id = "chat_agreed" if row["photo_deleted_at"] is not None else "chat_agreed_pending"
             if session.source == "typed":
                 phrase_id = "chat_agreed_typed"  # there was never a photo, so the line says nothing about one
-            messages.append(_msg(f"{rx_id}:{phrase_id}", line(phrase_id, lang, ctx, patient=name).text, lang))
+            if session.saved_by_caregiver:
+                messages.append(_msg(f"{rx_id}:saved", line("chat_saved_by_caregiver", lang, ctx).text, lang))  # nobody said yes
+            else:
+                messages.append(_msg(f"{rx_id}:{phrase_id}", line(phrase_id, lang, ctx, patient=name).text, lang))
         if stage == "stopped":
             messages.append(_msg(f"{rx_id}:stopped", line("chat_calls_stopped_asked", lang, ctx, patient=name).text, lang))
         if stage in ("not_now", "no_answer") and setup is not None:
@@ -472,6 +478,7 @@ def chat_view(
         "quick_replies": quick,
         "call": call_info,
         "plan_message": plan_text,
+        "meals": {meal: ctx.meals.get(meal) or SCREEN_DEFAULT_MEALS[meal] for meal in MEALS},
         "medicines": [] if stage == "agreed" else _panel(session, ctx),
         "edit_medicine_id": session.awaiting.medicine_id if stage == "doubts" and session.awaiting.kind == "edit" else None,
     }
@@ -631,9 +638,9 @@ class TypedIn(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TYPED_CHARS)
 
 
-@router.post("/api/chat/typed")
-async def chat_typed(body: TypedIn, request: Request) -> dict[str, Any]:
-    """The sender types the medicines, one per line, instead of sending a photo (D-02, SETUP-01).
+def typed_prescription(request: Request, text: str, mode: str) -> tuple[str, Session, RxTurn, Ctx]:
+    """Create a prescription from typed medicines, one per line (D-02, SETUP-01). `mode` is "chat" (the patient's chat) or
+    "readback" (the caregiver setup, which reads every medicine back). Returns (id, session, first turn, ctx).
 
     Every line goes through the same typed-edit checks as a Phase 2 typed correction (app.rx.typed, machine.typed_medicine):
     the values are the sender's own, a name that is near, a sound-alike or not on the list is still asked, and a missing
@@ -652,19 +659,21 @@ async def chat_typed(body: TypedIn, request: Request) -> dict[str, Any]:
         lang = patient["language"]
         # A message with no medicine in it is never read as one ("Hi" is not a medicine): warning words first (108 line
         # and a caregiver alert), then the fixed small-talk reply, both as the 422 sentence the chat shows.
-        if find_warning(body.text, ctx.ref) is not None:
+        if find_warning(text, ctx.ref) is not None:
             warned = raise_warning_once(conn, ctx.ref, patient, ctx.now)
+            warned += emergency.start(conn, patient, ctx.now, call_id=None, source="chat", alert_events=warned, quote=text, quote_lang=lang)
             conn.commit()
-            reply = phrase(ctx.ref, lang, "call_warning")
+            lead = emergency.warning_line(conn, patient, lang)
+            reply = lead.text if lead is not None else phrase(ctx.ref, lang, "call_warning")
         else:
-            spoken = small_talk.route_text(body.text, ctx)
+            spoken = small_talk.route_text(text, ctx)
             reply = None if spoken == small_talk.MEDICINES else small_talk.reply(spoken, lang, patient["name"], ctx.ref)
         if reply is not None:
             for event_type, data in warned:
                 state.bus.publish(event_type, data)
             raise HTTPException(status_code=422, detail=reply)
         medicines = []
-        for chunk in split_medicines(body.text, ctx):
+        for chunk in split_medicines(text, ctx):
             fields = parse_medicine(chunk, ctx)
             if "brand" not in fields:
                 continue
@@ -685,9 +694,9 @@ async def chat_typed(body: TypedIn, request: Request) -> dict[str, Any]:
             provenance_line=TYPED_LINE,
             cards=[],
             ctx=ctx,
-            mode="chat",
+            mode=mode,
         )
-        session, turn = start(session.model_copy(update={"medicines": medicines, "call_doubts": _from_app(request)}), ctx)
+        session, turn = start(session.model_copy(update={"medicines": medicines, "call_doubts": _from_app(request) and mode == "chat"}), ctx)
         now_iso = ctx.now.isoformat()
         store.create_prescription(
             conn,
@@ -704,6 +713,13 @@ async def chat_typed(body: TypedIn, request: Request) -> dict[str, Any]:
     finally:
         conn.close()
     state.bus.publish("setup.changed", {"prescription_id": rx_id})
+    return rx_id, session, turn, ctx
+
+
+@router.post("/api/chat/typed")
+async def chat_typed(body: TypedIn, request: Request) -> dict[str, Any]:
+    """The sender types the medicines instead of sending a photo (see typed_prescription)."""
+    _, _, turn, _ = typed_prescription(request, body.text, "chat")
     return await _after_turn(request, turn, echo=body.text.strip())
 
 
@@ -784,6 +800,67 @@ async def chat_call(rx_id: str, request: Request) -> dict[str, Any]:
     _require_chat(request, rx_id)
     call = await place_setup_call(request, rx_id)
     return _chat_response(request, rx_id, call=call)
+
+
+SCREEN_DEFAULT_MEALS = {"breakfast": "08:00", "lunch": "13:30", "dinner": "20:30", "bedtime": "22:00"}
+
+
+class SaveScheduleIn(BaseModel):
+    """The four meal times of the caregiver's one screen, "HH:MM" each."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    breakfast: str = Field(pattern=r"^\d{2}:\d{2}$")
+    lunch: str = Field(pattern=r"^\d{2}:\d{2}$")
+    dinner: str = Field(pattern=r"^\d{2}:\d{2}$")
+    bedtime: str = Field(pattern=r"^\d{2}:\d{2}$")
+
+
+def _minutes_of(hhmm: str) -> int | None:
+    hours, minutes = int(hhmm[:2]), int(hhmm[3:])
+    return hours * 60 + minutes if hours < 24 and minutes < 60 else None
+
+
+@router.post("/api/chat/{rx_id}/save-schedule")
+async def chat_save_schedule(rx_id: str, body: SaveScheduleIn, request: Request) -> dict[str, Any]:
+    """Save the schedule with the caregiver's meal times and no patient call. The setup call stays an optional extra."""
+    rx_id = rx._check(rx_id)
+    _require_chat(request, rx_id)
+    _no_call_in_progress(request, rx_id)
+    meals = {meal: getattr(body, meal) for meal in MEALS}
+    stamps = [_minutes_of(meals[meal]) for meal in MEALS]
+    if None in stamps or any(a >= b for a, b in zip(stamps, stamps[1:])):
+        raise HTTPException(status_code=422, detail="Meal times must be real times, in order from breakfast to bedtime")
+    state = request.app.state
+    now_iso = state.clock.now().isoformat(timespec="microseconds")
+    conn = _open(request)
+    try:
+        patient = rx._patient(conn)
+        session = store.load_session(conn, rx_id)
+        ctx = rx.build_ctx(request, patient)
+        try:
+            rows = finalise_rows(session, replace(ctx, meals={**ctx.meals, **meals}))
+            marked = session.model_copy(update={"saved_by_caregiver": True})
+            if not store.save_session(conn, rx_id, marked, session.version, now_iso):
+                raise HTTPException(status_code=409, detail=rx.STALE_MESSAGE)
+            store.finalise(conn, rx_id, rows, now_iso)
+        except (FinaliseError, store.RxStoreError) as exc:
+            conn.rollback()
+            raise HTTPException(status_code=409, detail=BAD_STATE) from exc
+        conn.execute(
+            "UPDATE patients SET breakfast = ?, lunch = ?, dinner = ?, bedtime = ?, updated_at = ? WHERE id = 1",
+            (*(meals[meal] for meal in MEALS), now_iso),
+        )
+        conn.commit()
+        try:
+            store.delete_photo(conn, state.settings, rx_id, now_iso)
+        except OSError as exc:
+            log.warning("photo copy not deleted after the schedule save: %s", type(exc).__name__)
+    finally:
+        conn.close()
+    state.bus.publish("schedule.changed", {"prescription_id": rx_id})
+    state.bus.publish("setup.changed", {"prescription_id": rx_id})
+    return _chat_response(request, rx_id)
 
 
 @router.get("/api/chat/state")
@@ -1040,6 +1117,7 @@ async def _setup_voice(call_id: int, request: Request, timing: dict[str, float])
             unavailable = True  # no speech-to-text without a key: say so, never invent a transcript
         else:
             heard = transcript.text.strip()
+            debug_trace.trace("setup_voice", call_id=call_id, lang=language, transcript=heard)
     except (SarvamError, ProviderUnavailable) as exc:
         log.warning("setup voice not transcribed status=%s", getattr(exc, "status", type(exc).__name__))
     finally:
@@ -1063,9 +1141,11 @@ async def _setup_voice(call_id: int, request: Request, timing: dict[str, float])
             # more. The setup state and its version do not change (D-04, SAFE-01).
             now_iso = state.clock.now().isoformat(timespec="microseconds")
             turn = current_turn(old, session, ctx)
-            turn = turn.model_copy(update={"say": [line("call_warning", old.lang, ctx), *turn.say]})
+            lead = emergency.warning_line(conn, patient, old.lang)  # the calm line that alerts the caregiver, or None
+            turn = turn.model_copy(update={"say": [lead or line("call_warning", old.lang, ctx), *turn.say]})
             _call_turn_rows(conn, call_id, turn.say, "warning", None, now_iso, "stt")
             events = raise_warning(conn, ctx.ref, patient, now_iso)
+            events += emergency.start(conn, patient, state.clock.now(), call_id=call_id, source="setup_call", alert_events=events, quote=heard, quote_lang=old.lang)
             conn.commit()
             for event_type, data in events:
                 state.bus.publish(event_type, data)
@@ -1091,8 +1171,10 @@ async def _setup_voice(call_id: int, request: Request, timing: dict[str, float])
             # Warning and a stop phrase in one reply: the 108 line first, then the Not now ending (D-04, then D-P6).
             # The alert is written in the same transaction as the end of the call, which commits it.
             now_iso = state.clock.now().isoformat(timespec="microseconds")
-            turn = turn.model_copy(update={"say": [line("call_warning", old.lang, ctx), *turn.say]})
+            lead = emergency.warning_line(conn, patient, old.lang)
+            turn = turn.model_copy(update={"say": [lead or line("call_warning", old.lang, ctx), *turn.say]})
             events = raise_warning(conn, ctx.ref, patient, now_iso)
+            events += emergency.start(conn, patient, state.clock.now(), call_id=call_id, source="setup_call", alert_events=events, quote=heard, quote_lang=old.lang)
         out = _apply_setup_step(
             request, conn, call_id, old, new, turn, expected_version, (_meaning_label(old, new, doubt_answered), "stt", None),
             session, ctx, patient, answered,

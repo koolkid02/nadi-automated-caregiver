@@ -16,6 +16,19 @@ const SILENT_WAV =
 let audioEl = null;
 let generation = 0; // a newer speak() call cancels the one still running
 let abortCurrent = null;
+let muted = false; // the simulated phone's Mute: Nadi's voice is silent, the captions still show
+let loud = true; // full volume; the simulated phone's Speaker button switches it to the normal call volume
+const NORMAL_VOLUME = 0.6;
+
+// Mute and Speaker for the phone page. Applies to the line playing now and to every later one.
+export function setPlayback({ mute = muted, speaker = loud } = {}) {
+  muted = Boolean(mute);
+  loud = Boolean(speaker);
+  if (audioEl) {
+    audioEl.muted = muted;
+    audioEl.volume = loud ? 1 : NORMAL_VOLUME;
+  }
+}
 
 function node(tag, className, text) {
   const n = document.createElement(tag);
@@ -93,6 +106,8 @@ function playUrl(url) {
       el.pause();
       done();
     };
+    el.muted = muted;
+    el.volume = loud ? 1 : NORMAL_VOLUME;
     el.src = url;
     const p = el.play();
     if (p && p.catch) p.catch((err) => done(err));
@@ -104,6 +119,7 @@ function speakWithBrowserVoice(say, voice) {
     const u = new SpeechSynthesisUtterance(say.text);
     u.voice = voice;
     u.lang = voice.lang || SPEECH_LANG[say.lang] || say.lang;
+    u.volume = muted ? 0 : loud ? 1 : NORMAL_VOLUME;
     const timer = setTimeout(resolve, MAX_PLAY_MS);
     const finish = () => {
       clearTimeout(timer);

@@ -1,0 +1,354 @@
+{
+  "_meta": {
+    "review": "author-written, not native-reviewed; token-run phrases read by app/calls/events.py from what the patient says on a dose call. Hindi is written in Latin script and Devanagari. gloss is the English line shown to the caregiver next to a Hindi quote.",
+    "feeling_labels": "moved to data/symptoms.json (app/symptoms.py), the one symptom glossary"
+  },
+  "intents": {
+    "urgent_symptom": {
+      "gloss": "Patient reported a warning symptom (chest pain, trouble breathing, a fall or fainting)",
+      "en": [
+        "chest pain",
+        "pain in my chest",
+        "pain in the chest",
+        "my chest hurts",
+        "cannot breathe",
+        "can't breathe",
+        "cant breathe",
+        "short of breath",
+        "breathless",
+        "i fell",
+        "i have fallen",
+        "fell down",
+        "fainted",
+        "i feel faint"
+      ],
+      "hi": [
+        "seene mein dard",
+        "seene me dard",
+        "chhati mein dard",
+        "chaati mein dard",
+        "saans nahi",
+        "saans nahi aa rahi",
+        "saans phool rahi",
+        "saans lene mein dikkat",
+        "gir gaya",
+        "gir gayi",
+        "gir padi",
+        "behosh",
+        "सीने में दर्द",
+        "छाती में दर्द",
+        "सांस नहीं",
+        "साँस नहीं",
+        "गिर गया",
+        "गिर गई",
+        "बेहोश",
+        "dil mein dard",
+        "dil me dard",
+        "dil ghabra raha",
+        "dil ghabra raha hai",
+        "दिल में दर्द",
+        "दिल घबरा रहा है"
+      ]
+    },
+    "order_request": {
+      "gloss": "Patient says the medicine has run out and asks for more",
+      "en": [
+        "medicine is finished",
+        "medicines are finished",
+        "tablets are finished",
+        "medicine is over",
+        "i have run out",
+        "ran out of medicine",
+        "need more medicine",
+        "need to order",
+        "please order",
+        "want to order",
+        "get me more",
+        "medicines are running out",
+        "medicine is running out",
+        "medicines are finishing",
+        "medicine is finishing",
+        "tablets are finishing",
+        "tablets are running out",
+        "medicines are almost finished",
+        "need to order medicines",
+        "need to order medicine",
+        "need to order my medicines",
+        "running out of medicine",
+        "running out of medicines",
+        "running out of tablets"
+      ],
+      "hi": [
+        "dawai khatam ho gayi",
+        "dawai khatam",
+        "dawa khatam ho gayi",
+        "goli khatam ho gayi",
+        "dawai mangwani hai",
+        "dawai mangwa do",
+        "mangwani hai",
+        "mangwa do",
+        "dawai chahiye",
+        "दवाई खत्म हो गई",
+        "दवा खत्म हो गई",
+        "दवाई खत्म",
+        "मंगवानी है",
+        "मंगवा दो",
+        "dawaiyan khatam ho rahi hain",
+        "dawai khatam ho rahi hai",
+        "dawaiyan khatam ho rahe hain",
+        "medicines khatam ho rahe hain",
+        "medicine khatam ho rahi hai",
+        "medicines khatam ho rahi hain",
+        "goliyan khatam ho rahi hain",
+        "दवाइयाँ खत्म हो रही हैं",
+        "दवाइयां खत्म हो रही हैं",
+        "दवाई खत्म हो रही है",
+        "दवा खत्म हो रही है",
+        "गोलियाँ खत्म हो रही हैं",
+        "दवाई मंगवानी है"
+      ]
+    },
+    "refill_damaged": {
+      "gloss": "Patient says the medicine was damaged or lost and asks for more",
+      "en": [
+        "medicine box fell and broke",
+        "the medicine box fell and broke",
+        "box fell and broke",
+        "medicine box fell",
+        "medicine box broke",
+        "medicine box is broken",
+        "i lost my tablets",
+        "i lost my medicine",
+        "i lost my medicines",
+        "i lost my pills",
+        "lost my tablets",
+        "lost my medicines",
+        "tablets are lost",
+        "tablets fell",
+        "spilled my tablets",
+        "spilled my medicine",
+        "tablets are damaged",
+        "medicines are damaged"
+      ],
+      "hi": [
+        "dabba gir gaya toot gaya",
+        "dabba gir gaya",
+        "dabba toot gaya",
+        "dibba gir gaya",
+        "dibba toot gaya",
+        "goliyan kho gayi",
+        "goliyan gir gayi",
+        "goli kho gayi",
+        "dawai kho gayi",
+        "dawai gir gayi",
+        "dawaiyan kho gayi",
+        "meri dawai kho gayi",
+        "डब्बा गिर गया टूट गया",
+        "डब्बा गिर गया",
+        "डब्बा टूट गया",
+        "डिब्बा गिर गया",
+        "डिब्बा टूट गया",
+        "गोलियाँ खो गई",
+        "गोलियां खो गईं",
+        "गोलियाँ गिर गईं",
+        "दवाई खो गई",
+        "दवाई गिर गई",
+        "दवा खो गई"
+      ]
+    },
+    "skipped_meal": {
+      "gloss": "Patient says they skipped a meal",
+      "en": [
+        "did not eat",
+        "didn't eat",
+        "have not eaten",
+        "haven't eaten",
+        "i skipped",
+        "skipped lunch",
+        "skipped dinner",
+        "skipped breakfast",
+        "not hungry",
+        "no food today"
+      ],
+      "hi": [
+        "khana nahi khaya",
+        "aaj khana nahi khaya",
+        "khana nahi kiya",
+        "bhookh nahi hai",
+        "bhook nahi hai",
+        "kuch nahi khaya",
+        "nashta nahi kiya",
+        "खाना नहीं खाया",
+        "आज खाना नहीं खाया",
+        "भूख नहीं है",
+        "कुछ नहीं खाया"
+      ]
+    },
+    "missed_dose": {
+      "gloss": "Patient says they did not take the medicine",
+      "en": [
+        "did not take",
+        "didn't take",
+        "have not taken",
+        "haven't taken",
+        "forgot to take",
+        "i forgot my medicine",
+        "missed my medicine",
+        "missed my dose"
+      ],
+      "hi": [
+        "dawai nahi li",
+        "dawa nahi li",
+        "goli nahi li",
+        "dawai nahi khayi",
+        "dawai bhool gaya",
+        "dawai bhool gayi",
+        "दवाई नहीं ली",
+        "दवा नहीं ली",
+        "गोली नहीं ली",
+        "दवाई भूल गया",
+        "दवाई भूल गई"
+      ]
+    },
+    "took_dose": {
+      "gloss": "Patient says they took the medicine",
+      "en": [
+        "i took my medicine",
+        "i took the medicine",
+        "i took the tablet",
+        "i have taken my medicine",
+        "took my tablets",
+        "took my pills",
+        "took it"
+      ],
+      "hi": [
+        "dawai le li",
+        "dawai li",
+        "dawa le li",
+        "goli le li",
+        "maine dawai le li",
+        "dawai kha li",
+        "दवाई ले ली",
+        "दवा ले ली",
+        "गोली ले ली",
+        "मैंने दवाई ले ली",
+        "दवाई खा ली"
+      ]
+    },
+    "ate": {
+      "gloss": "Patient says they ate",
+      "en": [
+        "i ate",
+        "i have eaten",
+        "i had lunch",
+        "i had dinner",
+        "i had breakfast",
+        "had my lunch",
+        "had my dinner",
+        "had my breakfast",
+        "finished my meal"
+      ],
+      "hi": [
+        "khana kha liya",
+        "khana khaya",
+        "nashta kar liya",
+        "nashta kiya",
+        "khana kha li",
+        "खाना खा लिया",
+        "खाना खाया",
+        "नाश्ता कर लिया",
+        "नाश्ता किया"
+      ]
+    },
+    "walked": {
+      "gloss": "Patient says they went for a walk",
+      "en": [
+        "i went for a walk",
+        "went for a walk",
+        "i walked",
+        "took a walk",
+        "morning walk",
+        "evening walk"
+      ],
+      "hi": [
+        "tahalne gaya",
+        "tahalne gayi",
+        "sair ko gaya",
+        "sair ko gayi",
+        "walk kar li",
+        "walk par gaya",
+        "टहलने गया",
+        "टहलने गई",
+        "सैर पर गया",
+        "सैर पर गई"
+      ]
+    },
+    "drank": {
+      "gloss": "Patient says they drank water",
+      "en": [
+        "i drank water",
+        "drank water",
+        "had some water",
+        "drinking water",
+        "had water"
+      ],
+      "hi": [
+        "paani piya",
+        "pani piya",
+        "paani pi liya",
+        "pani pi liya",
+        "पानी पिया",
+        "पानी पी लिया"
+      ]
+    },
+    "feeling_good": {
+      "gloss": "Patient says they feel fine",
+      "en": [
+        "i feel fine",
+        "i am fine",
+        "i am good",
+        "feeling good",
+        "feeling better",
+        "feeling fine",
+        "i feel good",
+        "i feel better"
+      ],
+      "hi": [
+        "main theek hoon",
+        "theek hoon",
+        "achha lag raha hai",
+        "accha lag raha hai",
+        "tabiyat theek hai",
+        "मैं ठीक हूं",
+        "ठीक हूं",
+        "अच्छा लग रहा है",
+        "तबीयत ठीक है"
+      ]
+    },
+    "feeling_bad": {
+      "gloss": "Patient says they do not feel well",
+      "en": [
+        "i feel weak",
+        "feeling weak",
+        "feeling tired",
+        "i am tired",
+        "not feeling well",
+        "i feel unwell",
+        "i feel sick",
+        "feeling dizzy"
+      ],
+      "hi": [
+        "kamzori lag rahi hai",
+        "thakan lag rahi hai",
+        "tabiyat theek nahi hai",
+        "tabiyat kharab hai",
+        "chakkar aa raha hai",
+        "कमजोरी लग रही है",
+        "थकान लग रही है",
+        "तबीयत ठीक नहीं है",
+        "तबीयत खराब है",
+        "चक्कर आ रहा है"
+      ]
+    }
+  }
+}

@@ -22,7 +22,8 @@ import app.api as api_package
 from app.calls.bus import EventBus
 from app.calls.orchestrator import tick
 from app.clock import Clock
-from app.config import Settings
+from app.config import Settings, has_sarvam_key
+from app.demo_seed import seed_demo
 from app.db.connection import connect, init_db
 from app.providers.registry import build_providers, log_providers
 from app.refdata.loader import get_reference_data
@@ -30,6 +31,16 @@ from app.rx import store as rx_store
 from app.security import HostOriginGuard
 
 log = logging.getLogger("nadi")
+
+
+class RevalidatingStaticFiles(StaticFiles):
+    """Static files the browser must revalidate on every load, so a changed script is never served from an old cache."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
 
 _WEB = Path(__file__).resolve().parent / "web"
 
@@ -88,6 +99,20 @@ def run_janitor(app: FastAPI, settings: Settings) -> None:
         log.exception("prescription janitor failed")
 
 
+def run_demo_seed(app: FastAPI, settings: Settings) -> None:
+    """Demo mode only (no Sarvam key, NADI_SEED_DEMO not "0"): fill the demo patient once. Never blocks startup."""
+    if has_sarvam_key(settings) or settings.nadi_seed_demo.strip() == "0":
+        return
+    try:
+        conn = connect(settings.db_path)
+        try:
+            seed_demo(conn, app.state.clock.now())
+        finally:
+            conn.close()
+    except Exception:
+        log.exception("demo seed failed")
+
+
 def sweep_photos(app: FastAPI, settings: Settings) -> None:
     """Delete the photo copies of stale or finished prescriptions and any orphan file. Never raises."""
     try:
@@ -128,6 +153,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.ref = get_reference_data(settings.nadi_data_dir)  # fails fast on bad data
         app.state.clock = Clock(db_path=settings.db_path)  # offset survives a restart
         run_janitor(app, settings)  # after init_db: failed reads, stale confirmations, orphan photo copies
+        run_demo_seed(app, settings)  # demo mode only; after init_db so the tables exist
         app.state.rx_swept_at = app.state.clock.now()  # the startup janitor was the first sweep
         app.state.bus = EventBus()
         app.state.providers = build_providers(settings, app.state.bus)  # the only live-vs-demo switch
@@ -153,7 +179,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.scheduler = None
     include_api_routers(app)
     app.add_middleware(HostOriginGuard, allowed_hosts=settings.allowed_hosts)
-    app.mount("/static", StaticFiles(directory=_WEB), name="static")
+    app.mount("/static", RevalidatingStaticFiles(directory=_WEB), name="static")
     return app
 
 

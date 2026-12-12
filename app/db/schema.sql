@@ -83,7 +83,16 @@ CREATE TABLE IF NOT EXISTS prescriptions (
     extraction_error TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    confirmed_at TEXT
+    confirmed_at TEXT,
+    doctor TEXT
+);
+
+-- Questions the family wants to ask the doctor; they show on the visit summary.
+CREATE TABLE IF NOT EXISTS family_questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL
 );
 
 -- One row per confirmed medicine. slots_json is [[meal, count], ...] (empty for SOS and unsupported:
@@ -113,7 +122,11 @@ CREATE TABLE IF NOT EXISTS medicines (
     provenance_kind TEXT NOT NULL CHECK (provenance_kind IN ('recorded', 'hand_written', 'live')),
     original_json TEXT,
     active INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    stock_left REAL,
+    daily_qty REAL,
+    source_rx_id TEXT,
+    confirmed_by_voice INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS ix_medicines_active ON medicines (patient_id, active);
 
@@ -137,12 +150,25 @@ CREATE INDEX IF NOT EXISTS ix_setup_calls_prescription ON setup_calls (prescript
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     patient_id INTEGER NOT NULL,
-    kind TEXT NOT NULL,
-    message TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT '',            -- legacy kind (warning, stop_calls, missed_doses, setup_refused), kept for old readers
+    message TEXT NOT NULL DEFAULT '',         -- legacy copy of body
     created_at TEXT NOT NULL,
-    acknowledged_at TEXT
+    acknowledged_at TEXT,                     -- legacy, stamped whenever status leaves 'open'
+    type TEXT NOT NULL DEFAULT 'urgent',      -- urgent|missed_meal|missed_dose|refill|refill_request|pattern|profile_flag
+    severity TEXT NOT NULL DEFAULT 'warning', -- urgent|warning|info
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    quote TEXT,
+    quote_lang TEXT,
+    quote_en TEXT,
+    dedup_key TEXT,
+    count INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'open',      -- open|handled|approved|skipped
+    title_hi TEXT,                            -- Hindi copy of title/body for the alerts the family reads in Hindi (profile_flag)
+    body_hi TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_alerts_patient_created ON alerts (patient_id, created_at);
+CREATE INDEX IF NOT EXISTS ix_alerts_dedup ON alerts (patient_id, dedup_key, status);
 
 -- Dose slots (plan 03-01). One row per ring group per day: the adherence record. group_key is "{meal day}|{meal}|{phase}|
 -- {ring instant, UTC iso}", so INSERT OR IGNORE on it lets only one tick own a ring group. items_json snapshots what was
@@ -164,3 +190,138 @@ CREATE TABLE IF NOT EXISTS dose_slots (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_dose_slots_status ON dose_slots (status, recall_at);
+
+-- Phase 5 tables (task 1 creates them; writers arrive in task 2).
+CREATE TABLE IF NOT EXISTS dose_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    medicine_id INTEGER,
+    scheduled_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    call_id INTEGER
+);
+CREATE INDEX IF NOT EXISTS ix_dose_events_sched ON dose_events (scheduled_at);
+
+CREATE TABLE IF NOT EXISTS activity_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,            -- meal|walk|water|feeling
+    value TEXT,
+    said_quote TEXT,
+    call_id INTEGER,
+    at TEXT NOT NULL,
+    label TEXT,                    -- symptom label of a feeling (knee_pain, tired_morning, chest_pain, ...); NULL otherwise
+    quote_en TEXT                  -- English translation stored with said_quote
+);
+CREATE INDEX IF NOT EXISTS ix_activity_events_at ON activity_events (patient_id, at);
+
+CREATE TABLE IF NOT EXISTS call_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL,
+    call_id INTEGER,
+    intent TEXT,
+    quote TEXT,
+    at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_call_events_at ON call_events (patient_id, at);
+
+CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL,
+    medicine_id INTEGER,
+    qty REAL,
+    mode TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    partner TEXT NOT NULL DEFAULT 'DEMO',
+    amount TEXT,
+    alert_id INTEGER,
+    created_at TEXT NOT NULL
+);
+
+-- The caregiver setup profile (the 4-step setup). One row per table for the single patient (id = 1), linked to patients.
+-- patients keeps the name, phone, language, meal times and consent; these add the rest. New tables need no migration.
+CREATE TABLE IF NOT EXISTS patient_profile (
+    patient_id INTEGER PRIMARY KEY CHECK (patient_id = 1) REFERENCES patients(id) ON DELETE CASCADE,
+    nickname TEXT NOT NULL DEFAULT '',
+    phone_type TEXT NOT NULL DEFAULT 'basic' CHECK (phone_type IN ('basic', 'smartphone')),
+    call_windows_json TEXT NOT NULL DEFAULT '[]',
+    quiet_from TEXT NOT NULL DEFAULT '22:00',
+    quiet_to TEXT NOT NULL DEFAULT '07:00',
+    quiet_enabled INTEGER NOT NULL DEFAULT 0,
+    allergies_json TEXT NOT NULL DEFAULT '[]',
+    conditions_json TEXT NOT NULL DEFAULT '[]',
+    diet_json TEXT NOT NULL DEFAULT '[]',
+    doctor_name TEXT NOT NULL DEFAULT '',
+    doctor_phone TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS patient_contacts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_patient_contacts ON patient_contacts (patient_id, position);
+
+CREATE TABLE IF NOT EXISTS patient_settings (
+    patient_id INTEGER PRIMARY KEY CHECK (patient_id = 1) REFERENCES patients(id) ON DELETE CASCADE,
+    reminders INTEGER NOT NULL DEFAULT 1,
+    meals INTEGER NOT NULL DEFAULT 1,
+    walk_water INTEGER NOT NULL DEFAULT 1,
+    feeling INTEGER NOT NULL DEFAULT 1,
+    missed_dose_retry INTEGER NOT NULL DEFAULT 1,
+    urgent_words INTEGER NOT NULL DEFAULT 1,
+    order_mode TEXT NOT NULL DEFAULT 'ask' CHECK (order_mode IN ('ask', 'budget')),
+    budget INTEGER,
+    pharmacy TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
+
+-- What Nadi asked on a dose call today (a proactive check-in question), so it is never asked twice, restarts included.
+CREATE TABLE IF NOT EXISTS checkin_asked (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day TEXT NOT NULL,             -- IST date
+    kind TEXT NOT NULL,            -- feeling|walk|water
+    call_id INTEGER NOT NULL,
+    asked_at TEXT NOT NULL,
+    UNIQUE (day, kind)
+);
+
+-- The emergency redirect (app/emergency, SIMULATED telephony). One row per emergency; the patient's words are NOT stored here:
+-- the caregiver phone reads them from the urgent alert (alerts.quote), which is where they already live. A new table needs no
+-- migration on an existing volume (CREATE IF NOT EXISTS).
+CREATE TABLE IF NOT EXISTS emergency_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER NOT NULL DEFAULT 1,
+    call_id INTEGER,                          -- the call (or NULL for chat/ask/demo) that triggered it
+    alert_id INTEGER,                         -- the urgent alert card (quote lives there)
+    source TEXT NOT NULL DEFAULT 'dose_call', -- dose_call|test_call|setup_call|chat|ask|demo
+    status TEXT NOT NULL DEFAULT 'alerting' CHECK (status IN ('alerting', 'connected', 'acknowledged', 'unreached', 'resolved')),
+    round INTEGER NOT NULL DEFAULT 1,         -- ladder rounds started so far (1 = the first, +1 per follow-up)
+    followups_done INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT NOT NULL,
+    next_followup_at TEXT,                    -- NULL once acknowledged, resolved or all follow-ups are placed
+    connected_at TEXT,
+    acknowledged_at TEXT,
+    acknowledged_by TEXT,                     -- caregiver|alert
+    unreached_at TEXT,
+    unreached_noted INTEGER NOT NULL DEFAULT 0,
+    resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_emergency_status ON emergency_events (status);
+
+CREATE TABLE IF NOT EXISTS caregiver_calls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    emergency_id INTEGER NOT NULL REFERENCES emergency_events(id) ON DELETE CASCADE,
+    contact_name TEXT NOT NULL,
+    contact_phone TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT 'caregiver' CHECK (role IN ('caregiver', 'contact')),
+    position INTEGER NOT NULL DEFAULT 0,      -- index in the setup step 1 contact list
+    round INTEGER NOT NULL DEFAULT 1,
+    state TEXT NOT NULL DEFAULT 'ringing' CHECK (state IN ('ringing', 'answered', 'declined', 'no_answer', 'ended')),
+    created_at TEXT NOT NULL,
+    answered_at TEXT,
+    ended_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_caregiver_calls_em ON caregiver_calls (emergency_id, state);

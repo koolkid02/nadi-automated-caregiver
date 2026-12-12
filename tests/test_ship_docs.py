@@ -24,12 +24,15 @@ EXPECTED_VARIABLES = {
     "APP_BIND",
     "NADI_ENABLE_PROBE",
     "NADI_DEBUG_VOICE",
+    "NADI_DEBUG_TRACE",
     "ALLOWED_HOSTS",
     "LOG_LEVEL",
     "WEB_CONCURRENCY",
     "NADI_DATA_DIR",
     "NADI_RUNTIME_DIR",
     "NADI_SCHEDULER_ENABLED",
+    "NADI_SEED_DEMO",
+    "NADI_OCR_ENGINE",
 }
 
 PINNED_LIMITS = [
@@ -124,7 +127,7 @@ def _claim_rows() -> list[list[str]]:
 # -- variables ---------------------------------------------------------------------------------------------
 
 
-def test_the_variable_set_is_exactly_the_eleven_the_app_and_compose_read():
+def test_the_variable_set_is_exactly_the_fourteen_the_app_and_compose_read():
     found = {name.upper() for name in Settings.model_fields} | _compose_variables()
     assert found == EXPECTED_VARIABLES, found ^ EXPECTED_VARIABLES
 

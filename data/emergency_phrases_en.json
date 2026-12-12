@@ -1,0 +1,38 @@
+{
+  "_meta": {
+    "purpose": "Fixed lines of the emergency redirect (app/emergency). Nothing here is written by a model. No line names an illness or gives treatment advice. The 108 line stays in every patient line that tells her what Nadi is doing.",
+    "review": "author-written, not native-reviewed"
+  },
+  "phrases": {
+    "alerting": "I'm alerting {caregiver} right now. Please stay where you are. If it feels serious, please call 108.",
+    "connecting": "I'm connecting you to {caregiver} now.",
+    "unreached": "I couldn't reach your family. Please call 108 now.",
+    "followup": "This is Nadi. Are you feeling okay? Has someone reached you?",
+    "reached": "{caregiver} has reached you.",
+    "strip_contacting": "Nadi is contacting {caregiver} (simulated)",
+    "strip_connected": "Connected to {caregiver} (simulated)",
+    "strip_unreached": "Could not reach your family. Please call 108 now.",
+    "strip_reached": "{caregiver} is with you.",
+    "alert_unreached_title": "Could not reach family",
+    "alert_unreached_body": "Nadi tried every family contact about {patient}'s urgent symptom and nobody answered. Please check on them now, and call 108 if needed.",
+    "cg_title": "Caregiver phone (simulated)",
+    "cg_sim_note": "Simulated phone. No real call is placed.",
+    "cg_idle": "No emergency right now.",
+    "cg_urgent": "Nadi: URGENT",
+    "cg_said": "{nickname} said:",
+    "cg_calling_as": "Ringing {name}",
+    "cg_accept": "Accept",
+    "cg_decline": "Decline",
+    "cg_connected": "Connected",
+    "cg_connected_to": "Connected to {nickname} (simulated)",
+    "cg_sim_banner": "Simulated connection. No real audio.",
+    "cg_with_her": "I'm with her",
+    "cg_call108": "Call 108",
+    "cg_cant_reach": "I can't reach her",
+    "cg_ack_done": "Noted. Nadi has stopped the follow-up calls.",
+    "cg_cant_note": "Please call 108 now if it is serious.",
+    "cg_hang_up": "End call",
+    "cg_open_alert": "Open the alert",
+    "cg_ended": "That call has ended."
+  }
+}

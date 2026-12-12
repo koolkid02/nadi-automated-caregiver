@@ -121,17 +121,24 @@ def _events(rest: list[str], lexicon: dict[str, Any], saadhe: frozenset[str]) ->
     return merged
 
 
-def parse_meal_time(text: str, meal: str, lexicon: dict[str, Any]) -> str | None:
+def _no(why: list[str] | None, reason: str) -> None:
+    """None, after noting why (only when the caller passed a list: the debug trace asks, nothing else does)."""
+    if why is not None:
+        why.append(reason)
+    return None
+
+
+def parse_meal_time(text: str, meal: str, lexicon: dict[str, Any], why: list[str] | None = None) -> str | None:
     """The "HH:MM" the answer means for this meal, or None (nothing, more than one, outside the window, not a time)."""
     windows = MEAL_WINDOWS.get(meal)
     clock = lexicon.get("clock") if isinstance(lexicon, dict) else None
     if windows is None or not isinstance(clock, dict) or not isinstance(text, str):
-        return None
+        return _no(why, "no_window_or_lexicon_or_text")
     tokens = _tokens(text)
     if not tokens:
-        return None
+        return _no(why, "no_words")
     if set(tokens) & {t for word in lexicon.get("negation", ()) for t in _tokens(word)}:
-        return None  # "not 8", "nahi": a rejection is not a time
+        return _no(why, "negation_word")  # "not 8", "nahi": a rejection is not a time
 
     used = [False] * len(tokens)
     found: dict[str, list[tuple[int, int]]] = {}
@@ -144,9 +151,9 @@ def parse_meal_time(text: str, meal: str, lexicon: dict[str, Any]) -> str | None
             if end - start == 1:
                 halves.append({"hour": hour, "minute": 30, "start": start, "end": end, "said": True})
             else:
-                return None  # "one and a half": not read
+                return _no(why, "fractional_hour_not_read")  # "one and a half": not read
     if any(_find(tokens, used, _phrases(half.get("0.5", [])))):
-        return None  # "half", "aadha" on its own is not a time
+        return _no(why, "bare_half")  # "half", "aadha" on its own is not a time
 
     rest = ["_" if used[i] else token for i, token in enumerate(tokens)]
     saadhe = frozenset(t for word in lexicon.get("saadhe", ()) for t in _tokens(word))
@@ -157,7 +164,7 @@ def parse_meal_time(text: str, meal: str, lexicon: dict[str, Any]) -> str | None
         for _start, end in found[key]:
             target = next((event for event in events if event["start"] == end), None)
             if target is None or target["hour"] is None or target["minute"] != 0 or target.get("said"):
-                return None
+                return _no(why, "prefix_word_without_plain_hour")
             hour = target["hour"]
             if key == "sava" or key == "quarter_past":
                 target["minute"] = 15
@@ -167,12 +174,12 @@ def parse_meal_time(text: str, meal: str, lexicon: dict[str, Any]) -> str | None
                 target["hour"], target["minute"] = (hour - 1 if hour > 1 else 12), 45
             target["said"] = True
     if len(events) != 1 or events[0]["hour"] is None:
-        return None
+        return _no(why, "not_exactly_one_time")
     event = events[0]
 
     parts = {key for key in _PARTS if found[key]}
     if len(parts) > 1:
-        return None  # "subah ya shaam"
+        return _no(why, "two_parts_of_day")  # "subah ya shaam"
     part = next(iter(parts), None)
 
     marked = (
@@ -188,9 +195,9 @@ def parse_meal_time(text: str, meal: str, lexicon: dict[str, Any]) -> str | None
         for index, token in enumerate(rest):
             inside = event["start"] <= index < event["end"]
             if not inside and token != "_" and token not in allowed:
-                return None
+                return _no(why, "extra_words_around_bare_number")
 
     chosen = [m for m in _candidates(event["hour"], event["minute"], part) if _in_window(m, windows)]
     if len(chosen) != 1:
-        return None
+        return _no(why, "time_outside_meal_window_or_ambiguous")
     return f"{chosen[0] // 60:02d}:{chosen[0] % 60:02d}"

@@ -105,7 +105,7 @@ export function mountPatientApp() {
 
   const photoInput = node("input");
   photoInput.type = "file";
-  photoInput.accept = "image/*";
+  photoInput.accept = "image/*,application/pdf";
   photoInput.setAttribute("capture", "environment");
   photoInput.hidden = true;
   photoInput.setAttribute("aria-label", "Prescription photo");

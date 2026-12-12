@@ -14,6 +14,8 @@ const CHANGE_STAGES = ["doubts", "ready", "not_now", "no_answer"];
 const REFRESH_EVENTS = ["setup.changed", "call.ended", "schedule.changed"];
 const UPLOAD_URL = "/api/chat/upload";
 const POLL_MS = 2500; // the photo is read in the background: ask every 2-3 s (D-10)
+const SAVE_STAGES = ["ready", "not_now", "no_answer"];
+const MEAL_LABELS = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["bedtime", "Bedtime"]];
 const WORKING_LABEL = "Reading your prescription…";
 
 function node(tag, className, text) {
@@ -46,13 +48,15 @@ export function mountChat(el) {
   // A photo of the prescription: the file input is hidden, the button opens the camera or the gallery.
   const photoInput = node("input");
   photoInput.type = "file";
-  photoInput.accept = "image/*";
+  photoInput.accept = "image/*,application/pdf";
   photoInput.setAttribute("capture", "environment");
   photoInput.hidden = true;
   photoInput.setAttribute("aria-label", "Prescription photo");
   const reading = node("p", "chat-reading", "");
   reading.hidden = true;
   reading.setAttribute("aria-live", "polite");
+  const schedule = node("form", "chat-times");
+  schedule.hidden = true;
   const replies = node("div", "chat-actions");
   const notice = node("p", "notice");
   notice.hidden = true;
@@ -69,7 +73,7 @@ export function mountChat(el) {
   const changeRow = node("div", "chat-actions");
   const panel = node("div", "chat-change");
   panel.hidden = true;
-  card.append(thread, reading, samplesRow, photoInput, replies, compose, changeRow, panel, notice);
+  card.append(thread, reading, samplesRow, photoInput, schedule, replies, compose, changeRow, panel, notice);
   el.append(card);
 
   let current = null; // the last chat response drawn
@@ -318,6 +322,46 @@ export function mountChat(el) {
     }
   }
 
+  // One screen once the medicines are confirmed: the four meal times and one Save schedule button. No patient call needed;
+  // the setup call stays as the secondary "Call now" button. Rebuilt only when the chat version changes, so typing is kept.
+  let scheduleKey = "";
+  function drawSchedule(chat) {
+    const show = SAVE_STAGES.includes(chat.stage) && Boolean(chat.meals);
+    schedule.hidden = !show;
+    const key = show ? [chat.prescription_id, chat.version, chat.stage].join("|") : "";
+    if (key === scheduleKey) return;
+    scheduleKey = key;
+    schedule.textContent = "";
+    if (!show) return;
+    schedule.append(node("p", "caption", "Meal times"));
+    const inputs = {};
+    for (const [meal, label] of MEAL_LABELS) {
+      const row = node("div", "field");
+      const id = "chat-time-" + meal;
+      const lab = node("label", "", label);
+      lab.htmlFor = id;
+      const input = node("input");
+      input.type = "time";
+      input.id = id;
+      input.name = meal;
+      input.step = 60;
+      input.required = true;
+      input.value = chat.meals[meal] || "";
+      inputs[meal] = input;
+      row.append(lab, input);
+      schedule.append(row);
+    }
+    const save = node("button", "btn btn--primary", "Save schedule");
+    save.type = "submit";
+    schedule.append(save);
+    schedule.onsubmit = (event) => {
+      event.preventDefault();
+      const times = {};
+      for (const [meal] of MEAL_LABELS) times[meal] = inputs[meal].value;
+      send("/api/chat/" + chat.prescription_id + "/save-schedule", times);
+    };
+  }
+
   function draw(chat) {
     if (current && chat.prescription_id !== current.prescription_id) newThread();
     for (const message of chat.messages) {
@@ -326,10 +370,11 @@ export function mountChat(el) {
       thread.append(bubble(message));
     }
     current = chat;
+    drawSchedule(chat);
     replies.textContent = "";
     for (const reply of chat.quick_replies) {
       replies.append(
-        button(reply.label, "btn--primary", () => {
+        button(reply.label, reply.kind === "call" ? "btn--ghost" : "btn--primary", () => {
           if (reply.kind === "call") send("/api/chat/" + chat.prescription_id + "/call");
           else if (reply.kind === "retake") photoInput.click();
           else if (reply.kind === "type") box.focus();

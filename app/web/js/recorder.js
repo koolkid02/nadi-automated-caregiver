@@ -8,6 +8,7 @@ const LADDER = [
   { mimeType: "audio/mp4", ext: "m4a" },
 ];
 const TICK_MS = 250;
+export const SPEECH_THRESHOLD = 0.012; // the quietest level that counts as speech (the noise floor can raise it)
 export const MIN_CLIP_MS = 300; // a shorter clip is never uploaded: Saaras answers it with a 400
 const POLL_MS = 50;
 
@@ -54,12 +55,12 @@ function stopTracks(stream) {
 // onTick(remainingMs) is called every 250 ms; the recording stops itself at maxMs.
 // endpoint (optional, hands-free): { silenceMs = 700, noSpeechMs = 7000, onSpeechEnd, onNoSpeech } watches the
 // microphone level with an AnalyserNode: onSpeechEnd fires once after speech and silenceMs of quiet, onNoSpeech once
-// when no speech began within noSpeechMs. If the analyser cannot be made the recording just runs up to maxMs.
+// when no speech began within noSpeechMs. Optional: onLevel(rms) every 50 ms and onSpeechStart() once, for a live meter. If the analyser cannot be made the recording just runs up to maxMs.
 export async function startRecording({ maxMs = 15000, onTick, endpoint } = {}) {
   const picked = pickMimeType();
   if (!picked) throw new Error("This browser cannot record audio in webm, ogg or mp4.");
   const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true },
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
   // From here on the microphone is open: any failure before the recorder is running must
   // release it, or the browser's recording indicator stays on (review WR-07).
@@ -160,8 +161,8 @@ export async function startRecording({ maxMs = 15000, onTick, endpoint } = {}) {
 }
 
 // Polls the microphone level every 50 ms. The noise floor is the median level of the first 300 ms; speech is a level
-// of at least max(0.015, 3 x floor) for 150 ms in total; after speech, silenceMs below the threshold ends it.
-function watchLevel(stream, { silenceMs = 700, noSpeechMs = 7000, onSpeechEnd, onNoSpeech }) {
+// of at least max(SPEECH_THRESHOLD, 3 x floor) for 150 ms in total; after speech, silenceMs below the threshold ends it.
+function watchLevel(stream, { silenceMs = 700, noSpeechMs = 7000, onSpeechEnd, onNoSpeech, onLevel, onSpeechStart }) {
   try {
     const Context = window.AudioContext || window.webkitAudioContext;
     const context = new Context();
@@ -186,15 +187,18 @@ function watchLevel(stream, { silenceMs = 700, noSpeechMs = 7000, onSpeechEnd, o
       for (const v of samples) sum += v * v;
       const rms = Math.sqrt(sum / samples.length);
       const elapsed = performance.now() - startedAt;
+      if (onLevel) onLevel(rms);
       if (threshold === null) {
         floorLevels.push(rms);
-        if (elapsed >= 300) threshold = Math.max(0.015, 3 * median(floorLevels));
+        if (elapsed >= 300) threshold = Math.max(SPEECH_THRESHOLD, 3 * median(floorLevels));
         return;
       }
       if (!spoke) {
         if (rms >= threshold) loudMs += POLL_MS;
-        if (loudMs >= 150) spoke = true;
-        else if (elapsed >= noSpeechMs) {
+        if (loudMs >= 150) {
+          spoke = true;
+          if (onSpeechStart) onSpeechStart();
+        } else if (elapsed >= noSpeechMs) {
           done = true;
           if (onNoSpeech) onNoSpeech();
         }

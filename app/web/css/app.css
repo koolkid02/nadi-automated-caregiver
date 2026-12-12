@@ -332,7 +332,7 @@ button, input, select {
 .table th, .table td { padding: 8px 12px; text-align: left; border: 1px solid var(--line); }
 .table th { background: var(--accent-soft); }
 
-/* ---------- Profile form (01-01) ---------- */
+/* ---------- Form fields (shared with confirm.js) ---------- */
 
 form { display: flex; flex-direction: column; gap: 12px; }
 
@@ -350,18 +350,6 @@ form { display: flex; flex-direction: column; gap: 12px; }
 
 .field-error { min-height: 0; color: var(--danger); font-size: 0.95rem; }
 .field-error:empty { display: none; }
-
-.consent-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-height: 48px;
-  padding: 10px 12px;
-  border: 2px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.consent-row input { flex: 0 0 auto; width: 28px; height: 28px; min-height: 28px; margin-top: 2px; }
 
 .status { min-height: 1.5em; color: var(--muted); font-weight: 600; }
 
@@ -521,3 +509,8 @@ form { display: flex; flex-direction: column; gap: 12px; }
 .alert-row .btn { justify-self: start; min-height: 44px; }
 .alert--warning { border-left-color: var(--danger); background: #FCE9E7; }
 .alert--acknowledged { color: var(--muted); background: transparent; }
+
+/* Caregiver meal-times screen: four tappable time inputs and one Save schedule button. */
+.chat-times { margin-top: 12px; }
+.chat-times .field input { min-height: 44px; }
+.chat-times .btn { min-height: 48px; }

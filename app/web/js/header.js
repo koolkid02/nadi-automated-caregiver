@@ -23,7 +23,7 @@ async function loadCapabilities() {
 }
 
 function activePath(pathname) {
-  return pathname === "/caregiver" ? "/setup" : pathname;
+  return pathname === "/caregiver" ? "/dashboard" : pathname;
 }
 
 function el(tag, className, text) {

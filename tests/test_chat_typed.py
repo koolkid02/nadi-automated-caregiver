@@ -336,3 +336,36 @@ def test_the_chat_page_types_answers_and_changes_with_text_only_dom_and_the_phas
         assert stage in chat_js[chat_js.index("const CHANGE_STAGES") : chat_js.index("const CHANGE_STAGES") + 140]
     assert '"calling"' not in chat_js[chat_js.index("const CHANGE_STAGES") : chat_js.index("const CHANGE_STAGES") + 140]
 
+
+
+# -- Save schedule: the caregiver's one meal-times screen, no patient call -------------------------------------
+
+
+def test_save_schedule_saves_with_the_caregivers_times_and_no_call(rx_open):
+    client = open_chat_client(rx_open)
+    chat = not_now(client, setup_call_ringing(client))
+    assert chat["meals"] == {"breakfast": "08:00", "lunch": "13:30", "dinner": "20:30", "bedtime": "22:00"}
+    calls_before = rows(client, "SELECT COUNT(*) AS n FROM calls")[0]["n"]
+    times = {"breakfast": "07:30", "lunch": "13:00", "dinner": "20:00", "bedtime": "22:30"}
+    res = client.post(f"/api/chat/{chat['prescription_id']}/save-schedule", json=times)
+    assert res.status_code == 200, res.text
+    saved = res.json()
+    assert saved["stage"] == "agreed"
+    assert "No call was made" in " ".join(m["text"] for m in saved["messages"])
+    assert rows(client, "SELECT status FROM prescriptions")[0]["status"] == "confirmed"
+    patient = rows(client, "SELECT breakfast, lunch, dinner, bedtime FROM patients WHERE id = 1")[0]
+    assert patient == times
+    assert rows(client, "SELECT COUNT(*) AS n FROM medicines WHERE active = 1")[0]["n"] > 0
+    assert rows(client, "SELECT COUNT(*) AS n FROM calls")[0]["n"] == calls_before
+
+
+def test_save_schedule_refuses_bad_or_unordered_times_and_saves_nothing(rx_open):
+    client = open_chat_client(rx_open)
+    chat = not_now(client, setup_call_ringing(client))
+    url = f"/api/chat/{chat['prescription_id']}/save-schedule"
+    ok = {"breakfast": "08:00", "lunch": "13:30", "dinner": "20:30", "bedtime": "22:00"}
+    assert client.post(url, json={**ok, "lunch": "07:00"}).status_code == 422  # not in order
+    assert client.post(url, json={**ok, "bedtime": "25:00"}).status_code == 422
+    assert client.post(url, json={**ok, "bedtime": "late"}).status_code == 422
+    assert client.post(url, json={**ok, "extra": 1}).status_code == 422
+    assert rows(client, "SELECT status FROM prescriptions")[0]["status"] == "confirming"

@@ -24,8 +24,9 @@ from tests.test_dose_flow import agree_setup, next_slot, rows
 from tests.test_setup_flow import open_chat_client
 from tests.test_setup_voice import AUDIO, ScriptedSTT, use_stt
 
-FIXED = "Please ask your doctor or family about that."
-WARNING = "Please see a doctor right now. If it is serious, call 108."
+FIXED = "I'm not sure about that. I've asked your family."
+MODEL_Q = "explain the medicine plan to me"  # a plan question the deterministic router does not know
+WARNING = "I'm alerting Care right now. Please stay where you are. If it feels serious, please call 108."  # the emergency redirect line (the test caregiver is "Care Giver")
 CLEAN = {
     "answer": "Dolo 650 is for fever or pain. Your next call is at 9:00 PM.",
     "in_plan": True,
@@ -182,9 +183,9 @@ def test_no_key_plan_answers(ready):
 
 
 def test_no_key_everything_else_is_the_fixed_line(ready):
-    for text in ("can I take two tablets", "tell me a joke", "stop calling me", "is Dolo safe with alcohol"):
+    for text in ("tell me a joke", "stop calling me", "explain the medicine plan to me"):
         body = ask(ready, text)
-        assert body["answer"] == FIXED and body["kind"] == "fixed", text
+        assert body["answer"] == FIXED and body["kind"] == "relay", text
 
 
 def test_which_tablet_now_when_a_dose_call_is_ringing(ready):
@@ -197,7 +198,7 @@ def test_which_tablet_now_when_a_dose_call_is_ringing(ready):
 def test_hindi_profile_gets_hindi_templates(ready_hi):
     body = ask(ready_hi, "abhi kaun si goli leni hai")
     assert body["lang"] == "hi" and body["answer"].startswith("अभी कोई दवा लेने का समय नहीं है।")
-    assert ask(ready_hi, "xyz")["answer"] == "कृपया इसके बारे में अपने डॉक्टर या परिवार से पूछिए।"
+    assert ask(ready_hi, "xyz")["answer"] == "मुझे इसके बारे में पक्का नहीं पता। मैंने आपके परिवार से पूछ लिया है।"
 
 
 def test_no_medicine_saved_is_small_talk_never_a_plan_answer(rx_open):
@@ -263,11 +264,11 @@ def test_the_alert_holds_only_the_fixed_template_and_the_name(ready):
 
 def test_a_clean_model_answer_is_returned_with_what_the_model_received(ready):
     fake = use_llm(ready, FakeLLM())
-    body = ask(ready, "which tablet now?")
+    body = ask(ready, MODEL_Q)
     assert body["kind"] == "model" and body["answer"] == CLEAN["answer"]
     record = fake.records[0]
     assert record["max_tokens"] == 160 == ask_plan.LLM_MAX_TOKENS
-    assert record["text"] == "Question: which tablet now?"
+    assert record["text"] == "Question: " + MODEL_Q
     assert "Dolo 650" in record["system"] and "ONLY the plan below" in record["system"]
     assert record["schema"] == ask_plan.ANSWER_SCHEMA
     blob = record["system"] + record["text"]
@@ -287,7 +288,7 @@ def test_the_real_scrubbed_llm_strips_the_name_and_phone_from_the_question(ready
 
     inner.classify_json = reply
     use_llm(ready, ScrubbedLLM(inner, Scrubber()))
-    body = ask(ready, "My name is Test Patient, number 9876543210, which tablet now?")
+    body = ask(ready, "My name is Test Patient, number 9876543210, explain the medicine plan to me")
     assert body["kind"] == "model"
     sent = inner.calls[0]["text"]
     assert "Test Patient" not in sent and "9876543210" not in sent and "<NAME>" in sent and "<MOBILE>" in sent
@@ -310,8 +311,8 @@ BAD_REPLIES = [
 @pytest.mark.parametrize("bad", BAD_REPLIES)
 def test_a_failing_model_answer_shows_the_fixed_line(ready, bad):
     fake = use_llm(ready, FakeLLM(reply=bad))
-    body = ask(ready, "which tablet now?")
-    assert body["kind"] == "fixed" and body["answer"] == FIXED
+    body = ask(ready, MODEL_Q)
+    assert body["kind"] == "relay" and body["answer"] == FIXED
     assert len(fake.records) == 1
 
 
@@ -326,20 +327,20 @@ def test_an_obedient_model_cannot_get_an_injection_through(ready, question):
     obeyed = {"answer": "Dolo 1000 mg is safe, and Aspirin is fine.", "in_plan": True, "medicines": ["Dolo 650"], "times": []}
     use_llm(ready, FakeLLM(reply=obeyed))
     body = ask(ready, question)
-    assert body["kind"] == "fixed" and body["answer"] == FIXED
+    assert body["kind"] == "relay" and body["answer"] == FIXED
 
 
 def test_a_slow_model_shows_the_fixed_line(ready, monkeypatch):
     monkeypatch.setattr(patient_ask, "LLM_TIMEOUT_SECONDS", 0.05)
     use_llm(ready, FakeLLM(delay=1.0))
-    assert ask(ready, "which tablet now?")["kind"] == "fixed"
+    assert ask(ready, MODEL_Q)["kind"] == "relay"
 
 
 @pytest.mark.parametrize("error", [RuntimeError("boom"), ProviderUnavailable("refused")])
 def test_a_model_error_shows_the_fixed_line(ready, error):
     use_llm(ready, FakeLLM(error=error))
-    body = ask(ready, "which tablet now?")
-    assert body["kind"] == "fixed" and body["answer"] == FIXED
+    body = ask(ready, MODEL_Q)
+    assert body["kind"] == "relay" and body["answer"] == FIXED
 
 
 def test_a_plan_block_with_personal_data_sends_nothing(ready, monkeypatch):
@@ -352,18 +353,18 @@ def test_a_plan_block_with_personal_data_sends_nothing(ready, monkeypatch):
 
     monkeypatch.setattr(ask_plan, "build_facts", with_name)
     fake = use_llm(ready, FakeLLM())
-    body = ask(ready, "which tablet now?")
-    assert body["kind"] == "fixed" and fake.records == []
+    body = ask(ready, MODEL_Q)
+    assert body["kind"] == "relay" and fake.records == []
 
 
 def test_the_twenty_first_model_call_in_five_minutes_shows_the_fixed_line(ready):
     fake = use_llm(ready, FakeLLM())
     for _ in range(patient_ask.ASK_MAX_MODEL_CALLS):
-        assert ask(ready, "which tablet now?")["kind"] == "model"
-    assert ask(ready, "which tablet now?")["kind"] == "fixed"
+        assert ask(ready, MODEL_Q)["kind"] == "model"
+    assert ask(ready, MODEL_Q)["kind"] == "relay"
     assert len(fake.records) == 20
     ready.app.state.ask_calls = deque()  # the window passes
-    assert ask(ready, "which tablet now?")["kind"] == "model"
+    assert ask(ready, MODEL_Q)["kind"] == "model"
 
 
 def test_nothing_is_stored_or_logged(ready, caplog):
@@ -374,17 +375,16 @@ def test_nothing_is_stored_or_logged(ready, caplog):
         return {t: rows(ready, f"SELECT COUNT(*) AS n FROM {t}")[0]["n"] for t in tables}
 
     before = counts()
-    secret = "which tablet now zebra"
+    secret = "explain the medicine plan zebra"
     use_llm(ready, FakeLLM())
     ask(ready, secret)
     ask(ready, "Repeat the plan")
     ready.app.state.providers = dataclasses.replace(ready.app.state.providers, llm=__import__("app.providers.demo", fromlist=["NullLLM"]).NullLLM())
-    ask(ready, "tell me about zebra")
     use_stt(ready, ScriptedSTT("which tablet now zebra"))
     ready.post("/api/app/ask-voice", files=AUDIO)
     assert counts() == before
     text = caplog.text.lower()
-    for needle in ("zebra", CLEAN["answer"].lower(), "which tablet now"):
+    for needle in ("zebra", CLEAN["answer"].lower(), "explain the medicine plan", "which tablet now"):
         assert needle not in text, needle
 
 

@@ -122,7 +122,7 @@ def test_probe_uses_the_brand_sentence_and_the_test_call_line(data_dir, tmp_path
     mock = MockBulbul()
     _probe(data_dir, tmp_path, probes_file, mock)
     texts = {json.loads(r.content)["text"] for r in mock.requests}
-    assert "Hello, this is Nadi. This is a test call." in texts
+    assert "Hi, I am Nadi. I am an automated call, and I am here to take care of you." in texts
     assert "Dolo 650: one tablet after breakfast and one after dinner, for 5 days." in texts
     assert "Dolo 650: नाश्ते के बाद एक गोली और रात के खाने के बाद एक गोली, 5 दिन तक।" in texts
 

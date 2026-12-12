@@ -1,0 +1,106 @@
+/* Caregiver setup (4 steps). Tokens come from caregiver.css (:root --cg-*). 390px frame, 44px minimum tap targets. */
+
+.setup-frame { min-height: 100vh; }
+.setup-header { padding: 24px 20px 12px; gap: 6px; }
+.setup-top { display: flex; justify-content: space-between; align-items: center; }
+.setup-count { font-size: 13px; color: var(--cg-text-2); }
+.setup-progress { display: flex; gap: 4px; margin: 6px 0 8px; }
+.setup-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--cg-border); }
+.setup-bar.on { background: var(--cg-teal); }
+.setup-header .cg-title { font-size: 26px; }
+.setup-header .cg-sub { font-size: 14px; line-height: 1.5; }
+
+.setup-step { display: flex; flex-direction: column; gap: 12px; }
+.setup-stack { display: flex; flex-direction: column; gap: 12px; }
+.setup-card { gap: 10px; }
+.setup-h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--cg-text); }
+.setup-label { font-size: 13px; font-weight: 600; color: var(--cg-text-body); }
+.setup-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--cg-text-2); }
+.setup-caption { margin: 0; text-align: center; font-size: 13px; color: var(--cg-text-2); }
+.setup-hear-note { margin-top: -2px; }
+.setup-row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.setup-demo { font-size: 11px; font-weight: 600; color: var(--cg-info); background: #EEF0FA; border-radius: 999px; padding: 3px 8px; }
+.setup-actions { display: flex; gap: 8px; }
+.setup-actions > * { flex: 1; }
+
+/* Fields */
+.setup-field { display: flex; flex-direction: column; gap: 6px; }
+.setup-field[hidden] { display: none; }
+.setup-input {
+  min-height: var(--cg-tap); box-sizing: border-box; width: 100%; margin: 0;
+  border: 1px solid #D9D4C7; border-radius: 10px; padding: 10px 12px;
+  font-family: inherit; font-size: 15px; background: #FFFFFF; color: var(--cg-text);
+}
+.setup-input::placeholder { color: #8A867C; }
+.setup-input:focus { outline: 2px solid var(--cg-teal); outline-offset: 1px; border-color: var(--cg-teal); }
+.setup-input[aria-invalid="true"] { border-color: var(--cg-urgent); }
+.setup-error { min-height: 0; font-size: 13px; line-height: 1.4; color: var(--cg-urgent); }
+.setup-error:empty { display: none; }
+.setup-pair, .setup-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.setup-pair > .setup-field, .setup-grid2 > .setup-field { min-width: 0; }
+
+/* Chips (single, multi and quick-pick) */
+.setup-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.setup-chipbox { display: flex; flex-direction: column; gap: 8px; }
+.setup-chip {
+  min-height: var(--cg-tap); display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 14px; border-radius: 999px; font-family: inherit; font-size: 14px;
+  background: #FFFFFF; color: var(--cg-text-body); border: 1px solid #D9D4C7; cursor: pointer;
+}
+.setup-chip.on { background: var(--cg-teal); color: #FFFFFF; border-color: var(--cg-teal); }
+.setup-chip:focus-visible { outline: 2px solid var(--cg-teal); outline-offset: 2px; }
+.setup-x { font-size: 16px; line-height: 1; opacity: 0.9; }
+.setup-entry { display: flex; gap: 8px; align-items: stretch; }
+.setup-entry .setup-input { flex: 1; min-width: 0; }
+.setup-add { flex: none; min-width: 72px; }
+.setup-hint { font-size: 13px; color: var(--cg-text-2); }
+
+/* Switches (role="switch") */
+.setup-switch-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.setup-switch-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.setup-switch-title { font-size: 15px; font-weight: 500; color: var(--cg-text); }
+.setup-switch-desc { font-size: 13px; line-height: 1.4; color: var(--cg-text-2); }
+.setup-switch {
+  flex: none; min-width: 56px; min-height: var(--cg-tap); margin: 0; padding: 0;
+  display: flex; align-items: center; justify-content: flex-end;
+  background: transparent; border: 0; cursor: pointer;
+}
+.setup-switch:focus-visible { outline: 2px solid var(--cg-teal); outline-offset: 2px; border-radius: 13px; }
+.setup-track { position: relative; width: 44px; height: 26px; border-radius: 13px; background: #D9D4C7; transition: background 0.15s; }
+.setup-track::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px;
+  background: #FFFFFF; transition: left 0.15s;
+}
+.setup-switch.on .setup-track { background: var(--cg-teal); }
+.setup-switch.on .setup-track::after { left: 21px; }
+
+/* Contacts */
+.setup-contacts { gap: 14px; }
+.setup-contact { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--cg-border); }
+.setup-contact:last-child { border-bottom: 0; padding-bottom: 0; }
+.setup-remove { align-self: flex-start; }
+
+/* Buttons */
+.setup-full { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.setup-dashed { width: 100%; background: #FFFFFF; border: 1px dashed #D9D4C7; color: var(--cg-text-body); font-weight: 500; }
+.setup-dashed:hover { background: #FFFFFF; color: var(--cg-teal); }
+.setup-primary {
+  width: 100%; min-height: 48px; background: var(--cg-teal); color: #FFFFFF; border: 0;
+  border-radius: 12px; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.setup-primary:hover { background: var(--cg-teal-dark); }
+.setup-welcome {
+  width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--cg-teal); color: #FFFFFF; border: 0; border-radius: 12px;
+  font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.setup-welcome:hover { background: var(--cg-teal-dark); }
+.setup-welcome:disabled { opacity: 0.55; cursor: default; }
+
+/* Info and errors */
+.setup-info {
+  background: #EEF0FA; border: 1px solid #D3D8F0; border-radius: 12px;
+  padding: 12px 14px; font-size: 13px; line-height: 1.5; color: var(--cg-info);
+}
+.setup-form-error { margin: 0; font-size: 14px; line-height: 1.4; color: var(--cg-urgent); }
+.setup-form-error:empty { display: none; }

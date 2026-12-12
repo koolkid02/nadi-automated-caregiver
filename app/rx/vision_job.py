@@ -30,6 +30,7 @@ from app.rx.extraction import text_of
 from app.rx.machine import new_session, start
 from app.rx.matcher import BrandMatcher
 from app.rx.model import Ctx
+from app.rx.ocr import pipeline as ocr_pipeline
 from app.samples import MedicineCard, cards_from_response
 
 HARD_TIMEOUT_SECONDS = 90
@@ -151,6 +152,7 @@ async def _run(app_state: Any, rx_id: str, budget: float) -> None:
 
     # One mark for every attempt: the time left at the start, held as a monotonic deadline so a retry only gets
     # what the first attempt did not use (the app clock may be frozen or jumped; the wait itself is real time).
+    ocr_name = (getattr(settings, "nadi_ocr_engine", "") or "").strip().lower()
     loop = asyncio.get_running_loop()
     deadline = loop.time() + remaining
     cards: list[MedicineCard] = []
@@ -164,7 +166,11 @@ async def _run(app_state: Any, rx_id: str, budget: float) -> None:
         failure: BaseException | None = None
         reason = "no_medicines"
         try:
-            response = await asyncio.wait_for(app_state.providers.vision.extract(image_bytes=photo), left)
+            if ocr_name:  # NADI_OCR_ENGINE: on-device OCR + the deterministic parser, no vision model (default: unchanged)
+                ref = getattr(app_state, "ref", None) or get_reference_data(settings.nadi_data_dir)
+                response = await asyncio.wait_for(ocr_pipeline.read_prescription(ocr_name, photo, ref), left)
+            else:
+                response = await asyncio.wait_for(app_state.providers.vision.extract(image_bytes=photo), left)
         except Exception as exc:
             failure = exc
             reason = _reason_for(exc)
@@ -191,7 +197,7 @@ async def _run(app_state: Any, rx_id: str, budget: float) -> None:
         source="upload",
         sample_id=None,
         provenance_kind="live",
-        provenance_line=PROVENANCE_LINE,
+        provenance_line=ocr_pipeline.PROVENANCE_LINE if ocr_name else PROVENANCE_LINE,
         cards=cards,
         ctx=ctx,
     )

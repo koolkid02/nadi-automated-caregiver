@@ -47,7 +47,7 @@ def test_patient_js_draws_from_the_state_route_and_uses_the_chat_routes(client):
 def test_patient_js_sends_a_camera_photo_and_polls_the_reading(client):
     js = source(client, "/static/js/patient.js")
     assert "/api/chat/upload" in js and "/extraction" in js and "POLL_MS = 2500" in js
-    assert 'accept = "image/*"' in js
+    assert 'accept = "image/*,application/pdf"' in js
     assert '"capture", "environment"' in js
     assert 'form.append("photo"' in js
     assert "Reading your prescription" in js
@@ -231,7 +231,7 @@ def test_smoke_script_has_the_patient_app_block_before_the_end(client):
 
 
 def test_patient_page_header_has_nadis_avatar_and_tagline(client):
-    html = source(client, "/")
+    html = source(client, "/app")
     assert 'class="pa-avatar"' in html and ">N</div>" in html
     assert "Your medicine helper" in html
 
@@ -272,7 +272,7 @@ def test_patient_js_has_the_composer_from_the_first_moment(client):
     assert "stage === \"agreed\" && askConfig && askConfig.enabled" in js  # only the plan chips wait for a saved plan
     assert 'current.stage === "doubts"' in js  # typed words at a doubt are the answer to it
     assert "fonts.googleapis.com" in js and "loadFont()" in js  # asked for, never waited for
-    html = source(client, "/")
+    html = source(client, "/app")
     assert "fonts.googleapis.com" not in html  # the page itself loads nothing from the network
     for prop in INJECTION:
         assert prop not in js

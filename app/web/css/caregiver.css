@@ -1,0 +1,45 @@
+/* Caregiver app shell (Alerts, Medicines, Activity, Visit prep). Tokens from design/tokens.md. */
+:root {
+  --cg-bg: #F6F4EF; --cg-card: #FFFFFF; --cg-border: #E6E2D8; --cg-radius: 16px;
+  --cg-teal: #0E6655; --cg-teal-dark: #0A4D40; --cg-teal-tint: #ECF7F3; --cg-teal-border: #B7E0D2;
+  --cg-urgent: #B42318; --cg-urgent-bg: #FEF3F2; --cg-urgent-border: #F4C7C3;
+  --cg-warn: #93370D; --cg-warn-bg: #FFFAEB; --cg-warn-border: #F5D9A8;
+  --cg-info: #3E4C9A;
+  --cg-text: #1C1B19; --cg-text-2: #5C5A55; --cg-text-body: #3D3B37;
+  --cg-tap: 44px;
+  --cg-head: Manrope, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --cg-body: Inter, "Segoe UI", system-ui, -apple-system, "Noto Sans Devanagari", sans-serif;
+}
+* { box-sizing: border-box; }
+body.cg { margin: 0; background: #ECE9E1; font-family: var(--cg-body); color: var(--cg-text); -webkit-text-size-adjust: 100%; }
+.cg a { color: var(--cg-teal); } .cg a:hover { color: var(--cg-teal-dark); }
+.cg button { font-family: inherit; cursor: pointer; }
+.cg-frame { width: 100%; max-width: 390px; min-height: 100vh; margin: 0 auto; background: var(--cg-bg); display: flex; flex-direction: column; }
+.cg-header { padding: 24px 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+.cg-brand { font-family: var(--cg-head); font-weight: 700; font-size: 18px; color: var(--cg-teal); letter-spacing: -0.2px; }
+.cg-title { margin: 0; font-family: var(--cg-head); font-weight: 700; font-size: 26px; line-height: 1.2; letter-spacing: -0.4px; }
+.cg-sub { margin: 0; font-size: 14px; color: var(--cg-text-2); }
+.cg-back { display: inline-flex; align-items: center; min-height: var(--cg-tap); font-size: 14px; text-decoration: none; }
+.cg-main { flex: 1; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.cg-h2 { margin: 4px 4px 0; font-size: 13px; font-weight: 600; color: var(--cg-text-2); text-transform: uppercase; letter-spacing: 0.6px; }
+.cg-card { background: var(--cg-card); border: 1px solid var(--cg-border); border-radius: var(--cg-radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.cg-card.urgent { background: var(--cg-urgent-bg); border-color: var(--cg-urgent-border); }
+.cg-card.warning { background: var(--cg-warn-bg); border-color: var(--cg-warn-border); }
+.cg-card.tint { background: var(--cg-teal-tint); border-color: var(--cg-teal-border); }
+.cg-stat { background: var(--cg-card); border: 1px solid var(--cg-border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.cg-row { display: flex; gap: 8px; align-items: center; } .cg-row.between { justify-content: space-between; }
+.cg-muted { font-size: 12px; color: var(--cg-text-2); }
+.cg-btn { min-height: var(--cg-tap); min-width: var(--cg-tap); padding: 0 16px; border-radius: 10px; font-size: 15px; font-weight: 600; border: 1px solid var(--cg-teal); background: var(--cg-teal); color: #fff; }
+.cg-btn:hover { background: var(--cg-teal-dark); }
+.cg-btn.secondary { background: var(--cg-card); color: var(--cg-teal); }
+.cg-btn.danger { background: var(--cg-urgent); border-color: var(--cg-urgent); }
+.cg-btn:disabled { opacity: .55; cursor: default; }
+.cg-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--cg-teal-border); background: var(--cg-teal-tint); color: var(--cg-teal); }
+.cg-badge.urgent { background: var(--cg-urgent-bg); border-color: var(--cg-urgent-border); color: var(--cg-urgent); }
+.cg-badge.warning { background: var(--cg-warn-bg); border-color: var(--cg-warn-border); color: var(--cg-warn); }
+.cg-badge.info { background: #EEF0FA; border-color: #CBD0EC; color: var(--cg-info); }
+.cg-state { text-align: center; color: var(--cg-text-2); font-size: 14px; padding: 24px 12px; }
+.cg-state.error { color: var(--cg-urgent); }
+.cg-nav { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--cg-border); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 4px 16px; }
+.cg-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: var(--cg-tap); color: var(--cg-text-2); text-decoration: none; font-size: 12px; }
+.cg-nav a[aria-current="page"] { color: var(--cg-teal); font-weight: 600; }

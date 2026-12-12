@@ -1,0 +1,5 @@
+# Optional, NOT installed by default and not in the Docker image: a second local OCR engine for the bench and for
+# NADI_OCR_ENGINE=rapidocr. Measured on python:3.11-slim: +487 MB (onnxruntime, opencv, shapely, ...) and the import also
+# needs libxcb (apt-get install libxcb1 libgl1 libglib2.0-0) -- see docs/OCR_BENCH.md for why it is not the default.
+#   pip install -r requirements-ocr-extra.txt
+rapidocr-onnxruntime==1.4.4

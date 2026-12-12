@@ -101,6 +101,8 @@ class Session(BaseModel):
     # quick-call-doubts: True for a prescription sent from the patient's own screen. Its open doubts are not asked in the
     # chat: the setup call asks them by voice. A session saved before this field existed loads as False.
     call_doubts: bool = False
+    # True when the caregiver saved the schedule from the meal-times screen, with no patient call. Loads as False when absent.
+    saved_by_caregiver: bool = False
     version: int = 0
 
 

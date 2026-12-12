@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     nadi_runtime_dir: Path = Path("data/runtime")
     nadi_enable_probe: bool = False
     nadi_scheduler_enabled: bool = True
+    # Demo seed for the caregiver screens: runs only with no Sarvam key. "0" turns it off; any other value (or empty) keeps it on.
+    nadi_seed_demo: str = "1"
+    # On-device OCR + deterministic parser for uploaded photos instead of the vision provider: "" (default, unchanged),
+    # "auto", "tesseract", "rapidocr" or "pdf_text". See docs/OCR_BENCH.md.
+    nadi_ocr_engine: str = ""
     log_level: str = "info"
     # Extra Host names the app answers to (comma-separated; "*.example.com" matches subdomains).
     # localhost and 127.0.0.1 are always allowed. Needed for a tunnel such as cloudflared.

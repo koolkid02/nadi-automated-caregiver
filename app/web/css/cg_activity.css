@@ -1,0 +1,30 @@
+/* Activity screen only. Shared tokens and shell live in caregiver.css. */
+.cg-frame .act-visit { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--cg-teal); color: #FFFFFF; border-radius: 12px; font-size: 15px; font-weight: 600; text-decoration: none; }
+.cg a.act-visit, .cg a.act-visit:hover { color: #FFFFFF; }
+.cg-frame .act-visit:hover { background: var(--cg-teal-dark); }
+
+.act-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.act-tile { padding: 12px; }
+.act-tile.missed { background: var(--cg-urgent-bg); border-color: var(--cg-urgent-border); }
+.act-tile-name { font-size: 12px; color: var(--cg-text-2); }
+.act-tile-status { font-size: 15px; font-weight: 600; color: var(--cg-text-2); }
+.act-tile-status.teal { color: var(--cg-teal); }
+.act-tile-status.urgent { color: var(--cg-urgent); }
+.act-tile-sub { font-size: 12px; color: var(--cg-text-2); }
+.cg a.act-link { display: inline-flex; align-items: center; min-height: var(--cg-tap); font-size: 12px; color: var(--cg-teal); }
+
+.act-note { margin: 0 4px; font-size: 12px; color: var(--cg-text-2); line-height: 1.5; }
+
+.act-next { gap: 4px; }
+.act-next-label { font-size: 13px; font-weight: 600; color: var(--cg-teal); }
+.act-next-time { font-size: 17px; font-weight: 600; color: var(--cg-text); }
+
+.act-checkin { gap: 8px; }
+.act-checkin-head { font-size: 13px; }
+.act-checkin-title { font-weight: 600; color: var(--cg-teal); }
+.act-checkin-title.urgent { color: var(--cg-urgent); }
+.act-checkin-time { color: var(--cg-text-2); }
+.act-line { margin: 0; font-size: 14px; line-height: 1.5; color: var(--cg-text-body); }
+.act-line.patient { color: var(--cg-text); }
+.act-who { color: var(--cg-text-2); margin-right: 4px; }
+.act-empty { margin: 0 4px; font-size: 14px; color: var(--cg-text-2); }

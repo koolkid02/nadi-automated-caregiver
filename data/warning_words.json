@@ -14,7 +14,12 @@
         "cannot breathe",
         "cant breathe",
         "breathless",
-        "breathing difficulty"
+        "breathing difficulty",
+        "out of breath",
+        "can not breathe",
+        "gasping",
+        "breathing is difficult",
+        "breathing problem"
       ],
       "hi": [
         "saans nahi aa rahi",
@@ -25,7 +30,13 @@
         "saans lene me dikkat",
         "सांस फूल रही",
         "सांस फूल रहा",
-        "सांस नहीं आ रही"
+        "सांस नहीं आ रही",
+        "saans lene mein takleef",
+        "saans me dikkat",
+        "सांस लेने में तकलीफ",
+        "सांस में दिक्कत",
+        "दम घुट रहा",
+        "dam ghut raha"
       ]
     },
     "chest_pain": {
@@ -33,7 +44,21 @@
         "chest pain",
         "chest hurts",
         "pain in my chest",
-        "chest is paining"
+        "chest is paining",
+        "heart pain",
+        "heart is paining",
+        "my heart is paining",
+        "heart is aching",
+        "my heart is aching",
+        "heart hurts",
+        "my heart hurts",
+        "pain in my heart",
+        "pain in the heart",
+        "heart attack",
+        "tight chest",
+        "chest tightness",
+        "chest feels tight",
+        "palpitations"
       ],
       "hi": [
         "seene mein dard",
@@ -41,7 +66,23 @@
         "chhati mein dard",
         "chhaati mein dard",
         "seene me dard",
-        "सीने में दर्द"
+        "सीने में दर्द",
+        "dil mein dard",
+        "dil me dard",
+        "dil ghabra raha",
+        "dil ghabra raha hai",
+        "dil ghabrata hai",
+        "दिल में दर्द",
+        "दिल घबरा रहा",
+        "दिल घबरा रहा है",
+        "दिल घबराता है",
+        "दिल की धड़कन तेज",
+        "chhati me dard",
+        "सीने में जलन और दर्द",
+        "सीने मे दर्द",
+        "छाती मे दर्द",
+        "seene mein bhaari pan",
+        "dil ki dhadkan tez"
       ]
     },
     "swelling": {
@@ -82,7 +123,13 @@
         "faint",
         "blacked out",
         "dizzy",
-        "dizziness"
+        "dizziness",
+        "i fell down",
+        "i have fallen",
+        "collapsed",
+        "unconscious",
+        "feeling faint",
+        "i fell"
       ],
       "hi": [
         "behosh",
@@ -91,7 +138,19 @@
         "chakkar aa raha",
         "behosh ho gaya",
         "बेहोश हो गया",
-        "चक्कर"
+        "चक्कर",
+        "main gir gayi",
+        "main gir gaya",
+        "बेहोशी",
+        "behoshi",
+        "अचेत",
+        "main gir gaya",
+        "main gir gayi",
+        "मैं गिर गया",
+        "मैं गिर गई",
+        "मैं गिर गयी",
+        "mein gir gaya",
+        "mein gir gayi"
       ]
     }
   }

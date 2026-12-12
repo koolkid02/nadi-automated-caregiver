@@ -114,10 +114,46 @@ def _unsupported_pattern_reason(text: str, shorthand: dict[str, Any]) -> str | N
     return None
 
 
+_CLOCK_TIME = re.compile(r"\b\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])", re.IGNORECASE)
+_HOURS_GAP = re.compile(r"\bevery\s+\d+(?:\s*[-–]\s*\d+)?\s*(?:hours?|hrs?|h)\b|\bq\d+h\b", re.IGNORECASE)
+
+
+def _sos_in_text(text: str, shorthand: dict[str, Any]) -> bool:
+    """"every 6-8 hours as needed" is as-needed, never a fixed time: any SOS alias inside the words wins."""
+    entry = shorthand.get("patterns", {}).get("SOS", {})
+    lowered = re.sub(r"\s+", " ", text.lower()).strip()
+    return bool(entry) and _contains_keyword(lowered, list(entry.get("aliases", [])))
+
+
+_DOSE_WORDS = re.compile(
+    r"\b(?:take|give)\b|(?:\d+(?:\.\d+)?|\u00bd|\d\u00bd|one|two|three|half)\s*(?:tablets?|tabs?|capsules?|caps?)\b",
+    re.IGNORECASE,
+)
+
+
+_MEAL_WORDS = (
+    ("breakfast", re.compile(r"\b(?:breakfast|morning\s+meal)\b", re.IGNORECASE)),
+    ("lunch", re.compile(r"\b(?:lunch|afternoon\s+meal|midday\s+meal)\b", re.IGNORECASE)),
+    ("dinner", re.compile(r"\b(?:dinner|supper|evening\s+meal|night\s+meal)\b", re.IGNORECASE)),
+)
+
+
+def _named_meal(text: str) -> str | None:
+    """The one meal a phrase names, or None for none or several (several is a pattern the caregiver sets)."""
+    found = [meal for meal, rx in _MEAL_WORDS if rx.search(text)]
+    return found[0] if len(found) == 1 else None
+
+
 def parse_pattern(text: str | None, shorthand: dict[str, Any]) -> ParsedPattern:
     if text is None or not text.strip():
         return ParsedPattern("missing", None, ())
     raw = text.strip()
+
+    if _sos_in_text(raw, shorthand):
+        return ParsedPattern("sos", "SOS", ())
+    # Times of day or hour gaps are not meal slots: never squeeze them into breakfast/lunch/dinner.
+    if len(_CLOCK_TIME.findall(raw)) >= 1 or _HOURS_GAP.search(raw):
+        return ParsedPattern("unsupported", None, (), "hourly")
 
     # Clinical keywords first, so "1-0-1 x 3d then 0-0-1" is a taper, never 1-0-1.
     reason = _unsupported_pattern_reason(raw, shorthand)
@@ -129,7 +165,13 @@ def parse_pattern(text: str | None, shorthand: dict[str, Any]) -> ParsedPattern:
     if positional is not None:
         return ParsedPattern("ok", "-".join(tokens), positional)
 
-    code = _alias_index(shorthand).get(_key(raw))
+    index = _alias_index(shorthand)
+    code = index.get(_key(raw))
+    if code is None:
+        # "1 tablet at night", "take 2 tabs in the morning": the time of day decides; dose_count carries the number.
+        stripped = _DOSE_WORDS.sub(" ", raw).strip()
+        if stripped and stripped != raw:
+            code = index.get(_key(stripped))
     if code == "SOS":
         return ParsedPattern("sos", "SOS", ())
     if code in LETTER_SLOTS:
@@ -139,6 +181,22 @@ def parse_pattern(text: str | None, shorthand: dict[str, Any]) -> ParsedPattern:
         positional = _positional([t for t in _SEPARATORS.split(code) if t])
         if positional is not None:
             return ParsedPattern("ok", code, positional)
+
+    # "with evening meal", "after dinner", "before lunch": one named meal is one daily slot.
+    meal = _named_meal(raw)
+    if meal is not None:
+        return ParsedPattern("ok", None, ((meal, None),))
+
+    # "1-0-0 (OD)", "0-0-1 (HS)", "1-0-0 (AC)": a bracketed tag after the grid or the word. Try each side on its own.
+    if "(" in raw:
+        before = raw.split("(", 1)[0].strip()
+        inside = raw.split("(", 1)[1].rsplit(")", 1)[0].strip()
+        # (HS) means bedtime, which the grid's last column would call dinner.
+        for part in ((inside, before) if inside.upper() == "HS" else (before, inside)):
+            if part and part != raw:
+                found = parse_pattern(part, shorthand)
+                if found.status == "ok":
+                    return found
 
     return ParsedPattern("unsupported", None, (), "pattern_unreadable")
 

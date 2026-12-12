@@ -140,7 +140,7 @@ def test_answer_returns_the_english_test_line_and_logs_a_turn(client, settings):
     res = client.post(f"/api/calls/{call_id}/answer")
     assert res.status_code == 200
     turn = res.json()
-    assert turn["say"][0]["text"] == "Hello, this is Nadi. This is a test call."
+    assert turn["say"][0]["text"] == "Hi, I am Nadi. I am an automated call, and I am here to take care of you."
     assert turn["say"][0]["lang"] == "en"
     # Committed Bulbul audio is served once data/audio/ holds it; browser voice (None) otherwise.
     audio_url = turn["say"][0]["audio_url"]
@@ -155,7 +155,7 @@ def test_answer_uses_the_hindi_line_for_a_hindi_profile(client):
     call_id = ring(client, language="hi")
     turn = client.post(f"/api/calls/{call_id}/answer").json()
     assert turn["say"][0]["lang"] == "hi"
-    assert turn["say"][0]["text"] == "नमस्ते, यह Nadi है। यह एक टेस्ट कॉल है।"
+    assert turn["say"][0]["text"] == "नमस्ते, मैं Nadi हूँ। यह एक ऑटोमैटिक कॉल है, और मैं आपका ध्यान रखने के लिए यहाँ हूँ।"
 
 
 def test_reply_ok_records_an_ack_turn_and_ends_the_call(client, settings):

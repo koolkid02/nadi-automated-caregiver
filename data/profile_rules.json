@@ -1,0 +1,888 @@
+{
+ "_meta": {
+  "description": "DEMO list of well-known profile-safety rules for Nadi. Not medical advice. Must be reviewed by a clinician before any real use.",
+  "disclaimer_en": "Demo list, not medical advice. A missing flag only means no demo rule matched, never that a medicine or food is safe.",
+  "kinds": [
+   "drug_allergy",
+   "condition_drug",
+   "condition_food"
+  ],
+  "fields": "trigger = what the caregiver put in the profile (allergy/condition/diet); match = what is looked for in a medicine (names, brands, ingredients) or in a meal report. Each has en, hi (Devanagari) and hinglish term lists."
+ },
+ "rules": [
+  {
+   "id": "allergy_penicillin",
+   "kind": "drug_allergy",
+   "severity": "warning",
+   "source": "NHS: Penicillin allergy (nhs.uk/conditions/penicillin-allergy)",
+   "trigger": {
+    "en": [
+     "penicillin",
+     "penicillin allergy",
+     "amoxicillin allergy"
+    ],
+    "hi": [
+     "पेनिसिलिन"
+    ],
+    "hinglish": [
+     "penicillin",
+     "pencilin",
+     "penisilin"
+    ]
+   },
+   "match": {
+    "en": [
+     "amoxicillin",
+     "amoxycillin",
+     "ampicillin",
+     "penicillin",
+     "co-amoxiclav",
+     "amoxicillin clavulanate",
+     "augmentin",
+     "mox",
+     "novamox"
+    ],
+    "hi": [
+     "एमोक्सिसिलिन",
+     "पेनिसिलिन",
+     "ऑगमेंटिन"
+    ],
+    "hinglish": [
+     "amoxicillin",
+     "amoxycilin",
+     "augmentin",
+     "mox",
+     "novamox",
+     "pencilin"
+    ]
+   },
+   "message_en": "The profile lists a penicillin allergy, and this medicine is in the penicillin family. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में पेनिसिलिन से एलर्जी लिखी है, और यह दवा पेनिसिलिन परिवार की है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "allergy_sulfa",
+   "kind": "drug_allergy",
+   "severity": "warning",
+   "source": "MedlinePlus: Sulfa drug allergy (medlineplus.gov/ency/article/000819.htm)",
+   "trigger": {
+    "en": [
+     "sulfa",
+     "sulfa allergy",
+     "sulfonamide",
+     "sulphonamide",
+     "sulpha"
+    ],
+    "hi": [
+     "सल्फा"
+    ],
+    "hinglish": [
+     "sulfa",
+     "sulpha",
+     "sulfonamide"
+    ]
+   },
+   "match": {
+    "en": [
+     "sulfamethoxazole",
+     "cotrimoxazole",
+     "co-trimoxazole",
+     "sulfasalazine",
+     "sulfadiazine",
+     "septran",
+     "bactrim"
+    ],
+    "hi": [
+     "सल्फामेथोक्साज़ोल",
+     "कोट्रिमोक्साज़ोल"
+    ],
+    "hinglish": [
+     "cotrimoxazole",
+     "septran",
+     "bactrim",
+     "sulfamethoxazole"
+    ]
+   },
+   "message_en": "The profile lists a sulfa allergy, and this medicine contains a sulfa antibiotic. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में सल्फा से एलर्जी लिखी है, और इस दवा में सल्फा एंटीबायोटिक है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "allergy_aspirin_nsaid",
+   "kind": "drug_allergy",
+   "severity": "warning",
+   "source": "NHS: Aspirin and NSAID allergy (nhs.uk/medicines/ibuprofen-for-adults)",
+   "trigger": {
+    "en": [
+     "aspirin",
+     "aspirin allergy",
+     "nsaid",
+     "nsaid allergy",
+     "ibuprofen allergy",
+     "painkiller allergy"
+    ],
+    "hi": [
+     "एस्पिरिन",
+     "दर्द की दवा से एलर्जी"
+    ],
+    "hinglish": [
+     "aspirin",
+     "nsaid",
+     "ibuprofen",
+     "painkiller allergy",
+     "dard ki dawa allergy"
+    ]
+   },
+   "match": {
+    "en": [
+     "ibuprofen",
+     "diclofenac",
+     "naproxen",
+     "aspirin",
+     "aceclofenac",
+     "nimesulide",
+     "ketorolac",
+     "brufen",
+     "combiflam",
+     "voveran",
+     "disprin",
+     "ecosprin",
+     "nise",
+     "zerodol",
+     "aceclo"
+    ],
+    "hi": [
+     "आइबुप्रोफेन",
+     "डिक्लोफेनैक",
+     "नेप्रोक्सेन",
+     "एस्पिरिन",
+     "ब्रूफेन",
+     "कॉम्बिफ्लेम",
+     "वोवेरान",
+     "डिस्प्रिन",
+     "इकोस्प्रिन"
+    ],
+    "hinglish": [
+     "ibuprofen",
+     "diclofenac",
+     "naproxen",
+     "aspirin",
+     "brufen",
+     "combiflam",
+     "voveran",
+     "disprin",
+     "ecosprin",
+     "nimesulide",
+     "zerodol"
+    ]
+   },
+   "message_en": "The profile lists an aspirin or NSAID painkiller allergy, and this medicine is one of those painkillers. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में एस्पिरिन या दर्द की दवा (NSAID) से एलर्जी लिखी है, और यह दवा उसी तरह की दर्दनिवारक है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "cond_kidney_nsaid",
+   "kind": "condition_drug",
+   "severity": "warning",
+   "source": "NHS: Ibuprofen, who can and cannot take it; NICE CKS: NSAIDs prescribing issues (cks.nice.org.uk)",
+   "trigger": {
+    "en": [
+     "kidney disease",
+     "kidney problem",
+     "renal",
+     "ckd",
+     "kidney failure",
+     "weak kidney"
+    ],
+    "hi": [
+     "किडनी",
+     "गुर्दा",
+     "गुर्दे की बीमारी"
+    ],
+    "hinglish": [
+     "kidney",
+     "kidney problem",
+     "gurda",
+     "gurde",
+     "ckd",
+     "renal"
+    ]
+   },
+   "match": {
+    "en": [
+     "ibuprofen",
+     "diclofenac",
+     "naproxen",
+     "aspirin",
+     "aceclofenac",
+     "nimesulide",
+     "ketorolac",
+     "brufen",
+     "combiflam",
+     "voveran",
+     "disprin",
+     "ecosprin",
+     "nise",
+     "zerodol",
+     "aceclo"
+    ],
+    "hi": [
+     "आइबुप्रोफेन",
+     "डिक्लोफेनैक",
+     "नेप्रोक्सेन",
+     "एस्पिरिन",
+     "ब्रूफेन",
+     "कॉम्बिफ्लेम",
+     "वोवेरान",
+     "डिस्प्रिन",
+     "इकोस्प्रिन"
+    ],
+    "hinglish": [
+     "ibuprofen",
+     "diclofenac",
+     "naproxen",
+     "aspirin",
+     "brufen",
+     "combiflam",
+     "voveran",
+     "disprin",
+     "ecosprin",
+     "nimesulide",
+     "zerodol"
+    ]
+   },
+   "message_en": "The profile lists a kidney problem. Painkillers of the NSAID type (such as ibuprofen or diclofenac) are usually asked about first. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में किडनी की समस्या लिखी है। इबुप्रोफेन या डिक्लोफेनैक जैसी NSAID दर्दनिवारक दवाओं के बारे में आम तौर पर पहले पूछा जाता है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "cond_ulcer_nsaid",
+   "kind": "condition_drug",
+   "severity": "warning",
+   "source": "NHS: Ibuprofen, who can and cannot take it (nhs.uk/medicines/ibuprofen-for-adults)",
+   "trigger": {
+    "en": [
+     "stomach ulcer",
+     "ulcer",
+     "peptic ulcer",
+     "gastric ulcer",
+     "acidity bleeding"
+    ],
+    "hi": [
+     "अल्सर",
+     "पेट का छाला",
+     "पेट में छाला"
+    ],
+    "hinglish": [
+     "ulcer",
+     "alsar",
+     "pet ka chala",
+     "stomach ulcer"
+    ]
+   },
+   "match": {
+    "en": [
+     "ibuprofen",
+     "diclofenac",
+     "naproxen",
+     "aspirin",
+     "aceclofenac",
+     "nimesulide",
+     "ketorolac",
+     "brufen",
+     "combiflam",
+     "voveran",
+     "disprin",
+     "ecosprin",
+     "nise",
+     "zerodol",
+     "aceclo"
+    ],
+    "hi": [
+     "आइबुप्रोफेन",
+     "डिक्लोफेनैक",
+     "नेप्रोक्सेन",
+     "एस्पिरिन",
+     "ब्रूफेन",
+     "कॉम्बिफ्लेम",
+     "वोवेरान",
+     "डिस्प्रिन",
+     "इकोस्प्रिन"
+    ],
+    "hinglish": [
+     "ibuprofen",
+     "diclofenac",
+     "naproxen",
+     "aspirin",
+     "brufen",
+     "combiflam",
+     "voveran",
+     "disprin",
+     "ecosprin",
+     "nimesulide",
+     "zerodol"
+    ]
+   },
+   "message_en": "The profile lists a stomach ulcer. NSAID painkillers are one to ask about. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में पेट के अल्सर की बात लिखी है। NSAID दर्दनिवारक दवाओं के बारे में पूछ लेना ठीक रहेगा। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "cond_asthma_betablocker",
+   "kind": "condition_drug",
+   "severity": "warning",
+   "source": "NHS: Beta blockers, who can take them (nhs.uk/medicines/beta-blockers); NICE CKS: Asthma",
+   "trigger": {
+    "en": [
+     "asthma",
+     "wheezing"
+    ],
+    "hi": [
+     "दमा",
+     "अस्थमा"
+    ],
+    "hinglish": [
+     "asthma",
+     "dama",
+     "dum",
+     "wheezing"
+    ]
+   },
+   "match": {
+    "en": [
+     "propranolol",
+     "atenolol",
+     "metoprolol",
+     "timolol",
+     "carvedilol",
+     "bisoprolol",
+     "betaloc",
+     "ciplar",
+     "tenormin",
+     "aten"
+    ],
+    "hi": [
+     "प्रोप्रानोलोल",
+     "एटेनोलोल",
+     "मेटोप्रोलोल"
+    ],
+    "hinglish": [
+     "propranolol",
+     "atenolol",
+     "metoprolol",
+     "ciplar",
+     "betaloc",
+     "tenormin"
+    ]
+   },
+   "message_en": "The profile lists asthma. Beta blocker heart or blood pressure medicines are usually asked about first. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में दमा (अस्थमा) लिखा है। बीटा ब्लॉकर जैसी दिल या बीपी की दवाओं के बारे में आम तौर पर पहले पूछा जाता है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "cond_bp_decongestant",
+   "kind": "condition_drug",
+   "severity": "info",
+   "source": "NHS: Decongestants (nhs.uk/medicines/decongestants); MedlinePlus: Pseudoephedrine",
+   "trigger": {
+    "en": [
+     "high blood pressure",
+     "hypertension",
+     "high bp",
+     "bp",
+     "blood pressure"
+    ],
+    "hi": [
+     "उच्च रक्तचाप",
+     "ब्लड प्रेशर",
+     "बीपी"
+    ],
+    "hinglish": [
+     "high bp",
+     "bp",
+     "blood pressure",
+     "hypertension",
+     "bp high"
+    ]
+   },
+   "match": {
+    "en": [
+     "pseudoephedrine",
+     "phenylephrine",
+     "xylometazoline",
+     "oxymetazoline",
+     "sinarest",
+     "d cold",
+     "d-cold",
+     "otrivin",
+     "nasivion"
+    ],
+    "hi": [
+     "स्यूडोएफेड्रिन",
+     "फेनिलेफ्रिन",
+     "साइनारेस्ट"
+    ],
+    "hinglish": [
+     "pseudoephedrine",
+     "phenylephrine",
+     "sinarest",
+     "d cold",
+     "otrivin",
+     "nasivion"
+    ]
+   },
+   "message_en": "The profile lists high blood pressure. Cold and nose-block medicines with a decongestant are worth asking about. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में हाई बीपी लिखा है। नाक खोलने वाली या सर्दी की कुछ दवाओं (डीकंजेस्टेंट) के बारे में पूछ लेना ठीक रहेगा। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "cond_bp_nsaid",
+   "kind": "condition_drug",
+   "severity": "info",
+   "source": "NHS: Ibuprofen, who can and cannot take it; NICE CKS: NSAIDs prescribing issues",
+   "trigger": {
+    "en": [
+     "high blood pressure",
+     "hypertension",
+     "high bp",
+     "bp",
+     "blood pressure"
+    ],
+    "hi": [
+     "उच्च रक्तचाप",
+     "ब्लड प्रेशर",
+     "बीपी"
+    ],
+    "hinglish": [
+     "high bp",
+     "bp",
+     "blood pressure",
+     "hypertension"
+    ]
+   },
+   "match": {
+    "en": [
+     "ibuprofen",
+     "diclofenac",
+     "naproxen",
+     "aspirin",
+     "aceclofenac",
+     "nimesulide",
+     "ketorolac",
+     "brufen",
+     "combiflam",
+     "voveran",
+     "disprin",
+     "ecosprin",
+     "nise",
+     "zerodol",
+     "aceclo"
+    ],
+    "hi": [
+     "आइबुप्रोफेन",
+     "डिक्लोफेनैक",
+     "नेप्रोक्सेन",
+     "एस्पिरिन",
+     "ब्रूफेन",
+     "कॉम्बिफ्लेम",
+     "वोवेरान",
+     "डिस्प्रिन",
+     "इकोस्प्रिन"
+    ],
+    "hinglish": [
+     "ibuprofen",
+     "diclofenac",
+     "naproxen",
+     "aspirin",
+     "brufen",
+     "combiflam",
+     "voveran",
+     "disprin",
+     "ecosprin",
+     "nimesulide",
+     "zerodol"
+    ]
+   },
+   "message_en": "The profile lists high blood pressure. Some painkillers (NSAIDs) can affect blood pressure, so they are worth asking about. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में हाई बीपी लिखा है। कुछ दर्दनिवारक दवाएँ (NSAID) बीपी पर असर कर सकती हैं, इसलिए पूछ लेना ठीक रहेगा। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "cond_diabetes_steroid",
+   "kind": "condition_drug",
+   "severity": "info",
+   "source": "NHS: Steroid tablets (nhs.uk/medicines/steroids); MedlinePlus: Prednisone",
+   "trigger": {
+    "en": [
+     "diabetes",
+     "sugar",
+     "diabetic",
+     "high sugar",
+     "sugar patient"
+    ],
+    "hi": [
+     "मधुमेह",
+     "डायबिटीज",
+     "शुगर"
+    ],
+    "hinglish": [
+     "diabetes",
+     "sugar",
+     "diabetic",
+     "shugar",
+     "sugar patient"
+    ]
+   },
+   "match": {
+    "en": [
+     "prednisolone",
+     "prednisone",
+     "dexamethasone",
+     "methylprednisolone",
+     "betamethasone",
+     "wysolone",
+     "omnacortil"
+    ],
+    "hi": [
+     "प्रेडनिसोलोन",
+     "डेक्सामेथासोन",
+     "वायसोलोन"
+    ],
+    "hinglish": [
+     "prednisolone",
+     "dexamethasone",
+     "wysolone",
+     "omnacortil",
+     "steroid"
+    ]
+   },
+   "message_en": "The profile lists diabetes. Steroid medicines can change sugar readings, so they are worth asking about. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में डायबिटीज़ लिखी है। स्टेरॉयड दवाएँ शुगर की रीडिंग बदल सकती हैं, इसलिए पूछ लेना ठीक रहेगा। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "food_diabetes_sugar",
+   "kind": "condition_food",
+   "severity": "info",
+   "source": "NHS: Diabetes and food (nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/diabetes); WHO: Healthy diet fact sheet",
+   "trigger": {
+    "en": [
+     "diabetes",
+     "sugar",
+     "diabetic",
+     "high sugar",
+     "sugar patient"
+    ],
+    "hi": [
+     "मधुमेह",
+     "डायबिटीज",
+     "शुगर"
+    ],
+    "hinglish": [
+     "diabetes",
+     "sugar",
+     "diabetic",
+     "shugar",
+     "sugar patient"
+    ]
+   },
+   "match": {
+    "en": [
+     "sugar",
+     "sweet",
+     "sweets",
+     "mithai",
+     "jaggery",
+     "gulab jamun",
+     "jalebi",
+     "ladoo",
+     "cake",
+     "ice cream",
+     "cold drink",
+     "soda",
+     "halwa",
+     "kheer"
+    ],
+    "hi": [
+     "चीनी",
+     "मीठा",
+     "मिठाई",
+     "गुड़",
+     "गुलाब जामुन",
+     "जलेबी",
+     "लड्डू",
+     "हलवा",
+     "खीर",
+     "केक"
+    ],
+    "hinglish": [
+     "cheeni",
+     "chini",
+     "meetha",
+     "mitha",
+     "mithai",
+     "gud",
+     "gulab jamun",
+     "jalebi",
+     "ladoo",
+     "laddu",
+     "halwa",
+     "kheer",
+     "cold drink"
+    ]
+   },
+   "message_en": "The meal included something sugary and the profile lists diabetes. Please check with the doctor or pharmacist.",
+   "message_hi": "खाने में कुछ मीठा था और प्रोफ़ाइल में डायबिटीज़ लिखी है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "food_bp_salt",
+   "kind": "condition_food",
+   "severity": "info",
+   "source": "WHO: Salt reduction fact sheet; NHS: Salt in your diet",
+   "trigger": {
+    "en": [
+     "high blood pressure",
+     "hypertension",
+     "high bp",
+     "bp",
+     "blood pressure",
+     "low salt",
+     "salt restriction"
+    ],
+    "hi": [
+     "उच्च रक्तचाप",
+     "ब्लड प्रेशर",
+     "बीपी",
+     "कम नमक"
+    ],
+    "hinglish": [
+     "high bp",
+     "bp",
+     "blood pressure",
+     "hypertension",
+     "low salt",
+     "kam namak"
+    ]
+   },
+   "match": {
+    "en": [
+     "pickle",
+     "achar",
+     "papad",
+     "salty",
+     "namkeen",
+     "chips",
+     "instant noodles",
+     "salted",
+     "extra salt"
+    ],
+    "hi": [
+     "अचार",
+     "पापड़",
+     "नमकीन",
+     "चिप्स",
+     "ज़्यादा नमक",
+     "नमक"
+    ],
+    "hinglish": [
+     "achar",
+     "aachar",
+     "papad",
+     "papadam",
+     "namkeen",
+     "salty",
+     "pickle",
+     "chips"
+    ]
+   },
+   "message_en": "The meal included something salty and the profile lists high blood pressure. Please check with the doctor or pharmacist.",
+   "message_hi": "खाने में कुछ नमकीन था और प्रोफ़ाइल में हाई बीपी लिखा है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "food_allergy_peanut",
+   "kind": "condition_food",
+   "severity": "warning",
+   "source": "NHS: Peanut allergy (nhs.uk/conditions/food-allergy)",
+   "trigger": {
+    "en": [
+     "peanut",
+     "peanut allergy",
+     "groundnut"
+    ],
+    "hi": [
+     "मूंगफली"
+    ],
+    "hinglish": [
+     "peanut",
+     "moongfali",
+     "mungfali",
+     "groundnut"
+    ]
+   },
+   "match": {
+    "en": [
+     "peanut",
+     "peanuts",
+     "groundnut",
+     "groundnuts",
+     "peanut butter",
+     "peanut chutney"
+    ],
+    "hi": [
+     "मूंगफली"
+    ],
+    "hinglish": [
+     "moongfali",
+     "mungfali",
+     "peanut",
+     "groundnut"
+    ]
+   },
+   "message_en": "The profile lists a peanut allergy and the meal report mentions it. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में मूंगफली से एलर्जी लिखी है और खाने में उसका ज़िक्र है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "food_allergy_milk",
+   "kind": "condition_food",
+   "severity": "warning",
+   "source": "NHS: Milk allergy (nhs.uk/conditions/food-allergy)",
+   "trigger": {
+    "en": [
+     "milk",
+     "milk allergy",
+     "dairy"
+    ],
+    "hi": [
+     "दूध"
+    ],
+    "hinglish": [
+     "milk",
+     "doodh",
+     "dudh",
+     "dairy"
+    ]
+   },
+   "match": {
+    "en": [
+     "milk",
+     "dairy",
+     "curd",
+     "yogurt",
+     "paneer",
+     "cheese",
+     "butter",
+     "ghee",
+     "lassi",
+     "dahi",
+     "khoya"
+    ],
+    "hi": [
+     "दूध",
+     "दही",
+     "पनीर",
+     "घी",
+     "मक्खन",
+     "लस्सी"
+    ],
+    "hinglish": [
+     "doodh",
+     "dudh",
+     "dahi",
+     "paneer",
+     "ghee",
+     "makhan",
+     "lassi",
+     "khoya",
+     "milk"
+    ]
+   },
+   "message_en": "The profile lists a milk allergy and the meal report mentions it. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में दूध से एलर्जी लिखी है और खाने में उसका ज़िक्र है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "food_allergy_egg",
+   "kind": "condition_food",
+   "severity": "warning",
+   "source": "NHS: Egg allergy (nhs.uk/conditions/food-allergy)",
+   "trigger": {
+    "en": [
+     "egg",
+     "egg allergy"
+    ],
+    "hi": [
+     "अंडा",
+     "अंडे"
+    ],
+    "hinglish": [
+     "egg",
+     "anda",
+     "ande"
+    ]
+   },
+   "match": {
+    "en": [
+     "egg",
+     "eggs",
+     "omelette",
+     "omelet",
+     "boiled egg",
+     "mayonnaise"
+    ],
+    "hi": [
+     "अंडा",
+     "अंडे",
+     "ऑमलेट"
+    ],
+    "hinglish": [
+     "anda",
+     "ande",
+     "egg",
+     "omelette"
+    ]
+   },
+   "message_en": "The profile lists a egg allergy and the meal report mentions it. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में अंडे से एलर्जी लिखी है और खाने में उसका ज़िक्र है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  },
+  {
+   "id": "food_allergy_shellfish",
+   "kind": "condition_food",
+   "severity": "warning",
+   "source": "NHS: Shellfish allergy (nhs.uk/conditions/food-allergy)",
+   "trigger": {
+    "en": [
+     "shellfish",
+     "prawn allergy",
+     "fish allergy",
+     "seafood"
+    ],
+    "hi": [
+     "झींगा",
+     "समुद्री भोजन"
+    ],
+    "hinglish": [
+     "shellfish",
+     "prawn",
+     "jhinga",
+     "seafood"
+    ]
+   },
+   "match": {
+    "en": [
+     "shellfish",
+     "prawn",
+     "prawns",
+     "shrimp",
+     "crab",
+     "lobster",
+     "seafood"
+    ],
+    "hi": [
+     "झींगा",
+     "केकड़ा",
+     "झींगे"
+    ],
+    "hinglish": [
+     "jhinga",
+     "jhinge",
+     "prawn",
+     "crab",
+     "shrimp",
+     "seafood"
+    ]
+   },
+   "message_en": "The profile lists a shellfish allergy and the meal report mentions it. Please check with the doctor or pharmacist.",
+   "message_hi": "प्रोफ़ाइल में झींगा या समुद्री भोजन से एलर्जी लिखी है और खाने में उसका ज़िक्र है। कृपया डॉक्टर या फार्मासिस्ट से पूछ लें।"
+  }
+ ]
+}

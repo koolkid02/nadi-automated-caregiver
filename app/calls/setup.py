@@ -16,6 +16,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app import debug_trace
 from app.calls.doubt_match import match_option
 from app.calls.spoken_time import MEAL_WINDOWS, parse_meal_time
 from app.calls.turns import OptionOut, Say
@@ -535,7 +536,10 @@ def apply_text(state: SetupState, text: str, session: Session, ctx: Ctx) -> tupl
         new, turn = _set_meal(state, state.pending_time, session, ctx)
         return new, turn, False
     state = state.model_copy(update={"pending_time": None})  # anything but a yes drops a proposed time
-    found = parse_meal_time(said, meal, ctx.ref.lexicon) if said else None
+    why: list[str] = []
+    found = parse_meal_time(said, meal, ctx.ref.lexicon, why) if said else None
+    debug_trace.trace("setup_meal", step=state.step, meal=meal, transcript=said, parsed=found, meaning=meaning,
+                      rejected=None if found else (why[-1] if why else "no_words"))
     if found is None:
         new, turn = _unclear(state, ctx)
         return new, turn, bool(said) and meaning is None

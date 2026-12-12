@@ -1,0 +1,45 @@
+/* /caregiver-phone: the caregiver's simulated phone (design/screens/CaregiverPhone.dc.html). Tokens: design/tokens.md. */
+:root { --bg: #F6F4EF; --teal-deep: #0A3A31; --urgent: #B42318; --urgent-deep: #7A1A12; --accept: #1E8E3E; --warn-bg: #FFFAEB; --warn: #93370D; --warn-line: #F5D9A8; --text: #1C1B19; }
+* { box-sizing: border-box; }
+body.cp-body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; min-height: 100dvh; }
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid #FFD166; outline-offset: 2px; }
+.cp-sim { margin: 0; padding: 8px 16px; text-align: center; font-size: 14px; font-weight: 600; background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid var(--warn-line); }
+.cp-stage { display: flex; justify-content: center; padding: 24px 16px 40px; }
+.cp-frame { position: relative; width: 390px; height: min(844px, calc(100dvh - 90px)); min-height: 640px; border: 10px solid #111; border-radius: 44px; overflow: hidden; background: #1C1B19; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.cp-screen { position: absolute; inset: 0; display: flex; flex-direction: column; color: #fff; background: linear-gradient(170deg, #2B2A27 0%, #1C1B19 100%); overflow: hidden; }
+.cp-screen[data-mode="ring"] { background: var(--urgent-deep); }
+.cp-screen[data-mode="connected"] { background: var(--teal-deep); }
+.cp-gate { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 5; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: #fff; color: var(--teal-deep); font-weight: 600; font-size: 14px; }
+.cp-gate[hidden] { display: none; }
+.cp-top { padding: 64px 24px 12px; text-align: center; }
+.cp-date { font-size: 16px; opacity: .9; }
+.cp-clock { font: 700 76px Manrope, sans-serif; letter-spacing: -2px; line-height: 1.05; }
+.cp-idle { text-align: center; opacity: .85; margin-top: 24px; font-size: 15px; }
+.cp-foot { margin: auto 0 0; padding: 12px; text-align: center; font-size: 12px; opacity: .8; }
+.cp-ringcard { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 56px 20px 48px; }
+.cp-kicker { margin: 0; font-size: 15px; letter-spacing: .5px; opacity: .95; }
+.cp-avatar { margin-top: 24px; width: 96px; height: 96px; border-radius: 50%; background: var(--urgent); display: grid; place-items: center; font: 700 44px Manrope, sans-serif; }
+.cp-said { margin: 22px 0 0; font: 700 26px/1.25 Manrope, sans-serif; }
+.cp-quote { margin: 10px 0 0; font-size: 22px; line-height: 1.35; overflow-wrap: anywhere; }
+.cp-quote-en { margin: 6px 0 0; font-size: 14px; opacity: .85; }
+.cp-who { margin: 14px 0 0; font-size: 13px; opacity: .85; }
+.cp-actions { margin-top: auto; display: flex; gap: 88px; }
+.cp-action { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px; }
+.cp-round { width: 72px; height: 72px; border-radius: 50%; border: 0; color: #fff; font-size: 26px; display: grid; place-items: center; }
+.cp-round--accept { background: var(--accept); }
+.cp-round--decline { background: var(--urgent); }
+.cp-conn { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 56px 20px 20px; }
+.cp-conn h2 { margin: 0; font: 700 30px Manrope, sans-serif; }
+.cp-timer { font-size: 15px; opacity: .9; }
+.cp-words { background: rgba(255,255,255,.14); border-radius: 16px; padding: 12px 14px; font-size: 17px; overflow-wrap: anywhere; }
+.cp-banner { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+.cp-note { font-size: 14px; background: rgba(255,255,255,.14); border-radius: 12px; padding: 10px 12px; }
+.cp-btns { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.cp-btn { min-height: 56px; border-radius: 999px; border: 0; font: 600 16px Inter, sans-serif; color: #fff; display: grid; place-items: center; text-decoration: none; }
+.cp-btn--ok { background: var(--accept); }
+.cp-btn--108 { background: var(--urgent); }
+.cp-btn--ghost { background: transparent; border: 2px solid #fff; }
+@media (max-width: 500px) { .cp-frame { width: 100%; border: 0; border-radius: 0; height: calc(100dvh - 40px); } .cp-stage { padding: 0; } }
+@media (prefers-reduced-motion: no-preference) { .cp-avatar { animation: cp-buzz 2s ease-in-out infinite; } }
+@keyframes cp-buzz { 0%, 40%, 100% { transform: translateX(0); } 5%, 15%, 25% { transform: translateX(-3px); } 10%, 20% { transform: translateX(3px); } }

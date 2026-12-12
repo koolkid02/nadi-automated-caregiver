@@ -5,21 +5,176 @@
     "review": "team-entered; not clinically reviewed"
   },
   "patterns": {
-    "1-0-0": {"meaning_en": "one in the morning", "aliases": ["morning only"]},
-    "0-1-0": {"meaning_en": "one at noon", "aliases": ["afternoon only"]},
-    "0-0-1": {"meaning_en": "one at night", "aliases": ["night only"]},
-    "1-0-1": {"meaning_en": "one in the morning and one at night", "aliases": ["morning and night"]},
-    "1-1-1": {"meaning_en": "one in the morning, one at noon and one at night", "aliases": ["three times a day"]},
-    "OD": {"meaning_en": "once a day", "aliases": ["o.d.", "od", "once daily"]},
-    "BD": {"meaning_en": "twice a day", "aliases": ["BID", "b.d.", "bd", "twice daily"]},
-    "TDS": {"meaning_en": "three times a day", "aliases": ["TID", "tid", "t.d.s.", "tds", "thrice daily"]},
-    "QID": {"meaning_en": "four times a day", "aliases": ["q.i.d.", "qid", "qds", "four times daily"]},
-    "HS": {"meaning_en": "at bedtime", "aliases": ["h.s.", "hs", "at bedtime"]},
-    "SOS": {"meaning_en": "only if needed", "aliases": ["s.o.s.", "sos", "as needed", "prn", "as required", "if needed", "when needed", "if required"]}
+    "1-0-0": {
+      "meaning_en": "one in the morning",
+      "aliases": []
+    },
+    "0-1-0": {
+      "meaning_en": "one at noon",
+      "aliases": [
+        "afternoon only",
+        "afternoon",
+        "at noon",
+        "noon",
+        "after lunch only",
+        "dopahar ko",
+        "दोपहर को"
+      ]
+    },
+    "0-0-1": {
+      "meaning_en": "one at night",
+      "aliases": []
+    },
+    "1-0-1": {
+      "meaning_en": "one in the morning and one at night",
+      "aliases": []
+    },
+    "1-1-1": {
+      "meaning_en": "one in the morning, one at noon and one at night",
+      "aliases": []
+    },
+    "OD": {
+      "meaning_en": "once a day",
+      "aliases": [
+        "o.d.",
+        "od",
+        "once daily",
+        "once a day",
+        "daily",
+        "every day",
+        "in the morning",
+        "every morning",
+        "morning",
+        "morning only",
+        "once in the morning",
+        "once in morning",
+        "subah",
+        "सुबह",
+        "subah ko",
+        "सुबह को",
+        "din mein ek baar",
+        "दिन में एक बार",
+        "ek baar"
+      ]
+    },
+    "BD": {
+      "meaning_en": "twice a day",
+      "aliases": [
+        "BID",
+        "b.d.",
+        "bd",
+        "twice daily",
+        "twice a day",
+        "two times a day",
+        "two times daily",
+        "morning and night",
+        "morning and evening",
+        "morning evening",
+        "subah shaam",
+        "सुबह शाम",
+        "din mein do baar",
+        "दिन में दो बार",
+        "do baar",
+        "दो बार"
+      ]
+    },
+    "TDS": {
+      "meaning_en": "three times a day",
+      "aliases": [
+        "TID",
+        "tid",
+        "t.d.s.",
+        "tds",
+        "thrice daily",
+        "three times a day",
+        "thrice a day",
+        "three times daily",
+        "3 times a day",
+        "din mein teen baar",
+        "दिन में तीन बार",
+        "teen baar",
+        "तीन बार"
+      ]
+    },
+    "QID": {
+      "meaning_en": "four times a day",
+      "aliases": [
+        "q.i.d.",
+        "qid",
+        "qds",
+        "four times daily",
+        "four times a day",
+        "4 times a day",
+        "din mein chaar baar",
+        "दिन में चार बार",
+        "chaar baar",
+        "चार बार"
+      ]
+    },
+    "HS": {
+      "meaning_en": "at bedtime",
+      "aliases": [
+        "h.s.",
+        "hs",
+        "at bedtime",
+        "at night",
+        "night only",
+        "every night",
+        "nightly",
+        "night",
+        "before sleeping",
+        "before sleep",
+        "bedtime",
+        "raat ko",
+        "रात को",
+        "sote waqt",
+        "सोते समय"
+      ]
+    },
+    "SOS": {
+      "meaning_en": "only if needed",
+      "aliases": [
+        "s.o.s.",
+        "sos",
+        "as needed",
+        "prn",
+        "as required",
+        "if needed",
+        "when needed",
+        "if required",
+        "when required",
+        "when needed for",
+        "only if needed",
+        "as needed for"
+      ]
+    }
   },
   "food": {
-    "AC": {"meaning_en": "before food", "aliases": ["a.c.", "ac", "before breakfast", "before food", "empty stomach", "before meals", "before lunch", "before dinner"]},
-    "PC": {"meaning_en": "after food", "aliases": ["p.c.", "pc", "after breakfast", "after lunch", "after dinner", "after food", "after meals"]}
+    "AC": {
+      "meaning_en": "before food",
+      "aliases": [
+        "a.c.",
+        "ac",
+        "before breakfast",
+        "before food",
+        "empty stomach",
+        "before meals",
+        "before lunch",
+        "before dinner"
+      ]
+    },
+    "PC": {
+      "meaning_en": "after food",
+      "aliases": [
+        "p.c.",
+        "pc",
+        "after breakfast",
+        "after lunch",
+        "after dinner",
+        "after food",
+        "after meals"
+      ]
+    }
   },
   "forms": {
     "Tab.": "tablet",
@@ -32,18 +187,88 @@
     "cap": "capsule",
     "caps": "capsule"
   },
-  "ongoing": ["ongoing", "continue", "continued", "to continue", "long term", "lifelong", "till further advice", "tfa"],
+  "ongoing": [
+    "ongoing",
+    "continue",
+    "continued",
+    "to continue",
+    "long term",
+    "lifelong",
+    "till further advice",
+    "tfa"
+  ],
   "unsupported": {
-    "weekly": ["weekly", "once a week", "every week", "per week"],
-    "alternate_days": ["alternate day", "alternate days", "every other day", "alt day", "eod"],
-    "taper": ["taper", "tapering", "then", "reduce"],
-    "stat": ["stat", "immediately"],
-    "hourly": ["hourly", "every 4 hours", "every 6 hours", "every 8 hours", "q4h", "q6h", "q8h"]
+    "weekly": [
+      "weekly",
+      "once a week",
+      "every week",
+      "per week",
+      "every monday",
+      "every tuesday",
+      "every wednesday",
+      "every thursday",
+      "every friday",
+      "every saturday",
+      "every sunday"
+    ],
+    "alternate_days": [
+      "alternate day",
+      "alternate days",
+      "every other day",
+      "alt day",
+      "eod"
+    ],
+    "taper": [
+      "taper",
+      "tapering",
+      "then",
+      "reduce"
+    ],
+    "stat": [
+      "stat",
+      "immediately"
+    ],
+    "hourly": [
+      "hourly",
+      "every 4 hours",
+      "every 6 hours",
+      "every 8 hours",
+      "every 12 hours",
+      "every 6-8 hours",
+      "every 4-6 hours",
+      "q4h",
+      "q6h",
+      "q8h",
+      "q12h"
+    ]
   },
   "forms_unsupported": {
-    "syrup": ["syrup", "syp", "suspension", "susp"],
-    "drops": ["drops", "drop", "gtt"],
-    "injection": ["injection", "inj", "vial", "pen"],
-    "form": ["cream", "ointment", "gel", "inhaler", "patch", "sachet", "powder", "spray"]
+    "syrup": [
+      "syrup",
+      "syp",
+      "suspension",
+      "susp"
+    ],
+    "drops": [
+      "drops",
+      "drop",
+      "gtt"
+    ],
+    "injection": [
+      "injection",
+      "inj",
+      "vial",
+      "pen"
+    ],
+    "form": [
+      "cream",
+      "ointment",
+      "gel",
+      "inhaler",
+      "patch",
+      "sachet",
+      "powder",
+      "spray"
+    ]
   }
 }

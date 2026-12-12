@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from app import emergency, profile_settings
+from app.alerts import rules as alert_rules
 from app.calls import dose, dose_store
 from app.calls.bus import EventBus
 from app.calls.slots import (
@@ -89,13 +91,13 @@ def expire_ringing(conn: sqlite3.Connection, bus: EventBus, now: datetime) -> li
     active_cutoff = _iso(now - ACTIVE_TIMEOUT)
     ended: list[tuple[int, str]] = []
     rows = conn.execute(
-        "SELECT id, state FROM calls WHERE "
+        "SELECT id, state, outcome FROM calls WHERE "
         "(state = 'ringing' AND created_at < ?) OR (state = 'active' AND "
         "COALESCE((SELECT MAX(created_at) FROM call_turns WHERE call_id = calls.id), answered_at) < ?)",
         (ringing_cutoff, active_cutoff),
     ).fetchall()
     for row in rows:
-        outcome = "no_answer" if row["state"] == "ringing" else "abandoned"
+        outcome = "no_answer" if row["state"] == "ringing" else "taken" if row["outcome"] == "taken" else "abandoned"  # taken: the patient left a check-in unanswered
         if end_call(conn, row["id"], outcome, now, (row["state"],)):
             ended.append((row["id"], outcome))
     conn.commit()
@@ -137,6 +139,36 @@ async def tick(
     providers: Providers | None = None,
     ref: ReferenceData | None = None,
 ) -> TickResult:
+    """The heartbeat: the dose and test calls, then the emergency redirect (ring timeouts, check-back calls).
+
+    The emergency step runs whatever the gates said (no consent, calls stopped, reminders off, quiet hours never hold it
+    back), and it runs AFTER the dose step: a medicine call that rings in the same tick keeps the line, and a check-back
+    call that finds the phone busy waits for the next tick.
+    """
+    try:
+        return await _tick(db_path=db_path, bus=bus, now=now, providers=providers, ref=ref)
+    finally:
+        conn = connect(db_path)
+        try:
+            emergency_events = emergency.run_tick(conn, now)
+            conn.commit()
+            for event_type, data in emergency_events:
+                bus.publish(event_type, data)
+        except Exception:
+            conn.rollback()
+            log.exception("emergency tick failed")
+        finally:
+            conn.close()
+
+
+async def _tick(
+    *,
+    db_path: Path | str,
+    bus: EventBus,
+    now: datetime,
+    providers: Providers | None = None,
+    ref: ReferenceData | None = None,
+) -> TickResult:
     conn = connect(db_path)
     try:
         expire_ringing(conn, bus, now)
@@ -145,6 +177,14 @@ async def tick(
         conn.commit()
         for event_type, data in settled:
             bus.publish(event_type, data)
+        try:  # low-stock and missed-dose-pattern alerts ride the same heartbeat; a failure never stops the tick
+            scanned = alert_rules.scan(conn, get_patient(conn), now)
+            conn.commit()
+            for event_type, data in scanned:
+                bus.publish(event_type, data)
+        except Exception:
+            conn.rollback()
+            log.exception("alert scan failed")
 
         patient = get_patient(conn)
         if patient is None:
@@ -155,6 +195,9 @@ async def tick(
             return TickResult(False, None, "calls_stopped")
         if not patient["consent_calls"]:
             return TickResult(False, None, "no_consent")
+        blocked = profile_settings.call_block_reason(conn, now)  # the family's rules: reminders off, quiet hours
+        if blocked is not None:
+            return TickResult(False, None, blocked)
 
         rows = store.active_medicines(conn, 1)
         specs = store.med_specs(rows)

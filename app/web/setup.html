@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nadi: Setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/caregiver.css">
+<link rel="stylesheet" href="/static/css/setup.css">
+<link rel="stylesheet" href="/static/css/setup_steps23.css">
+</head>
+<body class="cg">
+<div class="cg-frame setup-frame">
+<header class="cg-header setup-header" id="setup-header"></header>
+<main class="cg-main setup-main" id="step" aria-live="polite"></main>
+</div>
+<!-- setup.js first: it defines window.NadiSetup and the shared ctx. Step modules register themselves on window.NadiSetup. -->
+<script type="module" src="/static/js/setup.js"></script>
+<script type="module" src="/static/js/setup_step1.js"></script>
+<script type="module" src="/static/js/setup_step2.js"></script>
+<script type="module" src="/static/js/setup_step3.js"></script>
+<script type="module" src="/static/js/setup_step4.js"></script>
+</body>
+</html>

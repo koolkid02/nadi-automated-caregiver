@@ -22,10 +22,11 @@ DOSE_KIND = "dose"
 DOSE_OPTIONS = ("taken", "not_yet")
 
 # The conversation steps of D-P5 (plan 03-05): the meal question, then the medicine question (the "What did you have?" step was dropped).
-Step = Literal["meal", "meds"]
+Step = Literal["meal", "meds", "checkin_feeling", "checkin_walk", "checkin_water", "escalate"]
 STEP_OPTIONS: dict[str, tuple[str, ...]] = {
     "meal": ("eaten", "not_eaten"),
     "meds": ("taken", "not_yet"),
+    "escalate": ("esc_doctor", "esc_hospital", "esc_no"),  # after a symptom: tell the caregiver to contact the doctor / the hospital / neither
 }
 # A reply that means "nothing was said" (D-P7: sent by the phone's hands-free loop after its no-speech timeout). It is
 # accepted at every step, never shown as a tap, and is never Taken.
@@ -36,8 +37,17 @@ MEAL_QUESTION_MEALS = ("breakfast", "lunch", "dinner")
 
 # Tap labels as a code constant, like SETUP_LABELS. Hindi is not native-reviewed.
 DOSE_LABELS = {
-    "en": {"taken": "Taken", "not_yet": "Not yet", "eaten": "Eaten", "not_eaten": "Not yet", "skip": "Skip"},
-    "hi": {"taken": "ले ली", "not_yet": "अभी नहीं", "eaten": "खा लिया", "not_eaten": "अभी नहीं", "skip": "आगे बढ़ें"},
+    "en": {"taken": "Taken", "not_yet": "Not yet", "eaten": "Eaten", "not_eaten": "Not yet", "skip": "Skip",
+           "esc_doctor": "Doctor", "esc_hospital": "Hospital", "esc_no": "No, I'm fine"},
+    "hi": {"taken": "ले ली", "not_yet": "अभी नहीं", "eaten": "खा लिया", "not_eaten": "अभी नहीं", "skip": "आगे बढ़ें",
+           "esc_doctor": "डॉक्टर", "esc_hospital": "अस्पताल", "esc_no": "नहीं, मैं ठीक हूँ"},
+}
+
+
+# Check-in tap labels as a code constant (the phrases_* copies checkin_yes_* / checkin_no_* say the same). Hindi not native-reviewed.
+_CHECKIN_LABELS = {
+    "en": {"feeling": ("Good", "Not so well"), "walk": ("Yes", "Not today"), "water": ("Yes", "Not today")},
+    "hi": {"feeling": ("अच्छा", "ठीक नहीं"), "walk": ("हाँ", "आज नहीं"), "water": ("हाँ", "आज नहीं")},
 }
 
 
@@ -49,6 +59,7 @@ class DoseItem(BaseModel):
     form: str | None = None
     food: str | None = None  # AC | PC | None, snapshotted for plan 03-05 (whether an after-food group asks about a meal)
     matched_brand: str | None = None  # snapshotted for plan 03-05 ("which one?" names the brand, generic and purpose)
+    medicine_id: int | None = None  # the medicines row, so dose_events and stock find it (older snapshots lack it: matched by name)
 
 
 def items_for_group(group: RingGroup, rows_by_id: dict[str, dict[str, Any]]) -> list[DoseItem]:
@@ -63,13 +74,23 @@ def items_for_group(group: RingGroup, rows_by_id: dict[str, dict[str, Any]]) -> 
                 form=row["form"],
                 food=row["food"],
                 matched_brand=row["matched_brand"],
+                medicine_id=int(med_id),
             )
         )
     return items
 
 
+CHECKIN_STEPS = ("checkin_feeling", "checkin_walk", "checkin_water")
+CHECKIN_TAPS = ("ci_yes", "ci_no", "skip")
+
+
 def step_options(step: str, lang: str) -> list[OptionOut]:
-    """The taps of the current question (D-P5): Eaten / Not yet, Skip, or Taken / Not yet."""
+    """The taps of the current question (D-P5): Eaten / Not yet, Skip, or Taken / Not yet; a check-in has its own two and Skip."""
+    if step in CHECKIN_STEPS:
+        kind = step.removeprefix("checkin_")
+        skip = DOSE_LABELS.get(lang, DOSE_LABELS["en"])["skip"]
+        yes_no = _CHECKIN_LABELS.get(lang, _CHECKIN_LABELS["en"])[kind]
+        return [OptionOut(id="ci_yes", label=yes_no[0]), OptionOut(id="ci_no", label=yes_no[1]), OptionOut(id="skip", label=skip)]
     labels = DOSE_LABELS.get(lang, DOSE_LABELS["en"])
     return [OptionOut(id=option_id, label=labels[option_id]) for option_id in STEP_OPTIONS[step]]
 
@@ -425,7 +446,10 @@ def find_warning(text: str, ref: ReferenceData) -> str | None:
     for category, by_lang in ref.warning_words["categories"].items():
         if any(_has(spoken, words) for words in by_lang.values()):
             return str(category)
-    return None
+    from app import symptoms  # the glossary's urgent tier (no negation filter: a false alarm is the safe error)
+
+    urgent = [m for m in symptoms.find(text, negation=False) if m.tier == "urgent"]
+    return urgent[0].id if urgent else None
 
 
 def wants_stop(text: str, ref: ReferenceData) -> bool:
@@ -500,20 +524,29 @@ def which_one(text: str, items: list[DoseItem], ref: ReferenceData) -> int | str
     return None
 
 
+def variant(ref: ReferenceData, lang: str, base: str, seed: int) -> str:
+    """One of base, base_2, base_3 ... (those the phrase file has), chosen by seed: consecutive seeds never repeat a line."""
+    table = ref.phrases[lang]
+    names = [base] + [f"{base}_{n}" for n in range(2, 6) if f"{base}_{n}" in table]
+    return names[seed % len(names)]
+
+
 def ask_again(unclear_count: int, lang: str, ref: ReferenceData) -> list[Say]:
-    """The medicine question once more; from the second unclear reply the taps are pointed out too (CALL-10)."""
-    lines = [_say(ref, lang, "dose_ask_again")]
+    """The medicine question once more, kindly; from the second unclear reply the line is a different one and the taps are
+    pointed out too (CALL-10)."""
     if unclear_count >= 2:
-        lines.append(_say(ref, lang, "dose_tap_hint"))
-    return lines
+        return [_say(ref, lang, "dose_ask_again_2"), _say(ref, lang, "dose_tap_hint")]
+    return [_say(ref, lang, "dose_ask_again")]
 
 
-def safety_lines(warning: bool, stop: bool, lang: str, ref: ReferenceData) -> list[Say]:
+def safety_lines(warning: bool, stop: bool, lang: str, ref: ReferenceData, redirect: Say | None = None) -> list[Say]:
     """What Nadi says as a safety reply ends the call: the 108 line when a warning was heard, then, for a stop, the
-    existing goodbye (setup_refused). A warning and a stop in one reply say both, the 108 line first."""
+    existing goodbye (setup_refused). A warning and a stop in one reply say both, the 108 line first. `redirect` is the
+    emergency line (app/emergency: "I'm alerting {caregiver} right now ... call 108") that replaces the plain 108 line when
+    the family's rules let Nadi contact the caregiver."""
     lines = []
     if warning:
-        lines.append(_say(ref, lang, "call_warning"))
+        lines.append(redirect or _say(ref, lang, "call_warning"))
     if stop:
         lines.append(_say(ref, lang, "setup_refused"))
     return lines
@@ -536,6 +569,7 @@ class Script:
     attempt: int
     lang: str
     name: str
+    checkin: tuple[str, ...] = ()  # the check-in questions planned for this call (feeling, walk, water), in order; usually empty
 
 
 @dataclass(frozen=True)
@@ -545,6 +579,7 @@ class Conv:
     step: Step
     unclear: int
     last: tuple[Say, ...]
+    back: str = "meds"  # the question to come back to after a symptom (step "escalate" only)
 
 
 @dataclass(frozen=True)
@@ -554,6 +589,7 @@ class Advance:
     conv: Conv
     say: list[Say]
     outcome: str | None = None
+    dose_outcome: str | None = None  # "taken" while the call stays open for a check-in: the dose is settled, the call is not ended
 
 
 # Patient rows that end a call by the safety path (03-02); replaying them changes nothing.
@@ -667,7 +703,7 @@ def _which_items(intent: str, script: Script) -> list[DoseItem]:
     return list(script.items)
 
 
-def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData) -> Advance:
+def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData, soft: int | None = None) -> Advance:
     """The whole conversation table (D-P5). `intent` is what the patient meant: eaten, not_eaten, taken,
     not_yet, taken_check, unclear, no_speech, repeat or which_one:<index|all>. An intent the current question does not
     offer counts as unclear, so no path can record a dose by accident (T-03-25, T-03-27)."""
@@ -678,6 +714,24 @@ def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData) -> Adva
         say = [*about_lines(_which_items(intent, script), lang, ref), _short_question(conv, script, ref)]
         return Advance(replace(conv, last=tuple(say)), say)
 
+    if intent == "symptom":  # a symptom was mentioned: acknowledge, tell the caregiver (the caller), offer the closed choice
+        back = conv.back if conv.step == "escalate" else conv.step
+        say = [_say(ref, lang, "sym_alert"), _say(ref, lang, "in_escalate")]
+        return Advance(Conv("escalate", conv.unclear, tuple(say), back), say)  # type: ignore[arg-type]
+    if conv.step == "escalate":
+        if intent == "esc_doctor":  # the caller alerts the caregiver; the choice stays open and nothing else is asked yet
+            say = [_say(ref, lang, "in_doctor")]
+            return Advance(replace(conv, last=tuple(say)), say)
+        back = conv.back
+        if back == "meal":
+            question = _meal_ask(script, ref)
+        elif back in CHECKIN_STEPS:
+            question = _say(ref, lang, back)
+        else:
+            question = _say(ref, lang, "dose_ask_again")
+        say = ([_say(ref, lang, "in_no")] if intent == "esc_no" else []) + [question]
+        return Advance(Conv(back, 0, tuple(say)), say)  # type: ignore[arg-type]
+
     if conv.step == "meal":
         if intent == "eaten":
             say = [_meal_meds_line(script, ref)]
@@ -686,16 +740,40 @@ def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData) -> Adva
             say = [_say(ref, lang, "dose_not_eaten", meal=_meal_noun(script, ref))]
             return Advance(replace(conv, last=tuple(say)), say, "not_eaten")
         unclear = conv.unclear + 1
-        if unclear >= 2:  # the meal chat never blocks a dose: a second unclear reply goes on to the medicines
-            say = [_meds_line(script, ref)]
+        if unclear >= 2:  # the meal chat never blocks a dose: a second unclear reply goes on to the medicines, said plainly
+            say = [_say(ref, lang, "dose_bridge_meds"), _meds_line(script, ref)]
             return Advance(Conv("meds", 0, tuple(say)), say)
         say = [_say(ref, lang, "dose_meal_ask_again", meal=_meal_noun(script, ref))]
         return Advance(Conv("meal", unclear, tuple(say)), say)
+
+    if soft is not None and intent == "unclear" and conv.step in ("meal", "meds"):
+        # The patient told how they feel instead of answering: the same question again, gently, and not counted as a failure.
+        if conv.step == "meal":
+            say = [_say(ref, lang, variant(ref, lang, "dose_meal_ask_soft", soft), meal=_meal_noun(script, ref))]
+        else:
+            say = [_say(ref, lang, variant(ref, lang, "dose_ask_soft", soft))]
+        return Advance(replace(conv, last=tuple(say)), say)
+
+    if conv.step in CHECKIN_STEPS:
+        kinds = [f"checkin_{kind}" for kind in script.checkin]
+        at = kinds.index(conv.step) if conv.step in kinds else len(kinds)
+        if at + 1 < len(kinds):  # the next planned question; the answer to this one is acknowledged by the caller
+            say = [_say(ref, lang, kinds[at + 1])]
+            return Advance(Conv(kinds[at + 1], 0, tuple(say)), say)  # type: ignore[arg-type]
+        say = [_say(ref, lang, "checkin_end")]
+        return Advance(replace(conv, last=tuple(say)), say, "taken")
+
+    if intent == "taken" and conv.step == "meds" and script.checkin:
+        say = [_say(ref, lang, "dose_taken"), _say(ref, lang, f"checkin_{script.checkin[0]}")]
+        return Advance(Conv(f"checkin_{script.checkin[0]}", 0, tuple(say)), say, None, "taken")  # type: ignore[arg-type]
 
     if intent in ("taken", "not_yet"):
         say = closing(intent, script.attempt, lang, ref, script.meal, script.phase)
         return Advance(replace(conv, last=tuple(say)), say, intent)
     unclear = conv.unclear + 1
+    if intent == NO_SPEECH and conv.unclear >= 2:  # the third silence: end politely, call again later (a missed answer, no alert)
+        say = [_say(ref, lang, "dose_silence_end")]
+        return Advance(replace(conv, last=tuple(say)), say, "not_yet")
     if intent == TAKEN_CHECK:  # a model's "taken" is only ever a question: it never ends the call (T-03-25)
         say = [_say(ref, lang, "dose_confirm_taken")]
         if unclear >= 2:

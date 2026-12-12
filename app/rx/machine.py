@@ -152,6 +152,7 @@ def new_session(
     ctx: Ctx,
     mode: str = "readback",
 ) -> Session:
+    _timing_from_food_text(cards, ctx)
     return Session(
         mode=mode,  # type: ignore[arg-type]
         prescription_id=prescription_id,
@@ -162,6 +163,22 @@ def new_session(
         provenance_line=provenance_line,
         medicines=to_medicines(cards, ctx),
     )
+
+
+def _timing_from_food_text(cards: list[MedicineCard], ctx: Ctx) -> None:
+    """Document AI sometimes writes "with evening meal" in the food field and leaves the pattern empty.
+
+    When the pattern is blank and that text names a meal, the text is the timing: move it to the pattern and drop it
+    from food (it is not before/after food), so the caregiver is not asked for what the prescription already says.
+    """
+    for card in cards:
+        pattern, food = card.fields.get("pattern"), card.fields.get("food")
+        if pattern is None or food is None or text_of(pattern.value):
+            continue
+        said = text_of(food.value)
+        if said and parse_pattern(said, ctx.ref.shorthand).status == "ok":
+            card.fields["pattern"] = food.model_copy()
+            card.fields["food"] = food.model_copy(update={"value": None, "display": "", "confidence": 0.0, "level": confidence_level(0.0)})
 
 
 def _med(session: Session, medicine_id: str | None) -> Medicine:
@@ -207,6 +224,8 @@ def view(session: Session, ctx: Ctx) -> dict[str, Any]:
                 "level": confidence_level(state.confidence),
                 "source": state.source,
                 "doubtful": name in doubtful or (name == "duration_days" and duration_marked),
+                # What the photo said, kept so the review screen can show "Printed: ..." beside a different current value.
+                "printed": text_of(state.original) or None,
             }
         medicines.append(
             {
@@ -227,6 +246,9 @@ def view(session: Session, ctx: Ctx) -> dict[str, Any]:
                 "note": med.note,
                 "highlight": med.id == session.cursor,
                 "added_label": ADDED_LABEL if med.origin == "caregiver" else None,
+                "open": _is_open(med, ctx),
+                "slots": _slot_list(med, ctx),
+                "strength_options": list(ctx.matcher.strengths(med.matched_family)) if med.matched_family else [],
             }
         )
     return {
@@ -236,6 +258,17 @@ def view(session: Session, ctx: Ctx) -> dict[str, Any]:
         "source": session.source,
         "summary": _summary(session, ctx) if session.awaiting.kind == "summary" else None,
     }
+
+
+def _slot_list(med: Medicine, ctx: Ctx) -> list[dict[str, Any]]:
+    """[{meal, count}] for a readable daily pattern; empty for SOS, unsupported or an unreadable one."""
+    if med.is_sos or med.unsupported_reason is not None:
+        return []
+    f = facts(med, ctx)
+    try:
+        return [{"meal": meal, "count": count} for meal, count in resolve_slots(f.pattern, f.dose_count)]
+    except ValueError:
+        return []
 
 
 # -- the summary: what will be saved, computed by the same calls that save it ----------

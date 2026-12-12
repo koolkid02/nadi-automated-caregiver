@@ -3,7 +3,7 @@
 `prepare_photo` is the only way bytes from an upload become a stored file: it decodes the image,
 applies the EXIF rotation, flattens to RGB, shrinks the long edge to 2000 px and re-encodes a JPEG
 at quality 85 with no metadata, so EXIF (including GPS) is dropped and the original bytes are never
-kept. Only JPEG and PNG are accepted. HEIC is refused rather than converted (no pillow-heif).
+kept. Only JPEG, PNG and PDF (first page) are accepted. HEIC is refused rather than converted (no pillow-heif).
 """
 
 import io
@@ -28,10 +28,25 @@ class UnusablePhoto(Exception):
         self.message = UNUSABLE_MESSAGE
 
 
+def _first_pdf_page(raw: bytes) -> bytes:
+    """PNG of page 1 of a PDF (the prescription is one page); UnusablePhoto when it cannot be rendered."""
+    try:
+        from app.rx.ocr.pdf_text import render_pdf_pages
+
+        pages = render_pdf_pages(raw, dpi=200)
+    except Exception:
+        raise UnusablePhoto() from None
+    if not pages:
+        raise UnusablePhoto()
+    return pages[0]
+
+
 def prepare_photo(raw: bytes, *, max_edge: int = 2000) -> bytes:
     """A metadata-free JPEG, long edge at most `max_edge`, from JPEG or PNG bytes; UnusablePhoto otherwise."""
     if not raw:
         raise UnusablePhoto()
+    if raw[:5] == b"%PDF-":
+        raw = _first_pdf_page(raw)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)

@@ -51,7 +51,7 @@ def _say(ref: ReferenceData, lang: str, phrase_id: str) -> Say:
 
 
 def test_call_opening(ref: ReferenceData, lang: str) -> list[Say]:
-    """'Hello, this is Nadi. This is a test call.' (D-07), or the Hindi line."""
+    """'Hi, I am Nadi. I am an automated call, and I am here to take care of you.' (D-07), or the Hindi line."""
     return [_say(ref, lang, "test_call")]
 
 

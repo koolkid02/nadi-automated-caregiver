@@ -234,5 +234,5 @@ def test_a_bare_greeting_after_a_saved_plan_greets_back_and_other_questions_stay
     agree_setup(client)
     body = ask(client, "Hi")
     assert (body["kind"], body["answer"]) == ("talk", "Hi Test! I'm Nadi. How can I help you today?")
-    fixed = ask(client, "can I take two tablets")
-    assert (fixed["kind"], fixed["answer"]) == ("fixed", "Please ask your doctor or family about that.")
+    fixed = ask(client, "tell me about the weather")
+    assert (fixed["kind"], fixed["answer"]) == ("relay", "I'm not sure about that. I've asked your family.")

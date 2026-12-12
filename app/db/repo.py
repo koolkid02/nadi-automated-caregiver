@@ -133,15 +133,24 @@ def clear_calls_stopped(conn: sqlite3.Connection) -> None:
     conn.execute("DELETE FROM app_state WHERE key = ?", (CALLS_STOPPED_KEY,))
 
 
+_LEGACY_ALERTS = {
+    "warning": ("urgent", "urgent", "Warning sign"),
+    "stop_calls": ("urgent", "urgent", "Calls stopped"),
+    "missed_doses": ("missed_dose", "warning", "Missed doses"),
+}
+
+
 def add_alert(conn: sqlite3.Connection, kind: str, message: str, now_iso: str) -> int:
-    cur = conn.execute(
-        "INSERT INTO alerts (patient_id, kind, message, created_at) VALUES (1, ?, ?, ?)", (kind, message, now_iso)
-    )
-    return int(cur.lastrowid)
+    """Legacy entry point: routes through alerts.service.create_alert (the only inserter)."""
+    from app.alerts.service import create_alert
+
+    typ, severity, title = _LEGACY_ALERTS.get(kind, ("urgent", "warning", "Alert"))
+    return create_alert(conn, type=typ, severity=severity, title=title, body=message, now_iso=now_iso,
+                        subject=kind, kind=kind).id
 
 
 def recent_alerts(conn: sqlite3.Connection, limit: int = 10) -> list[dict]:
     rows = conn.execute(
-        "SELECT id, kind, message, created_at, acknowledged_at FROM alerts ORDER BY id DESC LIMIT ?", (limit,)
+        "SELECT id, kind, message, created_at, acknowledged_at, type, severity, title, body, count, status FROM alerts ORDER BY id DESC LIMIT ?", (limit,)
     ).fetchall()
     return [dict(row) for row in rows]

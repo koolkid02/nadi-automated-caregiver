@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nadi activity</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E6655}a:hover{color:#0A4D40}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1370px; box-sizing: border-box; background: #F6F4EF; font-family: Inter, system-ui, sans-serif; color: #1C1B19; display: flex; flex-direction: column">
+<header style="padding: 24px 20px 12px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-family: Manrope, sans-serif; font-weight: 700; font-size: 18px; color: #0E6655; margin-bottom: 10px">nadi</span>
+<h1 style="margin: 0; font-family: Manrope, sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -0.4px">Amma's day</h1>
+<p style="margin: 0; font-size: 14px; color: #5C5A55">Nadi checks in by voice, in Tamil</p>
+</header>
+<main style="padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 12px; flex-grow: 1">
+<a href="VisitPrep.dc.html" style="min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #0E6655; color: #FFFFFF; border-radius: 12px; font-size: 15px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 8h6M9 12h6M9 16h3"></path></svg>Prepare for doctor visit</a>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<div style="background: #FFFFFF; border: 1px solid #E6E2D8; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5C5A55">Breakfast</span><span style="font-size: 15px; font-weight: 600; color: #0E6655">Eaten</span><span style="font-size: 12px; color: #5C5A55">8:40 AM · idli</span></div>
+<div style="background: #FEF3F2; border: 1px solid #F4C7C3; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5C5A55">Lunch</span><span style="font-size: 15px; font-weight: 600; color: #B42318">Not eaten</span><span style="font-size: 12px; color: #5C5A55">1:30 PM · you were alerted</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E6E2D8; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5C5A55">Dinner</span><span style="font-size: 15px; font-weight: 600; color: #5C5A55">Check at 8:30 PM</span><span style="font-size: 12px; color: #5C5A55">after the call</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E6E2D8; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5C5A55">Walk</span><span style="font-size: 15px; font-weight: 600; color: #0E6655">Walked</span><span style="font-size: 12px; color: #5C5A55">evening · about 20 min</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E6E2D8; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5C5A55">Water</span><span style="font-size: 15px; font-weight: 600; color: #5C5A55">Some</span><span style="font-size: 12px; color: #5C5A55">"two glasses"</span></div>
+<div style="background: #FFFFFF; border: 1px solid #E6E2D8; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5C5A55">Medicines</span><span style="font-size: 15px; font-weight: 600; color: #0E6655">3 of 5 taken</span><span style="font-size: 12px; color: #5C5A55">see Medicines</span></div>
+</div>
+<p style="margin: 0 4px; font-size: 12px; color: #5C5A55; line-height: 1.5">You get an alert only when a meal is missed. Walks and water are just logged.</p>
+<section style="background: #ECF7F3; border: 1px solid #B7E0D2; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 600; color: #0E6655">Next check-in</span>
+<span style="font-size: 17px; font-weight: 600">8:30 PM · dinner and night tablet</span>
+</section>
+<h2 style="margin: 4px 4px 0; font-size: 13px; font-weight: 600; color: #5C5A55; text-transform: uppercase; letter-spacing: 0.6px">Today's check-ins</h2>
+<section style="background: #FFFFFF; border: 1px solid #E6E2D8; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 600; color: #0E6655">Walk logged</span><span style="color: #5C5A55">6:10 PM</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #3D3B37"><span style="color: #5C5A55">Nadi:</span> "Nadakka poneengala?" (Did you go for a walk?)</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.5"><span style="color: #5C5A55">Amma:</span> "Haan, kovil varaikkum" (Yes, up to the temple)</p>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E6E2D8; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 600; color: #B42318">Missed meal · alert sent</span><span style="color: #5C5A55">1:30 PM</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #3D3B37"><span style="color: #5C5A55">Nadi:</span> "Saapteengala?" (Have you eaten lunch?)</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.5"><span style="color: #5C5A55">Amma:</span> "Illa, pasikkala" (No, not hungry)</p>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E6E2D8; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 600; color: #0E6655">Breakfast logged</span><span style="color: #5C5A55">8:40 AM</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #3D3B37"><span style="color: #5C5A55">Nadi:</span> "Kaalai saapadu aachaa?" (Breakfast done?)</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.5"><span style="color: #5C5A55">Amma:</span> "Idli saapten" (Ate idli)</p>
+</section>
+
+</main>
+<nav aria-label="Main" style="position: sticky; bottom: 0; background: #FFFFFF; border-top: 1px solid #E6E2D8; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 4px 16px">
+<a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; justify-content: center; color: #5C5A55; text-decoration: none; font-size: 12px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>Alerts</a>
+<a href="Medicines.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; justify-content: center; color: #5C5A55; text-decoration: none; font-size: 12px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l8-8a4.95 4.95 0 0 1 7 7l-8 8a4.95 4.95 0 0 1-7-7z"></path><path d="M8.5 8.5l7 7"></path></svg>Medicines</a>
+<a href="Activity.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; justify-content: center; color: #0E6655; text-decoration: none; font-size: 12px; font-weight: 600"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>Activity</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1370}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

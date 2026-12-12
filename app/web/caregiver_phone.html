@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nadi caregiver phone (simulated)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/caregiver_phone.css">
+</head>
+<body class="cp-body">
+  <p class="cp-sim" role="note" id="cp-sim">Simulated phone. No real call is placed.</p>
+  <main class="cp-stage">
+    <div class="cp-frame">
+      <div class="cp-screen" id="cp-screen" data-mode="idle" aria-label="Simulated caregiver phone screen"></div>
+      <button type="button" class="cp-gate" id="cp-gate">Tap to enable sound</button>
+    </div>
+  </main>
+  <script type="module" src="/static/js/caregiver_phone.js"></script>
+</body>
+</html>

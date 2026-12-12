@@ -65,11 +65,12 @@ def test_app_page_is_one_thread_with_a_dock_and_no_form_or_caregiver_pane(client
 
 
 def test_old_pages_are_unchanged(client):
-    for path in ("/caregiver", "/setup", "/dashboard"):
+    assert 'id="step"' in client.get("/setup").text  # the four-step setup replaced the old profile page
+    for path in ("/caregiver", "/dashboard"):
         html = client.get(path).text
         assert 'id="caregiver-pane"' in html and 'id="phone-pane"' in html
-    phone = client.get("/phone").text
-    assert 'id="phone-pane"' in phone and 'id="caregiver-pane"' not in phone
+    phone = client.get("/phone").text  # the phone is its own page now (tests/test_phone_page.py)
+    assert 'id="ph-screen"' in phone and 'id="caregiver-pane"' not in phone
 
 
 # -- the greeting and the no-profile case -------------------------------------------------------------

@@ -23,9 +23,9 @@ docker compose up --build
 
 The app is on port 8000 by default (`APP_PORT` changes the host port). The port is bound to all interfaces by default so the app opens by IP or domain. Set `APP_BIND=127.0.0.1` in `.env` to keep it on your own machine.
 
-1. Open http://localhost:8000/. With no profile saved the screen says "Nadi is not set up yet. Please ask your family to register you first." and shows a link, "Family: open setup".
-2. Follow that link (or open http://localhost:8000/setup). Fill in the patient name, patient phone, language, caregiver name and caregiver phone, tick both consent boxes (calls, and the caregiver view), and press "Save profile". The meal times already have defaults.
-3. Open http://localhost:8000/ again. This is the patient's chat (`/app` is the same page). The caregiver pages are `/caregiver`, `/setup` and `/dashboard`.
+1. Open http://localhost:8000/app. With no profile saved the screen says "Nadi is not set up yet. Please ask your family to register you first." and shows a link, "Family: open setup".
+2. Follow that link (or open http://localhost:8000/setup). The caregiver setup has four steps: (1) about the patient, health notes, call times, alert contacts and meal times; (2) the prescription (photo, upload, a sample in demo mode, or typed); (3) Nadi reads each medicine aloud and you confirm by voice or typing, then save and enter the tablets in stock; (4) the family rules and a welcome call. Without a Sarvam key, photo reading says so and offers the sample prescriptions.
+3. Open http://localhost:8000/app. This is the patient's chat. The caregiver app screens are `/` (Alerts), `/medicines`, `/activity` and `/visit-prep`. The older caregiver pages are `/legacy`, `/caregiver` and `/dashboard`; `/setup` is the four-step setup.
 
 With a key, put it in a local `.env` (copy `.env.example`) and run the same command. The page badge then says which capabilities are live.
 
@@ -43,6 +43,8 @@ Steps 1 to 9 below follow the walk that `scripts/smoke.sh` proves on every run, 
 8. Back on `/`, tap "Which tablet now?", "When is my next call?" or "Repeat the plan", or type a question such as "what is Dolo 650 for". Typing "hi" gets a greeting; text that is not about medicines gets a short nudge.
 9. Type "I have chest pain". Nadi answers with the fixed warning line and the 108 emergency number, and the Dashboard Alerts card shows a "Warning sign" alert with an "Acknowledge" button.
 
+The simulated phone: open http://localhost:8000/phone. It is a 390 px phone frame (lock screen, incoming call with a synthesized ringtone, the call, a call-ended screen, missed calls) and it never places a real call. Tap once on the page to enable sound (browsers block it until then). Beside the phone, "Demo controls" make a call ring on request: "Ring now" moves the demo clock to the next scheduled dose call and rings it (with no schedule it rings a test call; if the welcome call has not recorded consent yet it says so and offers "Start the welcome call"), "Skip 15 minutes" moves the clock on, "Show clock" shows the app clock, and "Reset clock to real time" puts the demo clock back to real time (it only moves the clock and deletes nothing; calls still ringing from the shifted time are ended). If calls cannot ring (no consent, reminders off, quiet hours, stopped by the patient, another call in progress) the panel shows the exact reason. A call nobody accepts within 30 seconds becomes a missed-call notification with Call back.
+
 What you will and will not hear without a key: fixed lines (the setup call and dose call scripts, readbacks) play committed Bulbul recordings. Anything else is spoken by your browser's own voice, or shown as a caption only when the browser has no voice for the language. The greeting is browser-voiced or caption-only. Without a key dose calls use taps; the microphone says "Voice isn't available in demo mode — please type or tap." With a key, dose calls listen by themselves after Nadi speaks and end on a short silence.
 
 ## Demo versus live
@@ -56,7 +58,7 @@ What you will and will not hear without a key: fixed lines (the setup call and d
 
 ## Environment variables
 
-All eleven are in `.env.example`. Empty means "not set".
+All fourteen are in `.env.example`. Empty means "not set".
 
 | Variable | Default | Meaning | Read by |
 |----------|---------|---------|---------|
@@ -65,17 +67,41 @@ All eleven are in `.env.example`. Empty means "not set".
 | `APP_BIND` | `0.0.0.0` | Host address the port is bound to | `docker-compose.yml` |
 | `NADI_ENABLE_PROBE` | `false` | `true` enables the `/probe` developer page | `app/config.py`, Compose |
 | `NADI_DEBUG_VOICE` | empty | Temporary, local only: `1` adds the first 40 characters of a spoken answer's transcript to the voice routes' log line (otherwise only its length, language and script) | `app/stt_answer.py`, Compose |
+| `NADI_DEBUG_TRACE` | empty | Local developer trace: `1` logs each setup and dose-call turn (raw transcript, parser result, why a meal time was refused) to the terminal and to `data/runtime/debug_trace.log`. Never stored in the database | `app/debug_trace.py`, Compose |
 | `ALLOWED_HOSTS` | `*` (any) | Extra Host names, comma-separated, for a tunnel such as `*.trycloudflare.com` | `app/config.py`, `app/security.py`, Compose |
 | `LOG_LEVEL` | `info` | debug, info, warning or error | `app/config.py`, Compose |
 | `WEB_CONCURRENCY` | `1` (set by Compose) | Must stay 1: the scheduler and event bus are in-process, so a second worker would ring every call twice | `docker-compose.yml`, Dockerfile |
 | `NADI_DATA_DIR` | `data` | Reference data directory (internal) | `app/config.py` |
 | `NADI_RUNTIME_DIR` | `data/runtime` | SQLite file and temporary uploads, the Docker volume (internal) | `app/config.py` |
+| `NADI_SEED_DEMO` | `1` | Demo mode only (no Sarvam key): fills the demo patient with sample medicines, 30 days of history and open alerts on first start. `0` starts empty. | `app/config.py`, `app/demo_seed.py`, Compose |
+| `NADI_OCR_ENGINE` | empty | Empty keeps the vision provider path. `auto`, `tesseract` or `rapidocr` read an uploaded photo with on-device OCR and fixed rules instead (no AI model); anything the rules cannot read is asked, never guessed. `tesseract` needs the `tesseract-ocr` package (installed in the Docker image: `tesseract-ocr`, `tesseract-ocr-eng`, `tesseract-ocr-hin`). See [docs/OCR_BENCH.md](docs/OCR_BENCH.md). | `app/config.py`, `app/rx/vision_job.py`, Compose |
 | `NADI_SCHEDULER_ENABLED` | `true` | Tests turn the scheduler off (internal) | `app/config.py` |
+
+## Check-ins
+
+Nadi acknowledges a feeling the patient mentions on a dose call with one fixed line ("I'm sorry you're feeling tired."), in English or Hindi. It adds "I'll let your family know" only when the family's Feeling switch is on and the note is recorded. It never diagnoses, never advises treatment, and never calls anything normal or safe; urgent words (chest pain, dizziness, breathing) keep the 108 line and the urgent alert instead.
+
+When the patient tells how they feel instead of answering, Nadi replies like a caregiver with fixed lines: sympathy, "I'll make a note of it" (only when the Feeling switch is on and it is recorded), "please tell your family or your doctor" for pain, dizziness, weakness and headache, a gentle "please take some rest", and then the same question again in softer words ("Whenever you're ready: have you taken your medicines?"). Each line has two or three variants that rotate by call, so a sentence is not repeated within a call. What is recorded follows what the call understood (taken, not yet, eaten, not eaten), so the Activity screen and the call never disagree; a "not yet" to the meal question is logged as a skipped meal but does not alert. Every spoken line of a turn is stored as its own row of the call log. After two silent replies at the meal question Nadi says it will ask about the medicines instead.
+
+It also asks at most two short questions a day, on a dose call that is already happening (no extra calls), after the dose is recorded as taken:
+
+- How are you feeling today? On the first dose call at or after the patient's lunch time. Needs the Feeling switch.
+- Did you get your walk or exercises in today? On the last dose call of the day. Needs the Walks and water switch.
+- Have you had enough water today? Also on the last call, only if fewer than two questions were asked that day and water was not asked the day before. Needs the Walks and water switch.
+
+A question is skipped when the patient already said something on that topic today, when it was already asked today, when the dose call ended "not yet", or when calls or consent are off. Answers are logged on the Activity screen like volunteered ones. A walk or water answer never raises an alert. If no dose call falls after lunch, the feeling question is simply not asked that day.
+
+## Emergency redirect (simulated)
+
+When the patient says an emergency word (chest pain, breathlessness, a fall, fainting: the same words as the 108 line), Nadi no longer only says "see a doctor". It stays with her and says one calm fixed line that names the caregiver and keeps the emergency number ("I'm alerting Priya right now. Please stay where you are. If it feels serious, please call 108."), writes the urgent alert, and rings the caregiver's phone at `/caregiver-phone` with the patient's own words. When the caregiver accepts, Nadi tells the patient "I'm connecting you to Priya now" and both screens show Connected. If the caregiver declines or does not answer within 60 seconds, Nadi rings the next contact from setup step 1; if nobody answers it tells the patient "I couldn't reach your family. Please call 108 now." and writes a high-severity "Could not reach family" alert. Until someone taps "I'm with her" on the caregiver phone (or marks the urgent alert handled), Nadi calls the patient back every 5 minutes, at most 3 times, and re-rings the contacts each round. Other symptoms (a headache, tiredness) never start this.
+
+Everything here is simulated in the browser: no real phone call is placed and no real audio is bridged, and the caregiver phone says so on screen. The family rules still apply: with "urgent words" off, or without the caregiver-view consent, Nadi says only the 108 line (as before). Quiet hours never hold an emergency back. The demo has an "Open caregiver phone" link and a "Simulate emergency (demo)" button beside the phone at `/phone`. The Hindi lines are not native-reviewed. The timings are constants in `app/emergency/model.py`, not environment variables. See [docs/ALERTS.md](docs/ALERTS.md) and [docs/VOICE_FLOWS.md](docs/VOICE_FLOWS.md).
 
 ## Measure it
 
 - `bash scripts/test.sh` runs the whole test suite inside the image, in demo mode.
 - `docker compose run --rm --no-deps nadi python scripts/eval.py` runs the evaluation with no key and no network (add `--live` with a key set to run the live half).
+- `python scripts/ocr_bench.py` runs every available OCR engine over the synthetic prescription corpus in `data/eval/rx_corpus/` and reports per-field accuracy, flagged versus wrong-but-confident rows and latency; the numbers and the recommendation are in [docs/OCR_BENCH.md](docs/OCR_BENCH.md). The corpus is rebuilt by `scripts/make_rx_corpus.py`.
 - `bash scripts/smoke.sh` runs the whole no-key path in an isolated Compose project, including a restart.
 - `bash scripts/fresh_clone_smoke.sh` clones the committed HEAD with no `.env` and runs the judge path end to end.
 - `python3 scripts/secret_scan.py` scans every commit and the tracked files for a key.
@@ -92,6 +118,8 @@ The utterance sets were written by the parser's author, so their scores are regr
 ## Known limits
 
 - Stop is cleared only by demo reset. There is no in-product resume.
+- Family rules (setup step 4) and what enforces them: medicine reminders off places no dose call; quiet hours (optional, off by default; setup step 1 has a "Quiet hours" switch with From and To times) place no call only while switched on; "Nadi calls again after 15 min" off skips the one re-call (the meal call-back stays); meals off stops meal records, missed-meal alerts and meal-profile flags; walk and water and "how she feels" off stop those records; urgent words off stops the caregiver alert (Nadi still tells the patient to call 108); "ask me first" keeps an order waiting for approval while "order within budget" places a DEMO order at once. Stored only: the best times to call, the budget amount (demo orders carry no price to compare) and the pharmacy name (only the DEMO partner exists).
+- Allergy, condition and diet flags come from a small demo list (`data/profile_rules.json`), not medical advice. A flag asks the family to check with the doctor or pharmacist; no flag never means a medicine or food is safe.
 - A setup call answered "No", or a stop phrase on the setup call, is "Not now" per D-P6: nothing saved, "Call again" offered, no stop flag, no refusal alert.
 - Uncalled doses read "Not called" and do not escalate.
 - Hindi is not native-reviewed.

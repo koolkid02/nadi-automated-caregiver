@@ -146,9 +146,9 @@ def test_no_speech_twice_at_the_meal_question_goes_on_to_the_medicines(rx_open):
     call_id, turn = ring_dinner(client)
     first = tap(client, call_id, turn, "no_speech")
     assert phrases(first) == ["dose_meal_ask_again"] and ids(first) == ["eaten", "not_eaten"] and first["ended"] is False
-    assert said(first) == "Sorry, I didn't catch that. Did you have your dinner? Please say yes, or not yet."
+    assert said(first) == "Sorry, I didn't quite catch that. Did you have your dinner? You can say yes, or not yet."
     second = tap(client, call_id, first, "no_speech")
-    assert phrases(second) == ["dose_meds"] and ids(second) == ["taken", "not_yet"]
+    assert phrases(second) == ["dose_bridge_meds", "dose_meds"] and ids(second) == ["taken", "not_yet"]
     assert slot(client)["status"] == "calling"
     patients = rows(client, f"SELECT intent, intent_source, text FROM call_turns WHERE call_id = {call_id} AND speaker = 'patient' ORDER BY seq")
     assert [(p["intent"], p["intent_source"], p["text"]) for p in patients] == [("no_speech", "silence", None)] * 2
@@ -164,7 +164,7 @@ def test_no_speech_at_the_food_question_goes_on_and_at_the_medicine_question_is_
     assert phrases(again) == ["dose_ask_again"] and again["ended"] is False and ids(again) == ["taken", "not_yet"]
     assert slot(client)["status"] == "calling"
     hint = tap(client, call_id, again, "no_speech")
-    assert phrases(hint) == ["dose_ask_again", "dose_tap_hint"]
+    assert phrases(hint) == ["dose_ask_again_2", "dose_tap_hint"]
     assert slot(client)["status"] == "calling"
     assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] is None
 
@@ -250,7 +250,7 @@ def test_the_table_row_by_row():
     first = step(meal, "unclear", sc)
     assert first.conv.step == "meal" and first.conv.unclear == 1 and ph(first.say) == ["dose_meal_ask_again"]
     second = step(first.conv, "no_speech", sc)
-    assert second.conv.step == "meds" and second.conv.unclear == 0 and ph(second.say) == ["dose_meds"]
+    assert second.conv.step == "meds" and second.conv.unclear == 0 and ph(second.say) == ["dose_bridge_meds", "dose_meds"]
 
     meds = eaten.conv
     assert step(meds, "taken", sc).outcome == "taken" and ph(step(meds, "taken", sc).say) == ["dose_taken_night"]
@@ -258,7 +258,7 @@ def test_the_table_row_by_row():
     again = step(meds, "unclear", sc)
     assert again.conv.unclear == 1 and ph(again.say) == ["dose_ask_again"] and again.outcome is None
     hint = step(again.conv, "no_speech", sc)
-    assert hint.conv.unclear == 2 and ph(hint.say) == ["dose_ask_again", "dose_tap_hint"]
+    assert hint.conv.unclear == 2 and ph(hint.say) == ["dose_ask_again_2", "dose_tap_hint"]
     # An intent the question does not offer is unclear, never an outcome.
     assert step(meal, "taken", sc).outcome is None and step(meds, "eaten", sc).outcome is None
 
@@ -466,7 +466,7 @@ def test_two_unclear_spoken_replies_at_the_meal_question_go_on_to_the_medicines(
     first = spoke(client, call_id, turn)
     assert phrases(first) == ["dose_meal_ask_again"] and ids(first) == ["eaten", "not_eaten"]
     second = spoke(client, call_id, first)
-    assert phrases(second) == ["dose_meds"] and ids(second) == ["taken", "not_yet"]
+    assert phrases(second) == ["dose_bridge_meds", "dose_meds"] and ids(second) == ["taken", "not_yet"]
     assert slot(client)["status"] == "calling"
 
 
@@ -547,7 +547,7 @@ def test_the_order_is_warning_then_stop_then_repeat_and_which_one_then_the_meani
     use_stt(client, ScriptedSTT("seene mein dard, phir se"))
     call_id, turn = ring_dinner(client)
     warned = spoke(client, call_id, turn)
-    assert warned["ended"] is True and phrases(warned) == ["call_warning"]
+    assert warned["ended"] is True and phrases(warned) == ["emergency_alerting"]
     assert rows(client, f"SELECT outcome FROM calls WHERE id = {call_id}")[0]["outcome"] == "warning"
 
 
