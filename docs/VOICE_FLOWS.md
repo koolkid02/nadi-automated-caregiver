@@ -2,8 +2,7 @@
 
 Read from the code on 12 Dec 2026. GitHub renders the Mermaid blocks below; so does https://mermaid.live.
 
-Legend: solid boxes are built and running. Boxes marked **(in progress)** are being added right now (feeling acknowledgements,
-daily check-ins, the wider Ask Nadi router). Section 5 is the composer for several meanings in one reply.
+Legend: solid boxes are built and running. Section 5 is the composer for several meanings in one reply.
 
 Rule that shapes every flow: Nadi never writes free-form medical answers. Every spoken line is a fixed phrase or a fact read from
 the patient's own records. A model (sarvam-105b) may only pick one meaning from a closed list, or write an Ask Nadi answer that is
@@ -13,10 +12,10 @@ checked against the prescription before it is shown, and anything else goes to t
 
 ```mermaid
 flowchart TD
-    T[Scheduler tick, every 15 s<br/>app/calls/orchestrator.tick] --> G{Gates}
+    T[Scheduler tick, every 5 s<br/>app/calls/orchestrator.tick] --> G{Gates}
     G -- "no consent / reminders off /<br/>quiet hours on / calls stopped /<br/>another call open" --> X[No call.<br/>Demo panel shows the exact reason]
     G -- ok --> R[Create calls row, state ringing<br/>kind dose or test]
-    R --> E[Event stream /api/events<br/>call.ringing]
+    R --> E[Event stream /api/events<br/>call.incoming]
     E --> P[Simulated phone /phone rings, 30 s]
     P -- not answered --> M[Call ends no_answer<br/>dose_store.settle]
     M --> M1[Retry once after 15 min]
@@ -59,13 +58,13 @@ sequenceDiagram
             API->>LLM: pick ONE meaning from the closed list
             LLM-->>API: taken_check / not_yet / unknown
         end
-        API->>Adv: feeling acknowledgement line (in progress)<br/>then the next fixed question
+        API->>Adv: feeling acknowledgement line <br/>then the next fixed question
         Adv-->>API: Say lines + outcome
     end
     API->>Rec: call_events, activity_events (meal, walk, water, feeling),<br/>alerts: missed_meal, refill_request, profile flag
     API->>TTS: the Say lines
     TTS-->>Pt: audio and captions
-    Note over API,Rec: Patient words are never stored in the database.<br/>Only the dev trace file has them, and only with NADI_DEBUG_TRACE=1.
+    Note over API,Rec: The raw recording is never stored (memory only) and call_turns keeps no patient text for voice replies.<br/>A short quote of what was said IS kept on the records that need one: call_events.quote, activity_events.said_quote,<br/>alerts.quote and family_questions, so the caregiver sees it. The full heard text is also in the dev trace file only with NADI_DEBUG_TRACE=1.
 ```
 
 ## 3. Ask Nadi (patient chat and ask-by-voice)
@@ -79,7 +78,7 @@ flowchart TD
     H -- yes --> GR{Bare greeting?}
     GR -- yes --> GG[Greet back, no model]
     GR -- no --> FX["Fixed intents (demo mode):<br/>which now, next call, repeat plan, what for"]
-    FX --> RT[ask_router: her_day, her_medicines,<br/>food and mixing, reach family, small talk<br/>(wider router in progress)]
+    FX --> RT[ask_router: her_day, her_medicines,<br/>food and mixing, reach family, small talk]
     RT -- known --> AN[ask_answers: read from her records<br/>or from fixed lines]
     RT -- unknown --> LV{Live key?}
     LV -- yes --> MD[Guarded model answer<br/>shown only if check_answer passes:<br/>no off-plan drugs, no new numbers]

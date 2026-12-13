@@ -13,7 +13,7 @@ from starlette.datastructures import UploadFile
 
 from app.api.chat import setup_turn
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
-from app import emergency
+from app import debug_trace, emergency
 from app.calls import checkins, dose_store, talk
 from app.calls.dose import DOSE_KIND, find_warning, wants_stop
 from app.calls.orchestrator import TEST_KIND, end_call, expire_ringing
@@ -332,6 +332,7 @@ async def reply_voice(call_id: int, request: Request) -> TurnOut:
         )
         text = (transcript.text if transcript else "").strip()
         transcript_text = text or None  # an empty transcript is never shown as a reply
+        debug_trace.trace("call_voice", call_id=call_id, lang=language, transcript=text)  # dev trace only (NADI_DEBUG_TRACE)
     except (SarvamError, ProviderUnavailable) as exc:
         log.warning("voice reply not transcribed status=%s", getattr(exc, "status", type(exc).__name__))
     finally:

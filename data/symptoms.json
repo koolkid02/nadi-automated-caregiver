@@ -1,1935 +1,1946 @@
 {
- "_meta": {
-  "purpose": "The one symptom glossary read by app/symptoms.py: the call reader, the activity log, chat and Ask Nadi.",
-  "tiers": "urgent = the emergency redirect; notify = tell the caregiver. These tiers are PRODUCT ASSUMPTIONS and must be reviewed by a clinician before any real use. Nadi never diagnoses.",
-  "review": "author-written, not clinician-reviewed, Hindi and Hinglish not native-reviewed"
- },
- "symptoms": [
-  {
-   "id": "chest_pain",
-   "tier": "urgent",
-   "en": [
-    "chest pain",
-    "pain in my chest",
-    "pain in the chest",
-    "my chest hurts",
-    "chest is paining",
-    "tightness in my chest",
-    "chest feels tight"
-   ],
-   "hi": [
-    "सीने में दर्द",
-    "छाती में दर्द",
-    "सीने में जकड़न",
-    "दिल में दर्द"
-   ],
-   "hinglish": [
-    "seene mein dard",
-    "seene me dard",
-    "chhati mein dard",
-    "chaati mein dard",
-    "dil mein dard",
-    "dil me dard",
-    "seene mein jakdan"
-   ]
-  },
-  {
-   "id": "breathless",
-   "tier": "urgent",
-   "en": [
-    "cannot breathe",
-    "can't breathe",
-    "cant breathe",
-    "short of breath",
-    "breathless",
-    "difficulty breathing",
-    "trouble breathing",
-    "hard to breathe",
-    "struggling to breathe"
-   ],
-   "hi": [
-    "सांस नहीं",
-    "साँस नहीं",
-    "सांस फूल रही",
-    "साँस लेने में दिक्कत",
-    "सांस लेने में तकलीफ"
-   ],
-   "hinglish": [
-    "saans nahi aa rahi",
-    "saans nahi",
-    "saans phool rahi",
-    "saans lene mein dikkat",
-    "saans lene mein taklif",
-    "dam ghut raha hai"
-   ]
-  },
-  {
-   "id": "fainting",
-   "tier": "urgent",
-   "en": [
-    "i fainted",
-    "fainted",
-    "i feel faint",
-    "i am about to faint",
-    "blacked out",
-    "passed out",
-    "lost consciousness",
-    "unconscious"
-   ],
-   "hi": [
-    "बेहोश",
-    "बेहोशी",
-    "बेहोश हो गया",
-    "बेहोश हो गई"
-   ],
-   "hinglish": [
-    "behosh",
-    "behoshi",
-    "behosh ho gaya",
-    "behosh ho gayi",
-    "behosh ho gaye"
-   ]
-  },
-  {
-   "id": "fall_injury",
-   "tier": "urgent",
-   "en": [
-    "i fell",
-    "i have fallen",
-    "fell down",
-    "i fell down and hurt",
-    "fall and hurt my head",
-    "slipped and fell"
-   ],
-   "hi": [
-    "मैं गिर गया",
-    "मैं गिर गई",
-    "गिर पड़ी",
-    "गिर पड़ा",
-    "फिसल कर गिर"
-   ],
-   "hinglish": [
-    "main gir gaya",
-    "main gir gayi",
-    "gir padi",
-    "gir pada",
-    "phisal kar gir",
-    "mai gir gaya",
-    "mai gir gayi"
-   ]
-  },
-  {
-   "id": "stroke_face",
-   "tier": "urgent",
-   "en": [
-    "face is drooping",
-    "my face is drooping",
-    "face drooping",
-    "face has gone crooked",
-    "mouth is drooping",
-    "face is numb"
-   ],
-   "hi": [
-    "चेहरा टेढ़ा",
-    "मुँह टेढ़ा",
-    "चेहरा सुन्न"
-   ],
-   "hinglish": [
-    "chehra tedha",
-    "munh tedha",
-    "chehra sunn"
-   ]
-  },
-  {
-   "id": "stroke_speech",
-   "tier": "urgent",
-   "en": [
-    "slurred speech",
-    "cannot speak properly",
-    "can't speak properly",
-    "words are not coming out",
-    "cannot speak",
-    "trouble speaking"
-   ],
-   "hi": [
-    "बोल नहीं पा",
-    "ज़ुबान लड़खड़ा",
-    "जुबान लड़खड़ा",
-    "बोलने में दिक्कत"
-   ],
-   "hinglish": [
-    "bol nahi pa raha",
-    "bol nahi pa rahi",
-    "zubaan ladkhada",
-    "jubaan ladkhada",
-    "bolne mein dikkat"
-   ]
-  },
-  {
-   "id": "one_side_weak",
-   "tier": "urgent",
-   "en": [
-    "one side of my body is weak",
-    "my left arm is weak and numb",
-    "my right arm is weak and numb",
-    "cannot move my arm",
-    "cannot move my leg",
-    "one side is numb",
-    "half my body is numb",
-    "cannot lift my arm"
-   ],
-   "hi": [
-    "एक तरफ कमजोरी",
-    "आधा शरीर सुन्न",
-    "हाथ नहीं उठ रहा",
-    "एक तरफ सुन्न"
-   ],
-   "hinglish": [
-    "ek taraf kamzori",
-    "aadha sharir sunn",
-    "haath nahi utha pa raha",
-    "ek taraf sunn"
-   ]
-  },
-  {
-   "id": "heavy_bleeding",
-   "tier": "urgent",
-   "en": [
-    "heavy bleeding",
-    "bleeding a lot",
-    "bleeding heavily",
-    "blood is not stopping",
-    "blood will not stop",
-    "lot of blood"
-   ],
-   "hi": [
-    "बहुत खून",
-    "खून बह रहा",
-    "खून नहीं रुक रहा"
-   ],
-   "hinglish": [
-    "bahut khoon",
-    "khoon beh raha hai",
-    "khoon nahi ruk raha",
-    "khoon aa raha hai"
-   ]
-  },
-  {
-   "id": "severe_headache",
-   "tier": "urgent",
-   "en": [
-    "worst headache of my life",
-    "sudden severe headache",
-    "very severe headache",
-    "sudden terrible headache",
-    "sudden strong headache"
-   ],
-   "hi": [
-    "अचानक तेज सिर दर्द",
-    "बहुत तेज सिर दर्द",
-    "अचानक बहुत तेज़ सिर दर्द"
-   ],
-   "hinglish": [
-    "achanak tez sar dard",
-    "achanak bahut tez sir dard",
-    "bahut tez sir dard",
-    "bahut tez sar dard"
-   ]
-  },
-  {
-   "id": "seizure",
-   "tier": "urgent",
-   "en": [
-    "seizure",
-    "having a fit",
-    "convulsions",
-    "fits",
-    "shaking uncontrollably"
-   ],
-   "hi": [
-    "दौरा पड़ा",
-    "मिर्गी का दौरा",
-    "झटके आ रहे"
-   ],
-   "hinglish": [
-    "daura pada",
-    "daura aa gaya",
-    "mirgi ka daura",
-    "jhatke aa rahe hain"
-   ]
-  },
-  {
-   "id": "vomit_blood",
-   "tier": "urgent",
-   "en": [
-    "vomiting blood",
-    "vomited blood",
-    "blood in my vomit",
-    "coughing up blood",
-    "coughing blood"
-   ],
-   "hi": [
-    "खून की उल्टी",
-    "उल्टी में खून",
-    "खून की खांसी"
-   ],
-   "hinglish": [
-    "khoon ki ulti",
-    "ulti mein khoon",
-    "khoon ki khansi"
-   ]
-  },
-  {
-   "id": "choking",
-   "tier": "urgent",
-   "en": [
-    "choking",
-    "something is stuck in my throat",
-    "i am choking"
-   ],
-   "hi": [
-    "गला घुट रहा",
-    "गले में कुछ अटका"
-   ],
-   "hinglish": [
-    "gala ghut raha hai",
-    "gale mein kuch atka"
-   ]
-  },
-  {
-   "id": "self_harm",
-   "tier": "urgent",
-   "en": [
-    "i want to die",
-    "i want to end my life",
-    "i do not want to live",
-    "dont want to live"
-   ],
-   "hi": [
-    "मरना चाहता",
-    "मरना चाहती",
-    "जीना नहीं चाहता",
-    "जीना नहीं चाहती"
-   ],
-   "hinglish": [
-    "marna chahta hoon",
-    "marna chahti hoon",
-    "jeena nahi chahta",
-    "jeena nahi chahti"
-   ]
-  },
-  {
-   "id": "palpitation_urgent",
-   "tier": "urgent",
-   "en": [
-    "my heart is racing and i feel faint",
-    "heart is pounding and chest hurts"
-   ],
-   "hi": [
-    "दिल घबरा रहा है",
-    "दिल घबरा रहा"
-   ],
-   "hinglish": [
-    "dil ghabra raha hai",
-    "dil ghabra raha",
-    "dil ghabra rahi hai"
-   ]
-  },
-  {
-   "id": "headache",
-   "tier": "notify",
-   "en": [
-    "headache",
-    "head hurts",
-    "my head hurts",
-    "pain in my head",
-    "have a headache",
-    "having a headache",
-    "head is paining",
-    "head pain",
-    "head is hurting",
-    "head is aching",
-    "head aching",
-    "my head aches",
-    "head aches",
-    "head is heavy"
-   ],
-   "hi": [
-    "सिर में दर्द",
-    "सर में दर्द",
-    "सिर दर्द",
-    "सर दर्द",
-    "सिर भारी",
-    "मेरे सिर में दर्द"
-   ],
-   "hinglish": [
-    "sir mein dard",
-    "sir me dard",
-    "sar mein dard",
-    "sar me dard",
-    "sir dard",
-    "sar dard",
-    "sir bhari",
-    "sar bhari",
-    "sar dukh raha hai"
-   ]
-  },
-  {
-   "id": "dizzy",
-   "tier": "notify",
-   "en": [
-    "feeling dizzy",
-    "i feel dizzy",
-    "i am dizzy",
-    "dizziness",
-    "head is spinning",
-    "room is spinning",
-    "feel giddy",
-    "giddiness"
-   ],
-   "hi": [
-    "चक्कर आ रहा",
-    "चक्कर आ रहे",
-    "चक्कर",
-    "सिर घूम रहा"
-   ],
-   "hinglish": [
-    "chakkar aa raha hai",
-    "chakkar aa rahe hain",
-    "chakkar aa rahe",
-    "chakkar",
-    "sir ghoom raha hai",
-    "sar ghoom raha hai"
-   ]
-  },
-  {
-   "id": "nausea",
-   "tier": "notify",
-   "en": [
-    "nausea",
-    "nauseous",
-    "feel like vomiting",
-    "feel sick",
-    "feeling sick",
-    "feeling nauseous"
-   ],
-   "hi": [
-    "जी मिचला",
-    "मतली",
-    "जी मचल रहा"
-   ],
-   "hinglish": [
-    "ji michla raha hai",
-    "ji machal raha hai",
-    "matli",
-    "ulti jaisa lag raha hai"
-   ]
-  },
-  {
-   "id": "vomiting",
-   "tier": "notify",
-   "en": [
-    "vomiting",
-    "i vomited",
-    "throwing up",
-    "i threw up",
-    "vomit"
-   ],
-   "hi": [
-    "उल्टी",
-    "उल्टी हो रही",
-    "उल्टी हुई"
-   ],
-   "hinglish": [
-    "ulti",
-    "ulti ho rahi hai",
-    "ulti hui",
-    "ulti ho gayi"
-   ]
-  },
-  {
-   "id": "shivering",
-   "tier": "notify",
-   "en": [
-    "shivering",
-    "i am shivering",
-    "hands are shivering",
-    "hands shivering",
-    "hands are shaking",
-    "hands shaking",
-    "hands are trembling",
-    "hands trembling",
-    "my hands shake",
-    "trembling",
-    "body is shaking",
-    "shaking",
-    "tremors",
-    "feel cold and shivering"
-   ],
-   "hi": [
-    "हाथ काँप रहे हैं",
-    "हाथ कांप रहे हैं",
-    "हाथ काँप रहे",
-    "हाथ कांप रहे",
-    "कंपकंपी",
-    "कंपकपी",
-    "काँप रहा",
-    "कांप रहा",
-    "काँप रही",
-    "कांप रही"
-   ],
-   "hinglish": [
-    "haath kaap rahe hain",
-    "haath kaanp rahe hain",
-    "hath kaap rahe hain",
-    "haath kaanp rahe",
-    "haath kaap rahe",
-    "kaap raha hoon",
-    "kaanp raha hoon",
-    "kaap rahi hoon",
-    "kaanp rahi hoon",
-    "kampkampi",
-    "kanpkanpi",
-    "kapkapi",
-    "thand lag rahi hai aur kaap"
-   ]
-  },
-  {
-   "id": "fever",
-   "tier": "notify",
-   "en": [
-    "fever",
-    "i have a fever",
-    "feeling feverish",
-    "feverish",
-    "high temperature",
-    "body is hot",
-    "running a temperature"
-   ],
-   "hi": [
-    "बुखार",
-    "बुखार है",
-    "बदन गर्म"
-   ],
-   "hinglish": [
-    "bukhar",
-    "bukhar hai",
-    "bukhaar",
-    "badan garam hai",
-    "tez bukhar"
-   ]
-  },
-  {
-   "id": "cough",
-   "tier": "notify",
-   "en": [
-    "cough",
-    "coughing",
-    "i have a cough",
-    "cold and cough",
-    "dry cough"
-   ],
-   "hi": [
-    "खांसी",
-    "खाँसी",
-    "खांसी आ रही"
-   ],
-   "hinglish": [
-    "khansi",
-    "khaansi",
-    "khansi aa rahi hai",
-    "khansi ho rahi hai"
-   ]
-  },
-  {
-   "id": "cold",
-   "tier": "notify",
-   "en": [
-    "running nose",
-    "runny nose",
-    "blocked nose",
-    "i have a cold",
-    "sneezing"
-   ],
-   "hi": [
-    "जुकाम",
-    "नाक बह रही",
-    "छींक"
-   ],
-   "hinglish": [
-    "zukaam",
-    "jukam",
-    "naak beh rahi hai",
-    "chheenk aa rahi hai"
-   ]
-  },
-  {
-   "id": "sore_throat",
-   "tier": "notify",
-   "en": [
-    "sore throat",
-    "throat is paining",
-    "throat pain",
-    "pain in my throat"
-   ],
-   "hi": [
-    "गले में दर्द",
-    "गला खराब"
-   ],
-   "hinglish": [
-    "gale mein dard",
-    "gale me dard",
-    "gala kharab hai"
-   ]
-  },
-  {
-   "id": "weak",
-   "tier": "notify",
-   "en": [
-    "i feel weak",
-    "feeling weak",
-    "i am weak",
-    "weakness",
-    "feel weak",
-    "am weak",
-    "feel very weak"
-   ],
-   "hi": [
-    "कमजोरी",
-    "कमज़ोरी",
-    "कमजोरी लग रही है",
-    "बहुत कमजोरी"
-   ],
-   "hinglish": [
-    "kamzori",
-    "kamjori",
-    "kamzori lag rahi hai",
-    "kamzori hai",
-    "bahut kamzori",
-    "kamzori ho rahi hai"
-   ]
-  },
-  {
-   "id": "tired_morning",
-   "tier": "notify",
-   "en": [
-    "tired in the morning",
-    "tired this morning",
-    "tired every morning",
-    "morning tiredness"
-   ],
-   "hi": [
-    "सुबह थकान",
-    "सुबह थकावट"
-   ],
-   "hinglish": [
-    "subah thakaan",
-    "subah thakan",
-    "subah thakawat"
-   ]
-  },
-  {
-   "id": "tired",
-   "tier": "notify",
-   "en": [
-    "i feel tired",
-    "feeling tired",
-    "i am tired",
-    "i'm tired",
-    "so tired",
-    "feel tired",
-    "am tired",
-    "tired and weak",
-    "exhausted",
-    "feeling exhausted"
-   ],
-   "hi": [
-    "थकान",
-    "थकान लग रही है",
-    "थक गया हूं",
-    "थक गई हूं",
-    "बहुत थकान",
-    "थकावट"
-   ],
-   "hinglish": [
-    "thakan",
-    "thakaan",
-    "thakan lag rahi hai",
-    "thakan hai",
-    "thak gaya hoon",
-    "thak gayi hoon",
-    "bahut thakan",
-    "thakawat"
-   ]
-  },
-  {
-   "id": "knee_pain",
-   "tier": "notify",
-   "en": [
-    "knee pain",
-    "knee hurts",
-    "knees hurt",
-    "my knee hurts",
-    "pain in my knee",
-    "pain in my knees",
-    "knees are paining",
-    "knee is paining"
-   ],
-   "hi": [
-    "घुटने में दर्द",
-    "घुटनों में दर्द"
-   ],
-   "hinglish": [
-    "ghutne mein dard",
-    "ghutne me dard",
-    "ghutnon mein dard",
-    "ghutno mein dard"
-   ]
-  },
-  {
-   "id": "back_pain",
-   "tier": "notify",
-   "en": [
-    "back pain",
-    "my back hurts",
-    "pain in my back",
-    "back is paining",
-    "have back pain",
-    "backache"
-   ],
-   "hi": [
-    "कमर में दर्द",
-    "पीठ में दर्द",
-    "कमर दर्द"
-   ],
-   "hinglish": [
-    "kamar mein dard",
-    "kamar me dard",
-    "peeth mein dard",
-    "kamar dard"
-   ]
-  },
-  {
-   "id": "neck_pain",
-   "tier": "notify",
-   "en": [
-    "neck pain",
-    "neck is paining",
-    "pain in my neck",
-    "stiff neck"
-   ],
-   "hi": [
-    "गर्दन में दर्द",
-    "गर्दन अकड़"
-   ],
-   "hinglish": [
-    "gardan mein dard",
-    "gardan me dard",
-    "gardan akad gayi"
-   ]
-  },
-  {
-   "id": "shoulder_pain",
-   "tier": "notify",
-   "en": [
-    "shoulder pain",
-    "my shoulder hurts",
-    "pain in my shoulder"
-   ],
-   "hi": [
-    "कंधे में दर्द"
-   ],
-   "hinglish": [
-    "kandhe mein dard",
-    "kandhe me dard"
-   ]
-  },
-  {
-   "id": "joint_pain",
-   "tier": "notify",
-   "en": [
-    "joint pain",
-    "my joints hurt",
-    "pain in my joints",
-    "joints are paining",
-    "arthritis pain"
-   ],
-   "hi": [
-    "जोड़ों में दर्द",
-    "जोड़ो में दर्द"
-   ],
-   "hinglish": [
-    "jodon mein dard",
-    "jodo mein dard",
-    "jodon me dard"
-   ]
-  },
-  {
-   "id": "hand_pain",
-   "tier": "notify",
-   "en": [
-    "pain in my hands",
-    "my hands hurt",
-    "hand pain",
-    "pain in my hand",
-    "my hand hurts"
-   ],
-   "hi": [
-    "हाथ में दर्द",
-    "हाथों में दर्द"
-   ],
-   "hinglish": [
-    "haath mein dard",
-    "haath me dard",
-    "haathon mein dard"
-   ]
-  },
-  {
-   "id": "leg_pain",
-   "tier": "notify",
-   "en": [
-    "leg pain",
-    "my legs hurt",
-    "pain in my legs",
-    "pain in my leg",
-    "my leg hurts",
-    "legs are paining",
-    "calf pain",
-    "cramps in my legs"
-   ],
-   "hi": [
-    "पैर में दर्द",
-    "पैरों में दर्द",
-    "टांग में दर्द",
-    "पैर में ऐंठन"
-   ],
-   "hinglish": [
-    "pair mein dard",
-    "pair me dard",
-    "pairon mein dard",
-    "taang mein dard",
-    "pair mein aithan",
-    "pairon mein aithan"
-   ]
-  },
-  {
-   "id": "foot_pain",
-   "tier": "notify",
-   "en": [
-    "foot pain",
-    "pain in my foot",
-    "my feet hurt",
-    "pain in my feet",
-    "burning in my feet"
-   ],
-   "hi": [
-    "पैर के तलवे में दर्द",
-    "तलवों में जलन"
-   ],
-   "hinglish": [
-    "talve mein dard",
-    "talvon mein jalan"
-   ]
-  },
-  {
-   "id": "hip_pain",
-   "tier": "notify",
-   "en": [
-    "hip pain",
-    "pain in my hip",
-    "my hip hurts"
-   ],
-   "hi": [
-    "कूल्हे में दर्द"
-   ],
-   "hinglish": [
-    "kulhe mein dard",
-    "kulhe me dard"
-   ]
-  },
-  {
-   "id": "stomach_pain",
-   "tier": "notify",
-   "en": [
-    "stomach pain",
-    "stomach ache",
-    "stomach hurts",
-    "my stomach hurts",
-    "pain in my stomach",
-    "belly pain",
-    "pain in my belly",
-    "stomach cramps"
-   ],
-   "hi": [
-    "पेट में दर्द",
-    "पेट दर्द",
-    "पेट में ऐंठन"
-   ],
-   "hinglish": [
-    "pet mein dard",
-    "pet me dard",
-    "pet dard",
-    "pet mein marod"
-   ]
-  },
-  {
-   "id": "acidity",
-   "tier": "notify",
-   "en": [
-    "acidity",
-    "acid reflux",
-    "heartburn",
-    "burning in my stomach",
-    "burning in my chest after food",
-    "gas problem"
-   ],
-   "hi": [
-    "एसिडिटी",
-    "पेट में जलन",
-    "सीने में जलन",
-    "गैस"
-   ],
-   "hinglish": [
-    "acidity",
-    "pet mein jalan",
-    "seene mein jalan",
-    "gas ban rahi hai",
-    "gas ki problem"
-   ]
-  },
-  {
-   "id": "bloating",
-   "tier": "notify",
-   "en": [
-    "bloated",
-    "bloating",
-    "stomach feels full of gas",
-    "gas in my stomach"
-   ],
-   "hi": [
-    "पेट फूल",
-    "पेट फूला"
-   ],
-   "hinglish": [
-    "pet phool gaya",
-    "pet phula hua",
-    "pet mein gas"
-   ]
-  },
-  {
-   "id": "constipation",
-   "tier": "notify",
-   "en": [
-    "constipation",
-    "constipated",
-    "cannot pass stool",
-    "not passing stool",
-    "hard stool"
-   ],
-   "hi": [
-    "कब्ज",
-    "कब्ज़",
-    "पेट साफ नहीं"
-   ],
-   "hinglish": [
-    "kabz",
-    "kabj",
-    "pet saaf nahi",
-    "potty nahi ho rahi"
-   ]
-  },
-  {
-   "id": "diarrhoea",
-   "tier": "notify",
-   "en": [
-    "diarrhoea",
-    "diarrhea",
-    "loose motions",
-    "loose stools",
-    "watery stool",
-    "stomach upset"
-   ],
-   "hi": [
-    "दस्त",
-    "पतला पाखाना",
-    "लूज मोशन"
-   ],
-   "hinglish": [
-    "dast",
-    "loose motion",
-    "loose motions",
-    "patli potty",
-    "pet kharab hai"
-   ]
-  },
-  {
-   "id": "black_stool",
-   "tier": "notify",
-   "en": [
-    "black stool",
-    "black motion",
-    "blood in stool",
-    "blood in my stool"
-   ],
-   "hi": [
-    "काला पाखाना",
-    "पाखाने में खून"
-   ],
-   "hinglish": [
-    "kala potty",
-    "potty mein khoon",
-    "kala pakhana"
-   ]
-  },
-  {
-   "id": "urine_burning",
-   "tier": "notify",
-   "en": [
-    "burning while passing urine",
-    "burning urine",
-    "pain while urinating",
-    "burning when i pee",
-    "urine burns"
-   ],
-   "hi": [
-    "पेशाब में जलन",
-    "पेशाब में दर्द"
-   ],
-   "hinglish": [
-    "peshab mein jalan",
-    "peshab me jalan",
-    "peshab mein dard"
-   ]
-  },
-  {
-   "id": "frequent_urine",
-   "tier": "notify",
-   "en": [
-    "passing urine too often",
-    "frequent urination",
-    "going to toilet every hour",
-    "cannot hold urine",
-    "urine leaks"
-   ],
-   "hi": [
-    "बार बार पेशाब",
-    "बार-बार पेशाब",
-    "पेशाब रुक नहीं"
-   ],
-   "hinglish": [
-    "baar baar peshab",
-    "baar baar peshab aa raha hai",
-    "peshab rukta nahi"
-   ]
-  },
-  {
-   "id": "no_urine",
-   "tier": "notify",
-   "en": [
-    "not passing urine",
-    "passing very little urine",
-    "no urine since morning",
-    "cannot pass urine"
-   ],
-   "hi": [
-    "पेशाब नहीं आ रहा",
-    "पेशाब नहीं हो रहा"
-   ],
-   "hinglish": [
-    "peshab nahi aa raha",
-    "peshab nahi ho raha",
-    "peshab bahut kam"
-   ]
-  },
-  {
-   "id": "swelling_feet",
-   "tier": "notify",
-   "en": [
-    "swelling in my feet",
-    "swollen feet",
-    "swollen legs",
-    "legs are swollen",
-    "feet are swollen",
-    "swollen ankles",
-    "swelling in my legs"
-   ],
-   "hi": [
-    "पैरों में सूजन",
-    "पैर सूजे",
-    "पैरों में सूजन है"
-   ],
-   "hinglish": [
-    "pairon mein sujan",
-    "pair sooj gaye hain",
-    "pair mein sujan",
-    "pairon me sujan"
-   ]
-  },
-  {
-   "id": "swelling_face",
-   "tier": "notify",
-   "en": [
-    "swollen face",
-    "swelling on my face",
-    "face is swollen",
-    "swollen eyes"
-   ],
-   "hi": [
-    "चेहरे पर सूजन",
-    "चेहरा सूज"
-   ],
-   "hinglish": [
-    "chehre par sujan",
-    "chehra sooj gaya"
-   ]
-  },
-  {
-   "id": "poor_sleep",
-   "tier": "notify",
-   "en": [
-    "cannot sleep",
-    "not able to sleep",
-    "no sleep at night",
-    "poor sleep",
-    "sleepless",
-    "trouble sleeping",
-    "did not sleep",
-    "insomnia"
-   ],
-   "hi": [
-    "नींद नहीं आ रही",
-    "नींद नहीं आती",
-    "रात भर नींद नहीं"
-   ],
-   "hinglish": [
-    "neend nahi aa rahi",
-    "neend nahi aati",
-    "raat bhar neend nahi",
-    "neend nahi aayi"
-   ]
-  },
-  {
-   "id": "sleepy",
-   "tier": "notify",
-   "en": [
-    "too sleepy",
-    "feeling drowsy",
-    "drowsy",
-    "sleeping all day",
-    "very sleepy"
-   ],
-   "hi": [
-    "बहुत नींद",
-    "नींद आ रही है",
-    "सुस्ती"
-   ],
-   "hinglish": [
-    "bahut neend aa rahi hai",
-    "susti",
-    "susti lag rahi hai"
-   ]
-  },
-  {
-   "id": "low_appetite",
-   "tier": "notify",
-   "en": [
-    "no appetite",
-    "not hungry",
-    "do not feel like eating",
-    "don't feel like eating",
-    "lost my appetite",
-    "not eating well",
-    "off my food",
-    "loss of appetite"
-   ],
-   "hi": [
-    "भूख नहीं",
-    "खाने का मन नहीं",
-    "भूख कम"
-   ],
-   "hinglish": [
-    "bhookh nahi lag rahi",
-    "bhook nahi lag rahi",
-    "khane ka mann nahi",
-    "bhookh kam hai",
-    "bhook nahi"
-   ]
-  },
-  {
-   "id": "thirst",
-   "tier": "notify",
-   "en": [
-    "very thirsty",
-    "too much thirst",
-    "mouth is dry",
-    "dry mouth",
-    "always thirsty"
-   ],
-   "hi": [
-    "बहुत प्यास",
-    "मुँह सूख",
-    "प्यास ज्यादा"
-   ],
-   "hinglish": [
-    "bahut pyaas lag rahi hai",
-    "pyaas bahut lag rahi hai",
-    "munh sookh raha hai",
-    "mooh sukh raha hai"
-   ]
-  },
-  {
-   "id": "itching",
-   "tier": "notify",
-   "en": [
-    "itching",
-    "itchy",
-    "i am itching",
-    "skin is itching",
-    "body is itching",
-    "itchy skin"
-   ],
-   "hi": [
-    "खुजली",
-    "खुजली हो रही"
-   ],
-   "hinglish": [
-    "khujli",
-    "khujli ho rahi hai",
-    "khujli ho rahi"
-   ]
-  },
-  {
-   "id": "rash",
-   "tier": "notify",
-   "en": [
-    "rash",
-    "red spots on my skin",
-    "spots on my body",
-    "skin rash",
-    "red patches",
-    "hives",
-    "blisters"
-   ],
-   "hi": [
-    "दाने",
-    "चकत्ते",
-    "लाल दाने",
-    "छाले"
-   ],
-   "hinglish": [
-    "daane",
-    "dane nikle hain",
-    "chakatte",
-    "laal daane",
-    "chhale"
-   ]
-  },
-  {
-   "id": "skin_wound",
-   "tier": "notify",
-   "en": [
-    "wound is not healing",
-    "wound has pus",
-    "pus in my wound",
-    "cut is red and swollen",
-    "sore on my foot"
-   ],
-   "hi": [
-    "घाव नहीं भर रहा",
-    "घाव में मवाद",
-    "जख्म"
-   ],
-   "hinglish": [
-    "ghav nahi bhar raha",
-    "ghaav mein mawad",
-    "zakhm"
-   ]
-  },
-  {
-   "id": "blurred_vision",
-   "tier": "notify",
-   "en": [
-    "blurred vision",
-    "vision is blurry",
-    "blurry vision",
-    "cannot see clearly",
-    "cannot see properly",
-    "eyes are blurry",
-    "double vision",
-    "seeing double"
-   ],
-   "hi": [
-    "धुंधला दिख",
-    "धुंधला दिखाई",
-    "आंखों के आगे अंधेरा",
-    "आँखों के आगे अंधेरा"
-   ],
-   "hinglish": [
-    "dhundhla dikh raha hai",
-    "dhundhla dikhai de raha hai",
-    "dhundhla dikhta hai",
-    "aankhon ke aage andhera",
-    "ankhon ke aage andhera"
-   ]
-  },
-  {
-   "id": "eye_pain",
-   "tier": "notify",
-   "en": [
-    "eye pain",
-    "my eyes hurt",
-    "pain in my eyes",
-    "red eyes",
-    "eyes are watering",
-    "eyes burning"
-   ],
-   "hi": [
-    "आंख में दर्द",
-    "आँख में दर्द",
-    "आंखों में जलन",
-    "आँखें लाल"
-   ],
-   "hinglish": [
-    "aankh mein dard",
-    "ankh mein dard",
-    "aankhon mein jalan",
-    "aankhein laal hain"
-   ]
-  },
-  {
-   "id": "ear_pain",
-   "tier": "notify",
-   "en": [
-    "ear pain",
-    "earache",
-    "pain in my ear",
-    "ringing in my ears",
-    "ear is blocked",
-    "cannot hear properly",
-    "hearing problem"
-   ],
-   "hi": [
-    "कान में दर्द",
-    "कान बज रहे",
-    "कान में आवाज़",
-    "कम सुनाई"
-   ],
-   "hinglish": [
-    "kaan mein dard",
-    "kaan me dard",
-    "kaan baj rahe hain",
-    "kam sunai de raha hai",
-    "kam sunai deta hai"
-   ]
-  },
-  {
-   "id": "toothache",
-   "tier": "notify",
-   "en": [
-    "toothache",
-    "tooth pain",
-    "my tooth hurts",
-    "gum pain",
-    "swollen gums",
-    "pain in my jaw"
-   ],
-   "hi": [
-    "दांत में दर्द",
-    "दाँत में दर्द",
-    "मसूड़ों में दर्द"
-   ],
-   "hinglish": [
-    "daant mein dard",
-    "dant me dard",
-    "dant dard",
-    "masoode mein dard"
-   ]
-  },
-  {
-   "id": "palpitations",
-   "tier": "notify",
-   "en": [
-    "palpitations",
-    "my heart is racing",
-    "heart is beating fast",
-    "heart is pounding",
-    "heart skipping beats",
-    "heartbeat is irregular",
-    "fast heartbeat"
-   ],
-   "hi": [
-    "धड़कन तेज",
-    "दिल की धड़कन",
-    "धड़कन बढ़ गई"
-   ],
-   "hinglish": [
-    "dhadkan tez hai",
-    "dhadkan badh gayi",
-    "dil tez dhadak raha hai",
-    "dil ki dhadkan tez"
-   ]
-  },
-  {
-   "id": "anxiety",
-   "tier": "notify",
-   "en": [
-    "feeling anxious",
-    "i feel anxious",
-    "anxiety",
-    "very worried",
-    "panicking",
-    "i am scared",
-    "feeling restless",
-    "restless",
-    "nervous"
-   ],
-   "hi": [
-    "घबराहट",
-    "बेचैनी",
-    "डर लग रहा",
-    "चिंता हो रही"
-   ],
-   "hinglish": [
-    "ghabrahat",
-    "ghabrahat ho rahi hai",
-    "bechaini",
-    "bechain hoon",
-    "dar lag raha hai",
-    "chinta ho rahi hai",
-    "tension ho rahi hai"
-   ]
-  },
-  {
-   "id": "low_mood",
-   "tier": "notify",
-   "en": [
-    "feeling low",
-    "i feel sad",
-    "feeling sad",
-    "feeling depressed",
-    "feel lonely",
-    "i feel lonely",
-    "crying a lot",
-    "do not feel like doing anything",
-    "no interest in anything"
-   ],
-   "hi": [
-    "उदास",
-    "अकेलापन",
-    "अकेला महसूस",
-    "मन नहीं लग रहा",
-    "रोना आ रहा"
-   ],
-   "hinglish": [
-    "udaas",
-    "udaas hoon",
-    "akelapan lag raha hai",
-    "akela lag raha hai",
-    "mann nahi lag raha",
-    "man nahi lag raha",
-    "rona aa raha hai",
-    "mann udaas hai"
-   ]
-  },
-  {
-   "id": "confusion",
-   "tier": "notify",
-   "en": [
-    "feeling confused",
-    "i am confused",
-    "cannot remember",
-    "forgetting things",
-    "memory problem",
-    "forgot where i am",
-    "mind is not clear"
-   ],
-   "hi": [
-    "भ्रम",
-    "भूल जा रहा",
-    "याददाश्त",
-    "दिमाग साफ नहीं"
-   ],
-   "hinglish": [
-    "bhool jaata hoon",
-    "bhool jati hoon",
-    "yaaddasht kamzor",
-    "yaadasht",
-    "dimaag saaf nahi",
-    "kuch yaad nahi aa raha"
-   ]
-  },
-  {
-   "id": "numbness",
-   "tier": "notify",
-   "en": [
-    "numbness",
-    "numb",
-    "tingling",
-    "pins and needles",
-    "tingling in my hands",
-    "tingling in my feet",
-    "hands are numb",
-    "feet are numb"
-   ],
-   "hi": [
-    "सुन्न",
-    "झुनझुनी",
-    "हाथ सुन्न",
-    "पैर सुन्न"
-   ],
-   "hinglish": [
-    "sunn",
-    "sunn pad gaya",
-    "jhunjhuni",
-    "haath sunn ho gaye",
-    "pair sunn ho gaye",
-    "jhunjhuni ho rahi hai"
-   ]
-  },
-  {
-   "id": "cramps",
-   "tier": "notify",
-   "en": [
-    "muscle cramps",
-    "cramps",
-    "muscle pain",
-    "my muscles are paining",
-    "muscle spasm",
-    "body pain"
-   ],
-   "hi": [
-    "मांसपेशियों में दर्द",
-    "ऐंठन",
-    "बदन दर्द",
-    "शरीर में दर्द",
-    "बदन में दर्द"
-   ],
-   "hinglish": [
-    "maspeshiyon mein dard",
-    "aithan",
-    "badan dard",
-    "badan mein dard",
-    "badan me dard",
-    "sharir mein dard",
-    "body pain ho raha hai"
-   ]
-  },
-  {
-   "id": "body_ache",
-   "tier": "notify",
-   "en": [
-    "body ache",
-    "body is aching",
-    "aching all over",
-    "everything hurts",
-    "i am in pain",
-    "i have pain",
-    "there is pain",
-    "i have aches",
-    "pain all over my body"
-   ],
-   "hi": [
-    "दर्द हो रहा है",
-    "दर्द है",
-    "जगह-जगह दर्द",
-    "पूरे शरीर में दर्द"
-   ],
-   "hinglish": [
-    "dard ho raha hai",
-    "dard hai",
-    "dard ho raha",
-    "poore badan mein dard",
-    "sab jagah dard"
-   ]
-  },
-  {
-   "id": "balance",
-   "tier": "notify",
-   "en": [
-    "losing my balance",
-    "cannot balance",
-    "unsteady",
-    "feel unsteady",
-    "unsteady on my feet",
-    "legs are giving way",
-    "legs feel wobbly"
-   ],
-   "hi": [
-    "संतुलन नहीं",
-    "लड़खड़ा रहा",
-    "चलने में दिक्कत"
-   ],
-   "hinglish": [
-    "santulan nahi",
-    "ladkhada raha hoon",
-    "ladkhada rahi hoon",
-    "chalne mein dikkat",
-    "chal nahi pa raha",
-    "chal nahi pa rahi"
-   ]
-  },
-  {
-   "id": "sweating",
-   "tier": "notify",
-   "en": [
-    "sweating a lot",
-    "too much sweating",
-    "cold sweat",
-    "sweating too much",
-    "sweating"
-   ],
-   "hi": [
-    "बहुत पसीना",
-    "पसीना आ रहा",
-    "ठंडा पसीना"
-   ],
-   "hinglish": [
-    "bahut paseena",
-    "paseena aa raha hai",
-    "thanda paseena",
-    "paseena paseena"
-   ]
-  },
-  {
-   "id": "chills",
-   "tier": "notify",
-   "en": [
-    "chills",
-    "feeling cold",
-    "feel very cold",
-    "feeling chilly"
-   ],
-   "hi": [
-    "ठंड लग रही",
-    "ठंड लग रही है"
-   ],
-   "hinglish": [
-    "thand lag rahi hai",
-    "thand lag rahi",
-    "bahut thand lag rahi hai"
-   ]
-  },
-  {
-   "id": "low_sugar",
-   "tier": "notify",
-   "en": [
-    "sugar is low",
-    "low sugar",
-    "sugar dropped",
-    "blood sugar is high",
-    "sugar is high",
-    "high sugar",
-    "sugar level is high",
-    "sugar level is low"
-   ],
-   "hi": [
-    "शुगर कम",
-    "शुगर बढ़ गई",
-    "शुगर हाई",
-    "शुगर लो"
-   ],
-   "hinglish": [
-    "sugar kam hai",
-    "sugar low hai",
-    "sugar high hai",
-    "sugar badh gayi",
-    "sugar badh gaya",
-    "sugar kam ho gayi"
-   ]
-  },
-  {
-   "id": "high_bp",
-   "tier": "notify",
-   "en": [
-    "blood pressure is high",
-    "bp is high",
-    "high blood pressure",
-    "bp is low",
-    "low blood pressure",
-    "pressure is high",
-    "pressure is low"
-   ],
-   "hi": [
-    "बीपी हाई",
-    "बीपी बढ़ गया",
-    "बीपी लो",
-    "ब्लड प्रेशर"
-   ],
-   "hinglish": [
-    "bp high hai",
-    "bp badh gaya",
-    "bp low hai",
-    "bp bahut hai",
-    "pressure high hai",
-    "pressure low hai",
-    "bp ki problem"
-   ]
-  },
-  {
-   "id": "weight_loss",
-   "tier": "notify",
-   "en": [
-    "losing weight",
-    "lost weight",
-    "weight loss"
-   ],
-   "hi": [
-    "वजन कम हो रहा",
-    "वज़न कम"
-   ],
-   "hinglish": [
-    "wazan kam ho raha hai",
-    "weight kam ho raha hai",
-    "wazan ghat gaya"
-   ]
-  },
-  {
-   "id": "hiccups",
-   "tier": "notify",
-   "en": [
-    "hiccups",
-    "hiccup",
-    "burping a lot",
-    "belching"
-   ],
-   "hi": [
-    "हिचकी",
-    "डकार"
-   ],
-   "hinglish": [
-    "hichki",
-    "hichki aa rahi hai",
-    "dakaar"
-   ]
-  },
-  {
-   "id": "mouth_ulcer",
-   "tier": "notify",
-   "en": [
-    "mouth ulcers",
-    "ulcer in my mouth",
-    "sores in my mouth",
-    "bad taste in my mouth",
-    "tongue is burning"
-   ],
-   "hi": [
-    "मुँह में छाले",
-    "जीभ में जलन"
-   ],
-   "hinglish": [
-    "munh mein chhale",
-    "moonh mein chhale",
-    "jeebh mein jalan"
-   ]
-  },
-  {
-   "id": "hair_skin_dry",
-   "tier": "notify",
-   "en": [
-    "skin is dry",
-    "dry skin",
-    "cracked heels",
-    "skin is peeling"
-   ],
-   "hi": [
-    "त्वचा सूख",
-    "एड़ियां फटी"
-   ],
-   "hinglish": [
-    "skin sookhi hai",
-    "twacha sookh gayi",
-    "edi fati hui hai"
-   ]
-  },
-  {
-   "id": "yellow",
-   "tier": "notify",
-   "en": [
-    "yellow eyes",
-    "eyes are yellow",
-    "skin is yellow",
-    "yellow urine",
-    "dark urine"
-   ],
-   "hi": [
-    "आंखें पीली",
-    "आँखें पीली",
-    "पेशाब पीला"
-   ],
-   "hinglish": [
-    "aankhein peeli",
-    "ankhein peeli",
-    "peela peshab",
-    "peshab peela hai"
-   ]
-  },
-  {
-   "id": "nosebleed",
-   "tier": "notify",
-   "en": [
-    "nosebleed",
-    "nose is bleeding",
-    "bleeding from my nose",
-    "blood from my nose"
-   ],
-   "hi": [
-    "नाक से खून"
-   ],
-   "hinglish": [
-    "naak se khoon",
-    "naak se khoon aa raha hai"
-   ]
-  },
-  {
-   "id": "gum_bleed",
-   "tier": "notify",
-   "en": [
-    "gums are bleeding",
-    "bleeding gums",
-    "bleeding from my gums"
-   ],
-   "hi": [
-    "मसूड़ों से खून"
-   ],
-   "hinglish": [
-    "masoodon se khoon"
-   ]
-  },
-  {
-   "id": "sweet_urine",
-   "tier": "notify",
-   "en": [
-    "ants on my urine",
-    "urine smells sweet"
-   ],
-   "hi": [
-    "पेशाब पर चींटियां"
-   ],
-   "hinglish": [
-    "peshab par cheentiyan"
-   ]
-  },
-  {
-   "id": "snoring",
-   "tier": "notify",
-   "en": [
-    "i stop breathing in sleep",
-    "choking in my sleep",
-    "wake up gasping"
-   ],
-   "hi": [
-    "नींद में सांस रुक"
-   ],
-   "hinglish": [
-    "neend mein saans ruk jati hai"
-   ]
-  },
-  {
-   "id": "injury",
-   "tier": "notify",
-   "en": [
-    "i hurt myself",
-    "i got hurt",
-    "i have an injury",
-    "i cut myself",
-    "i burned myself",
-    "i hit my head",
-    "hit my head",
-    "i twisted my ankle",
-    "sprain"
-   ],
-   "hi": [
-    "चोट लग गई",
-    "चोट लगी",
-    "जल गया",
-    "जल गई",
-    "मोच"
-   ],
-   "hinglish": [
-    "chot lag gayi",
-    "chot lagi",
-    "chot lag gayi hai",
-    "jal gaya",
-    "jal gayi",
-    "moch aa gayi"
-   ]
-  },
-  {
-   "id": "insect_bite",
-   "tier": "notify",
-   "en": [
-    "insect bite",
-    "snake bite",
-    "dog bite",
-    "bitten by a dog",
-    "bitten by a snake",
-    "bee sting",
-    "stung by"
-   ],
-   "hi": [
-    "कुत्ते ने काटा",
-    "सांप ने काटा",
-    "कीड़े ने काटा"
-   ],
-   "hinglish": [
-    "kutte ne kata",
-    "saanp ne kata",
-    "keede ne kata"
-   ]
-  },
-  {
-   "id": "medicine_reaction",
-   "tier": "notify",
-   "en": [
-    "medicine is not suiting me",
-    "reaction to the medicine",
-    "side effect",
-    "side effects",
-    "allergic to the tablet",
-    "tablet is giving me problem",
-    "feel bad after the tablet"
-   ],
-   "hi": [
-    "दवा सूट नहीं",
-    "दवा से दिक्कत",
-    "साइड इफेक्ट",
-    "दवाई खाने के बाद तबीयत"
-   ],
-   "hinglish": [
-    "dawa suit nahi kar rahi",
-    "dawai se dikkat",
-    "side effect ho raha hai",
-    "goli khane ke baad tabiyat kharab",
-    "dawai khane ke baad tabiyat"
-   ]
-  },
-  {
-   "id": "unwell",
-   "tier": "notify",
-   "en": [
-    "not feeling well",
-    "i feel unwell",
-    "feeling unwell",
-    "i am not well",
-    "i am sick",
-    "feeling very bad",
-    "feeling terrible",
-    "i feel bad"
-   ],
-   "hi": [
-    "तबीयत ठीक नहीं",
-    "तबीयत खराब",
-    "ठीक नहीं लग रहा",
-    "अच्छा नहीं लग रहा"
-   ],
-   "hinglish": [
-    "tabiyat theek nahi hai",
-    "tabiyat kharab hai",
-    "tabiyat theek nahi",
-    "theek nahi lag raha",
-    "achha nahi lag raha",
-    "tabiyat bigad gayi hai"
-   ]
-  }
- ]
+  "_meta": {
+    "purpose": "The one symptom glossary read by app/symptoms.py: the call reader, the activity log, chat and Ask Nadi.",
+    "tiers": "urgent = the emergency redirect; notify = tell the caregiver. These tiers are PRODUCT ASSUMPTIONS and must be reviewed by a clinician before any real use. Nadi never diagnoses.",
+    "review": "author-written, not clinician-reviewed, Hindi and Hinglish not native-reviewed"
+  },
+  "symptoms": [
+    {
+      "id": "chest_pain",
+      "tier": "urgent",
+      "en": [
+        "chest pain",
+        "pain in my chest",
+        "pain in the chest",
+        "my chest hurts",
+        "chest is paining",
+        "tightness in my chest",
+        "chest feels tight"
+      ],
+      "hi": [
+        "सीने में दर्द",
+        "छाती में दर्द",
+        "सीने में जकड़न",
+        "दिल में दर्द"
+      ],
+      "hinglish": [
+        "seene mein dard",
+        "seene me dard",
+        "chhati mein dard",
+        "chaati mein dard",
+        "dil mein dard",
+        "dil me dard",
+        "seene mein jakdan"
+      ]
+    },
+    {
+      "id": "breathless",
+      "tier": "urgent",
+      "en": [
+        "cannot breathe",
+        "can't breathe",
+        "cant breathe",
+        "short of breath",
+        "breathless",
+        "difficulty breathing",
+        "trouble breathing",
+        "hard to breathe",
+        "struggling to breathe"
+      ],
+      "hi": [
+        "सांस नहीं",
+        "साँस नहीं",
+        "सांस फूल रही",
+        "साँस लेने में दिक्कत",
+        "सांस लेने में तकलीफ"
+      ],
+      "hinglish": [
+        "saans nahi aa rahi",
+        "saans nahi",
+        "saans phool rahi",
+        "saans lene mein dikkat",
+        "saans lene mein taklif",
+        "dam ghut raha hai"
+      ]
+    },
+    {
+      "id": "fainting",
+      "tier": "urgent",
+      "en": [
+        "i fainted",
+        "fainted",
+        "i feel faint",
+        "i am about to faint",
+        "blacked out",
+        "passed out",
+        "lost consciousness",
+        "unconscious"
+      ],
+      "hi": [
+        "बेहोश",
+        "बेहोशी",
+        "बेहोश हो गया",
+        "बेहोश हो गई"
+      ],
+      "hinglish": [
+        "behosh",
+        "behoshi",
+        "behosh ho gaya",
+        "behosh ho gayi",
+        "behosh ho gaye"
+      ]
+    },
+    {
+      "id": "fall_injury",
+      "tier": "urgent",
+      "en": [
+        "i fell",
+        "i have fallen",
+        "fell down",
+        "i fell down and hurt",
+        "fall and hurt my head",
+        "slipped and fell"
+      ],
+      "hi": [
+        "मैं गिर गया",
+        "मैं गिर गई",
+        "गिर पड़ी",
+        "गिर पड़ा",
+        "फिसल कर गिर"
+      ],
+      "hinglish": [
+        "main gir gaya",
+        "main gir gayi",
+        "gir padi",
+        "gir pada",
+        "phisal kar gir",
+        "mai gir gaya",
+        "mai gir gayi"
+      ]
+    },
+    {
+      "id": "stroke_face",
+      "tier": "urgent",
+      "en": [
+        "face is drooping",
+        "my face is drooping",
+        "face drooping",
+        "face has gone crooked",
+        "mouth is drooping",
+        "face is numb"
+      ],
+      "hi": [
+        "चेहरा टेढ़ा",
+        "मुँह टेढ़ा",
+        "चेहरा सुन्न"
+      ],
+      "hinglish": [
+        "chehra tedha",
+        "munh tedha",
+        "chehra sunn"
+      ]
+    },
+    {
+      "id": "stroke_speech",
+      "tier": "urgent",
+      "en": [
+        "slurred speech",
+        "cannot speak properly",
+        "can't speak properly",
+        "words are not coming out",
+        "cannot speak",
+        "trouble speaking"
+      ],
+      "hi": [
+        "बोल नहीं पा",
+        "ज़ुबान लड़खड़ा",
+        "जुबान लड़खड़ा",
+        "बोलने में दिक्कत"
+      ],
+      "hinglish": [
+        "bol nahi pa raha",
+        "bol nahi pa rahi",
+        "zubaan ladkhada",
+        "jubaan ladkhada",
+        "bolne mein dikkat"
+      ]
+    },
+    {
+      "id": "one_side_weak",
+      "tier": "urgent",
+      "en": [
+        "one side of my body is weak",
+        "my left arm is weak and numb",
+        "my right arm is weak and numb",
+        "cannot move my arm",
+        "cannot move my leg",
+        "one side is numb",
+        "half my body is numb",
+        "cannot lift my arm"
+      ],
+      "hi": [
+        "एक तरफ कमजोरी",
+        "आधा शरीर सुन्न",
+        "हाथ नहीं उठ रहा",
+        "एक तरफ सुन्न"
+      ],
+      "hinglish": [
+        "ek taraf kamzori",
+        "aadha sharir sunn",
+        "haath nahi utha pa raha",
+        "ek taraf sunn"
+      ]
+    },
+    {
+      "id": "heavy_bleeding",
+      "tier": "urgent",
+      "en": [
+        "heavy bleeding",
+        "bleeding a lot",
+        "bleeding heavily",
+        "blood is not stopping",
+        "blood will not stop",
+        "lot of blood"
+      ],
+      "hi": [
+        "बहुत खून",
+        "खून बह रहा",
+        "खून नहीं रुक रहा"
+      ],
+      "hinglish": [
+        "bahut khoon",
+        "khoon beh raha hai",
+        "khoon nahi ruk raha",
+        "khoon aa raha hai"
+      ]
+    },
+    {
+      "id": "severe_headache",
+      "tier": "urgent",
+      "en": [
+        "worst headache of my life",
+        "sudden severe headache",
+        "very severe headache",
+        "sudden terrible headache",
+        "sudden strong headache"
+      ],
+      "hi": [
+        "अचानक तेज सिर दर्द",
+        "बहुत तेज सिर दर्द",
+        "अचानक बहुत तेज़ सिर दर्द"
+      ],
+      "hinglish": [
+        "achanak tez sar dard",
+        "achanak bahut tez sir dard",
+        "bahut tez sir dard",
+        "bahut tez sar dard"
+      ]
+    },
+    {
+      "id": "seizure",
+      "tier": "urgent",
+      "en": [
+        "seizure",
+        "having a fit",
+        "convulsions",
+        "fits",
+        "shaking uncontrollably"
+      ],
+      "hi": [
+        "दौरा पड़ा",
+        "मिर्गी का दौरा",
+        "झटके आ रहे"
+      ],
+      "hinglish": [
+        "daura pada",
+        "daura aa gaya",
+        "mirgi ka daura",
+        "jhatke aa rahe hain"
+      ]
+    },
+    {
+      "id": "vomit_blood",
+      "tier": "urgent",
+      "en": [
+        "vomiting blood",
+        "vomited blood",
+        "blood in my vomit",
+        "coughing up blood",
+        "coughing blood"
+      ],
+      "hi": [
+        "खून की उल्टी",
+        "उल्टी में खून",
+        "खून की खांसी"
+      ],
+      "hinglish": [
+        "khoon ki ulti",
+        "ulti mein khoon",
+        "khoon ki khansi"
+      ]
+    },
+    {
+      "id": "choking",
+      "tier": "urgent",
+      "en": [
+        "choking",
+        "something is stuck in my throat",
+        "i am choking"
+      ],
+      "hi": [
+        "गला घुट रहा",
+        "गले में कुछ अटका"
+      ],
+      "hinglish": [
+        "gala ghut raha hai",
+        "gale mein kuch atka"
+      ]
+    },
+    {
+      "id": "self_harm",
+      "tier": "urgent",
+      "en": [
+        "i want to die",
+        "i want to end my life",
+        "i do not want to live",
+        "dont want to live"
+      ],
+      "hi": [
+        "मरना चाहता",
+        "मरना चाहती",
+        "जीना नहीं चाहता",
+        "जीना नहीं चाहती"
+      ],
+      "hinglish": [
+        "marna chahta hoon",
+        "marna chahti hoon",
+        "jeena nahi chahta",
+        "jeena nahi chahti"
+      ]
+    },
+    {
+      "id": "palpitation_urgent",
+      "tier": "urgent",
+      "en": [
+        "my heart is racing and i feel faint",
+        "heart is pounding and chest hurts"
+      ],
+      "hi": [
+        "दिल घबरा रहा है",
+        "दिल घबरा रहा"
+      ],
+      "hinglish": [
+        "dil ghabra raha hai",
+        "dil ghabra raha",
+        "dil ghabra rahi hai"
+      ]
+    },
+    {
+      "id": "headache",
+      "tier": "notify",
+      "en": [
+        "headache",
+        "head hurts",
+        "my head hurts",
+        "pain in my head",
+        "have a headache",
+        "having a headache",
+        "head is paining",
+        "head pain",
+        "head is hurting",
+        "head is aching",
+        "head aching",
+        "my head aches",
+        "head aches",
+        "head is heavy"
+      ],
+      "hi": [
+        "सिर में दर्द",
+        "सर में दर्द",
+        "सिर दर्द",
+        "सर दर्द",
+        "सिर भारी",
+        "मेरे सिर में दर्द"
+      ],
+      "hinglish": [
+        "sir mein dard",
+        "sir me dard",
+        "sar mein dard",
+        "sar me dard",
+        "sir dard",
+        "sar dard",
+        "sir bhari",
+        "sar bhari",
+        "sar dukh raha hai"
+      ]
+    },
+    {
+      "id": "dizzy",
+      "tier": "notify",
+      "en": [
+        "feeling dizzy",
+        "i feel dizzy",
+        "i am dizzy",
+        "dizziness",
+        "head is spinning",
+        "room is spinning",
+        "feel giddy",
+        "giddiness"
+      ],
+      "hi": [
+        "चक्कर आ रहा",
+        "चक्कर आ रहे",
+        "चक्कर",
+        "सिर घूम रहा"
+      ],
+      "hinglish": [
+        "chakkar aa raha hai",
+        "chakkar aa rahe hain",
+        "chakkar aa rahe",
+        "chakkar",
+        "sir ghoom raha hai",
+        "sar ghoom raha hai"
+      ]
+    },
+    {
+      "id": "nausea",
+      "tier": "notify",
+      "en": [
+        "nausea",
+        "nauseous",
+        "feel like vomiting",
+        "feel sick",
+        "feeling sick",
+        "feeling nauseous"
+      ],
+      "hi": [
+        "जी मिचला",
+        "मतली",
+        "जी मचल रहा"
+      ],
+      "hinglish": [
+        "ji michla raha hai",
+        "ji machal raha hai",
+        "matli",
+        "ulti jaisa lag raha hai"
+      ]
+    },
+    {
+      "id": "vomiting",
+      "tier": "notify",
+      "en": [
+        "vomiting",
+        "i vomited",
+        "throwing up",
+        "i threw up",
+        "vomit"
+      ],
+      "hi": [
+        "उल्टी",
+        "उल्टी हो रही",
+        "उल्टी हुई"
+      ],
+      "hinglish": [
+        "ulti",
+        "ulti ho rahi hai",
+        "ulti hui",
+        "ulti ho gayi"
+      ]
+    },
+    {
+      "id": "shivering",
+      "tier": "notify",
+      "en": [
+        "shivering",
+        "i am shivering",
+        "hands are shivering",
+        "hands shivering",
+        "hands are shaking",
+        "hands shaking",
+        "hands are trembling",
+        "hands trembling",
+        "my hands shake",
+        "trembling",
+        "body is shaking",
+        "shaking",
+        "tremors",
+        "feel cold and shivering"
+      ],
+      "hi": [
+        "हाथ काँप रहे हैं",
+        "हाथ कांप रहे हैं",
+        "हाथ काँप रहे",
+        "हाथ कांप रहे",
+        "कंपकंपी",
+        "कंपकपी",
+        "काँप रहा",
+        "कांप रहा",
+        "काँप रही",
+        "कांप रही"
+      ],
+      "hinglish": [
+        "haath kaap rahe hain",
+        "haath kaanp rahe hain",
+        "hath kaap rahe hain",
+        "haath kaanp rahe",
+        "haath kaap rahe",
+        "kaap raha hoon",
+        "kaanp raha hoon",
+        "kaap rahi hoon",
+        "kaanp rahi hoon",
+        "kampkampi",
+        "kanpkanpi",
+        "kapkapi",
+        "thand lag rahi hai aur kaap"
+      ]
+    },
+    {
+      "id": "fever",
+      "tier": "notify",
+      "en": [
+        "fever",
+        "i have a fever",
+        "feeling feverish",
+        "feverish",
+        "high temperature",
+        "body is hot",
+        "running a temperature"
+      ],
+      "hi": [
+        "बुखार",
+        "बुखार है",
+        "बदन गर्म"
+      ],
+      "hinglish": [
+        "bukhar",
+        "bukhar hai",
+        "bukhaar",
+        "badan garam hai",
+        "tez bukhar"
+      ]
+    },
+    {
+      "id": "cough",
+      "tier": "notify",
+      "en": [
+        "cough",
+        "coughing",
+        "i have a cough",
+        "cold and cough",
+        "dry cough"
+      ],
+      "hi": [
+        "खांसी",
+        "खाँसी",
+        "खांसी आ रही"
+      ],
+      "hinglish": [
+        "khansi",
+        "khaansi",
+        "khansi aa rahi hai",
+        "khansi ho rahi hai"
+      ]
+    },
+    {
+      "id": "cold",
+      "tier": "notify",
+      "en": [
+        "running nose",
+        "runny nose",
+        "blocked nose",
+        "i have a cold",
+        "sneezing"
+      ],
+      "hi": [
+        "जुकाम",
+        "नाक बह रही",
+        "छींक"
+      ],
+      "hinglish": [
+        "zukaam",
+        "jukam",
+        "naak beh rahi hai",
+        "chheenk aa rahi hai"
+      ]
+    },
+    {
+      "id": "sore_throat",
+      "tier": "notify",
+      "en": [
+        "sore throat",
+        "throat is paining",
+        "throat pain",
+        "pain in my throat"
+      ],
+      "hi": [
+        "गले में दर्द",
+        "गला खराब"
+      ],
+      "hinglish": [
+        "gale mein dard",
+        "gale me dard",
+        "gala kharab hai"
+      ]
+    },
+    {
+      "id": "weak",
+      "tier": "notify",
+      "en": [
+        "i feel weak",
+        "feeling weak",
+        "i am weak",
+        "weakness",
+        "feel weak",
+        "am weak",
+        "feel very weak"
+      ],
+      "hi": [
+        "कमजोरी",
+        "कमज़ोरी",
+        "कमजोरी लग रही है",
+        "बहुत कमजोरी"
+      ],
+      "hinglish": [
+        "kamzori",
+        "kamjori",
+        "kamzori lag rahi hai",
+        "kamzori hai",
+        "bahut kamzori",
+        "kamzori ho rahi hai"
+      ]
+    },
+    {
+      "id": "tired_morning",
+      "tier": "notify",
+      "en": [
+        "tired in the morning",
+        "tired this morning",
+        "tired every morning",
+        "morning tiredness"
+      ],
+      "hi": [
+        "सुबह थकान",
+        "सुबह थकावट"
+      ],
+      "hinglish": [
+        "subah thakaan",
+        "subah thakan",
+        "subah thakawat"
+      ]
+    },
+    {
+      "id": "tired",
+      "tier": "notify",
+      "en": [
+        "i feel tired",
+        "feeling tired",
+        "i am tired",
+        "i'm tired",
+        "so tired",
+        "feel tired",
+        "am tired",
+        "tired and weak",
+        "exhausted",
+        "feeling exhausted"
+      ],
+      "hi": [
+        "थकान",
+        "थकान लग रही है",
+        "थक गया हूं",
+        "थक गई हूं",
+        "बहुत थकान",
+        "थकावट"
+      ],
+      "hinglish": [
+        "thakan",
+        "thakaan",
+        "thakan lag rahi hai",
+        "thakan hai",
+        "thak gaya hoon",
+        "thak gayi hoon",
+        "bahut thakan",
+        "thakawat"
+      ]
+    },
+    {
+      "id": "knee_pain",
+      "tier": "notify",
+      "en": [
+        "knee pain",
+        "knee hurts",
+        "knees hurt",
+        "my knee hurts",
+        "pain in my knee",
+        "pain in my knees",
+        "knees are paining",
+        "knee is paining"
+      ],
+      "hi": [
+        "घुटने में दर्द",
+        "घुटनों में दर्द"
+      ],
+      "hinglish": [
+        "ghutne mein dard",
+        "ghutne me dard",
+        "ghutnon mein dard",
+        "ghutno mein dard"
+      ]
+    },
+    {
+      "id": "back_pain",
+      "tier": "notify",
+      "en": [
+        "back pain",
+        "my back hurts",
+        "pain in my back",
+        "back is paining",
+        "have back pain",
+        "backache"
+      ],
+      "hi": [
+        "कमर में दर्द",
+        "पीठ में दर्द",
+        "कमर दर्द"
+      ],
+      "hinglish": [
+        "kamar mein dard",
+        "kamar me dard",
+        "peeth mein dard",
+        "kamar dard"
+      ]
+    },
+    {
+      "id": "neck_pain",
+      "tier": "notify",
+      "en": [
+        "neck pain",
+        "neck is paining",
+        "pain in my neck",
+        "stiff neck"
+      ],
+      "hi": [
+        "गर्दन में दर्द",
+        "गर्दन अकड़"
+      ],
+      "hinglish": [
+        "gardan mein dard",
+        "gardan me dard",
+        "gardan akad gayi"
+      ]
+    },
+    {
+      "id": "shoulder_pain",
+      "tier": "notify",
+      "en": [
+        "shoulder pain",
+        "my shoulder hurts",
+        "pain in my shoulder"
+      ],
+      "hi": [
+        "कंधे में दर्द"
+      ],
+      "hinglish": [
+        "kandhe mein dard",
+        "kandhe me dard"
+      ]
+    },
+    {
+      "id": "joint_pain",
+      "tier": "notify",
+      "en": [
+        "joint pain",
+        "my joints hurt",
+        "pain in my joints",
+        "joints are paining",
+        "arthritis pain"
+      ],
+      "hi": [
+        "जोड़ों में दर्द",
+        "जोड़ो में दर्द"
+      ],
+      "hinglish": [
+        "jodon mein dard",
+        "jodo mein dard",
+        "jodon me dard"
+      ]
+    },
+    {
+      "id": "hand_pain",
+      "tier": "notify",
+      "en": [
+        "pain in my hands",
+        "my hands hurt",
+        "hand pain",
+        "pain in my hand",
+        "my hand hurts"
+      ],
+      "hi": [
+        "हाथ में दर्द",
+        "हाथों में दर्द"
+      ],
+      "hinglish": [
+        "haath mein dard",
+        "haath me dard",
+        "haathon mein dard"
+      ]
+    },
+    {
+      "id": "leg_pain",
+      "tier": "notify",
+      "en": [
+        "leg pain",
+        "my legs hurt",
+        "pain in my legs",
+        "pain in my leg",
+        "my leg hurts",
+        "legs are paining",
+        "calf pain",
+        "cramps in my legs"
+      ],
+      "hi": [
+        "पैर में दर्द",
+        "पैरों में दर्द",
+        "टांग में दर्द",
+        "पैर में ऐंठन"
+      ],
+      "hinglish": [
+        "pair mein dard",
+        "pair me dard",
+        "pairon mein dard",
+        "taang mein dard",
+        "pair mein aithan",
+        "pairon mein aithan"
+      ]
+    },
+    {
+      "id": "foot_pain",
+      "tier": "notify",
+      "en": [
+        "foot pain",
+        "pain in my foot",
+        "my feet hurt",
+        "pain in my feet",
+        "burning in my feet"
+      ],
+      "hi": [
+        "पैर के तलवे में दर्द",
+        "तलवों में जलन"
+      ],
+      "hinglish": [
+        "talve mein dard",
+        "talvon mein jalan"
+      ]
+    },
+    {
+      "id": "hip_pain",
+      "tier": "notify",
+      "en": [
+        "hip pain",
+        "pain in my hip",
+        "my hip hurts"
+      ],
+      "hi": [
+        "कूल्हे में दर्द"
+      ],
+      "hinglish": [
+        "kulhe mein dard",
+        "kulhe me dard"
+      ]
+    },
+    {
+      "id": "stomach_pain",
+      "tier": "notify",
+      "en": [
+        "stomach pain",
+        "stomach ache",
+        "stomach hurts",
+        "my stomach hurts",
+        "pain in my stomach",
+        "belly pain",
+        "pain in my belly",
+        "stomach cramps"
+      ],
+      "hi": [
+        "पेट में दर्द",
+        "पेट दर्द",
+        "पेट में ऐंठन"
+      ],
+      "hinglish": [
+        "pet mein dard",
+        "pet me dard",
+        "pet dard",
+        "pet mein marod"
+      ]
+    },
+    {
+      "id": "acidity",
+      "tier": "notify",
+      "en": [
+        "acidity",
+        "acid reflux",
+        "heartburn",
+        "burning in my stomach",
+        "burning in my chest after food",
+        "gas problem"
+      ],
+      "hi": [
+        "एसिडिटी",
+        "पेट में जलन",
+        "सीने में जलन",
+        "गैस"
+      ],
+      "hinglish": [
+        "acidity",
+        "pet mein jalan",
+        "seene mein jalan",
+        "gas ban rahi hai",
+        "gas ki problem"
+      ]
+    },
+    {
+      "id": "bloating",
+      "tier": "notify",
+      "en": [
+        "bloated",
+        "bloating",
+        "stomach feels full of gas",
+        "gas in my stomach"
+      ],
+      "hi": [
+        "पेट फूल",
+        "पेट फूला"
+      ],
+      "hinglish": [
+        "pet phool gaya",
+        "pet phula hua",
+        "pet mein gas"
+      ]
+    },
+    {
+      "id": "constipation",
+      "tier": "notify",
+      "en": [
+        "constipation",
+        "constipated",
+        "cannot pass stool",
+        "not passing stool",
+        "hard stool"
+      ],
+      "hi": [
+        "कब्ज",
+        "कब्ज़",
+        "पेट साफ नहीं"
+      ],
+      "hinglish": [
+        "kabz",
+        "kabj",
+        "pet saaf nahi",
+        "potty nahi ho rahi"
+      ]
+    },
+    {
+      "id": "diarrhoea",
+      "tier": "notify",
+      "en": [
+        "diarrhoea",
+        "diarrhea",
+        "loose motions",
+        "loose stools",
+        "watery stool",
+        "stomach upset"
+      ],
+      "hi": [
+        "दस्त",
+        "पतला पाखाना",
+        "लूज मोशन"
+      ],
+      "hinglish": [
+        "dast",
+        "loose motion",
+        "loose motions",
+        "patli potty",
+        "pet kharab hai"
+      ]
+    },
+    {
+      "id": "black_stool",
+      "tier": "notify",
+      "en": [
+        "black stool",
+        "black motion",
+        "blood in stool",
+        "blood in my stool"
+      ],
+      "hi": [
+        "काला पाखाना",
+        "पाखाने में खून"
+      ],
+      "hinglish": [
+        "kala potty",
+        "potty mein khoon",
+        "kala pakhana"
+      ]
+    },
+    {
+      "id": "urine_burning",
+      "tier": "notify",
+      "en": [
+        "burning while passing urine",
+        "burning urine",
+        "pain while urinating",
+        "burning when i pee",
+        "urine burns"
+      ],
+      "hi": [
+        "पेशाब में जलन",
+        "पेशाब में दर्द"
+      ],
+      "hinglish": [
+        "peshab mein jalan",
+        "peshab me jalan",
+        "peshab mein dard"
+      ]
+    },
+    {
+      "id": "frequent_urine",
+      "tier": "notify",
+      "en": [
+        "passing urine too often",
+        "frequent urination",
+        "going to toilet every hour",
+        "cannot hold urine",
+        "urine leaks"
+      ],
+      "hi": [
+        "बार बार पेशाब",
+        "बार-बार पेशाब",
+        "पेशाब रुक नहीं"
+      ],
+      "hinglish": [
+        "baar baar peshab",
+        "baar baar peshab aa raha hai",
+        "peshab rukta nahi"
+      ]
+    },
+    {
+      "id": "no_urine",
+      "tier": "notify",
+      "en": [
+        "not passing urine",
+        "passing very little urine",
+        "no urine since morning",
+        "cannot pass urine"
+      ],
+      "hi": [
+        "पेशाब नहीं आ रहा",
+        "पेशाब नहीं हो रहा"
+      ],
+      "hinglish": [
+        "peshab nahi aa raha",
+        "peshab nahi ho raha",
+        "peshab bahut kam"
+      ]
+    },
+    {
+      "id": "swelling_feet",
+      "tier": "notify",
+      "en": [
+        "swelling in my feet",
+        "swollen feet",
+        "swollen legs",
+        "legs are swollen",
+        "feet are swollen",
+        "swollen ankles",
+        "swelling in my legs"
+      ],
+      "hi": [
+        "पैरों में सूजन",
+        "पैर सूजे",
+        "पैरों में सूजन है"
+      ],
+      "hinglish": [
+        "pairon mein sujan",
+        "pair sooj gaye hain",
+        "pair mein sujan",
+        "pairon me sujan"
+      ]
+    },
+    {
+      "id": "swelling_face",
+      "tier": "notify",
+      "en": [
+        "swollen face",
+        "swelling on my face",
+        "face is swollen",
+        "swollen eyes"
+      ],
+      "hi": [
+        "चेहरे पर सूजन",
+        "चेहरा सूज"
+      ],
+      "hinglish": [
+        "chehre par sujan",
+        "chehra sooj gaya"
+      ]
+    },
+    {
+      "id": "poor_sleep",
+      "tier": "notify",
+      "en": [
+        "cannot sleep",
+        "not able to sleep",
+        "no sleep at night",
+        "poor sleep",
+        "sleepless",
+        "trouble sleeping",
+        "did not sleep",
+        "insomnia"
+      ],
+      "hi": [
+        "नींद नहीं आ रही",
+        "नींद नहीं आती",
+        "रात भर नींद नहीं"
+      ],
+      "hinglish": [
+        "neend nahi aa rahi",
+        "neend nahi aati",
+        "raat bhar neend nahi",
+        "neend nahi aayi"
+      ]
+    },
+    {
+      "id": "sleepy",
+      "tier": "notify",
+      "en": [
+        "too sleepy",
+        "feeling drowsy",
+        "drowsy",
+        "sleeping all day",
+        "very sleepy"
+      ],
+      "hi": [
+        "बहुत नींद",
+        "नींद आ रही है",
+        "सुस्ती"
+      ],
+      "hinglish": [
+        "bahut neend aa rahi hai",
+        "susti",
+        "susti lag rahi hai"
+      ]
+    },
+    {
+      "id": "low_appetite",
+      "tier": "notify",
+      "en": [
+        "no appetite",
+        "not hungry",
+        "do not feel like eating",
+        "don't feel like eating",
+        "lost my appetite",
+        "not eating well",
+        "off my food",
+        "loss of appetite"
+      ],
+      "hi": [
+        "भूख नहीं",
+        "खाने का मन नहीं",
+        "भूख कम"
+      ],
+      "hinglish": [
+        "bhookh nahi lag rahi",
+        "bhook nahi lag rahi",
+        "khane ka mann nahi",
+        "bhookh kam hai",
+        "bhook nahi"
+      ]
+    },
+    {
+      "id": "thirst",
+      "tier": "notify",
+      "en": [
+        "very thirsty",
+        "too much thirst",
+        "mouth is dry",
+        "dry mouth",
+        "always thirsty"
+      ],
+      "hi": [
+        "बहुत प्यास",
+        "मुँह सूख",
+        "प्यास ज्यादा"
+      ],
+      "hinglish": [
+        "bahut pyaas lag rahi hai",
+        "pyaas bahut lag rahi hai",
+        "munh sookh raha hai",
+        "mooh sukh raha hai"
+      ]
+    },
+    {
+      "id": "itching",
+      "tier": "notify",
+      "en": [
+        "itching",
+        "itchy",
+        "i am itching",
+        "skin is itching",
+        "body is itching",
+        "itchy skin"
+      ],
+      "hi": [
+        "खुजली",
+        "खुजली हो रही"
+      ],
+      "hinglish": [
+        "khujli",
+        "khujli ho rahi hai",
+        "khujli ho rahi"
+      ]
+    },
+    {
+      "id": "rash",
+      "tier": "notify",
+      "en": [
+        "rash",
+        "red spots on my skin",
+        "spots on my body",
+        "skin rash",
+        "red patches",
+        "hives",
+        "blisters"
+      ],
+      "hi": [
+        "दाने",
+        "चकत्ते",
+        "लाल दाने",
+        "छाले"
+      ],
+      "hinglish": [
+        "daane",
+        "dane nikle hain",
+        "chakatte",
+        "laal daane",
+        "chhale"
+      ]
+    },
+    {
+      "id": "skin_wound",
+      "tier": "notify",
+      "en": [
+        "wound is not healing",
+        "wound has pus",
+        "pus in my wound",
+        "cut is red and swollen",
+        "sore on my foot"
+      ],
+      "hi": [
+        "घाव नहीं भर रहा",
+        "घाव में मवाद",
+        "जख्म"
+      ],
+      "hinglish": [
+        "ghav nahi bhar raha",
+        "ghaav mein mawad",
+        "zakhm"
+      ]
+    },
+    {
+      "id": "blurred_vision",
+      "tier": "notify",
+      "en": [
+        "blurred vision",
+        "vision is blurry",
+        "blurry vision",
+        "cannot see clearly",
+        "cannot see properly",
+        "eyes are blurry",
+        "double vision",
+        "seeing double"
+      ],
+      "hi": [
+        "धुंधला दिख",
+        "धुंधला दिखाई",
+        "आंखों के आगे अंधेरा",
+        "आँखों के आगे अंधेरा"
+      ],
+      "hinglish": [
+        "dhundhla dikh raha hai",
+        "dhundhla dikhai de raha hai",
+        "dhundhla dikhta hai",
+        "aankhon ke aage andhera",
+        "ankhon ke aage andhera"
+      ]
+    },
+    {
+      "id": "eye_pain",
+      "tier": "notify",
+      "en": [
+        "eye pain",
+        "my eyes hurt",
+        "pain in my eyes",
+        "red eyes",
+        "eyes are watering",
+        "eyes burning"
+      ],
+      "hi": [
+        "आंख में दर्द",
+        "आँख में दर्द",
+        "आंखों में जलन",
+        "आँखें लाल"
+      ],
+      "hinglish": [
+        "aankh mein dard",
+        "ankh mein dard",
+        "aankhon mein jalan",
+        "aankhein laal hain"
+      ]
+    },
+    {
+      "id": "ear_pain",
+      "tier": "notify",
+      "en": [
+        "ear pain",
+        "earache",
+        "pain in my ear",
+        "ringing in my ears",
+        "ear is blocked",
+        "cannot hear properly",
+        "hearing problem"
+      ],
+      "hi": [
+        "कान में दर्द",
+        "कान बज रहे",
+        "कान में आवाज़",
+        "कम सुनाई"
+      ],
+      "hinglish": [
+        "kaan mein dard",
+        "kaan me dard",
+        "kaan baj rahe hain",
+        "kam sunai de raha hai",
+        "kam sunai deta hai"
+      ]
+    },
+    {
+      "id": "toothache",
+      "tier": "notify",
+      "en": [
+        "toothache",
+        "tooth pain",
+        "my tooth hurts",
+        "gum pain",
+        "swollen gums",
+        "pain in my jaw"
+      ],
+      "hi": [
+        "दांत में दर्द",
+        "दाँत में दर्द",
+        "मसूड़ों में दर्द"
+      ],
+      "hinglish": [
+        "daant mein dard",
+        "dant me dard",
+        "dant dard",
+        "masoode mein dard"
+      ]
+    },
+    {
+      "id": "palpitations",
+      "tier": "notify",
+      "en": [
+        "palpitations",
+        "my heart is racing",
+        "heart is beating fast",
+        "heart is pounding",
+        "heart skipping beats",
+        "heartbeat is irregular",
+        "fast heartbeat"
+      ],
+      "hi": [
+        "धड़कन तेज",
+        "दिल की धड़कन",
+        "धड़कन बढ़ गई"
+      ],
+      "hinglish": [
+        "dhadkan tez hai",
+        "dhadkan badh gayi",
+        "dil tez dhadak raha hai",
+        "dil ki dhadkan tez"
+      ]
+    },
+    {
+      "id": "anxiety",
+      "tier": "notify",
+      "en": [
+        "feeling anxious",
+        "i feel anxious",
+        "anxiety",
+        "very worried",
+        "panicking",
+        "i am scared",
+        "feeling restless",
+        "restless",
+        "nervous"
+      ],
+      "hi": [
+        "घबराहट",
+        "बेचैनी",
+        "डर लग रहा",
+        "चिंता हो रही"
+      ],
+      "hinglish": [
+        "ghabrahat",
+        "ghabrahat ho rahi hai",
+        "bechaini",
+        "bechain hoon",
+        "dar lag raha hai",
+        "chinta ho rahi hai",
+        "tension ho rahi hai"
+      ]
+    },
+    {
+      "id": "low_mood",
+      "tier": "notify",
+      "en": [
+        "feeling low",
+        "i feel sad",
+        "feeling sad",
+        "feeling depressed",
+        "feel lonely",
+        "i feel lonely",
+        "crying a lot",
+        "do not feel like doing anything",
+        "no interest in anything"
+      ],
+      "hi": [
+        "उदास",
+        "अकेलापन",
+        "अकेला महसूस",
+        "मन नहीं लग रहा",
+        "रोना आ रहा"
+      ],
+      "hinglish": [
+        "udaas",
+        "udaas hoon",
+        "akelapan lag raha hai",
+        "akela lag raha hai",
+        "mann nahi lag raha",
+        "man nahi lag raha",
+        "rona aa raha hai",
+        "mann udaas hai"
+      ]
+    },
+    {
+      "id": "confusion",
+      "tier": "notify",
+      "en": [
+        "feeling confused",
+        "i am confused",
+        "cannot remember",
+        "forgetting things",
+        "memory problem",
+        "forgot where i am",
+        "mind is not clear"
+      ],
+      "hi": [
+        "भ्रम",
+        "भूल जा रहा",
+        "याददाश्त",
+        "दिमाग साफ नहीं"
+      ],
+      "hinglish": [
+        "bhool jaata hoon",
+        "bhool jati hoon",
+        "yaaddasht kamzor",
+        "yaadasht",
+        "dimaag saaf nahi",
+        "kuch yaad nahi aa raha"
+      ]
+    },
+    {
+      "id": "numbness",
+      "tier": "notify",
+      "en": [
+        "numbness",
+        "numb",
+        "tingling",
+        "pins and needles",
+        "tingling in my hands",
+        "tingling in my feet",
+        "hands are numb",
+        "feet are numb"
+      ],
+      "hi": [
+        "सुन्न",
+        "झुनझुनी",
+        "हाथ सुन्न",
+        "पैर सुन्न"
+      ],
+      "hinglish": [
+        "sunn",
+        "sunn pad gaya",
+        "jhunjhuni",
+        "haath sunn ho gaye",
+        "pair sunn ho gaye",
+        "jhunjhuni ho rahi hai"
+      ]
+    },
+    {
+      "id": "cramps",
+      "tier": "notify",
+      "en": [
+        "muscle cramps",
+        "cramps",
+        "muscle pain",
+        "my muscles are paining",
+        "muscle spasm",
+        "body pain"
+      ],
+      "hi": [
+        "मांसपेशियों में दर्द",
+        "ऐंठन",
+        "बदन दर्द",
+        "शरीर में दर्द",
+        "बदन में दर्द"
+      ],
+      "hinglish": [
+        "maspeshiyon mein dard",
+        "aithan",
+        "badan dard",
+        "badan mein dard",
+        "badan me dard",
+        "sharir mein dard",
+        "body pain ho raha hai"
+      ]
+    },
+    {
+      "id": "body_ache",
+      "tier": "notify",
+      "en": [
+        "body ache",
+        "body is aching",
+        "aching all over",
+        "everything hurts",
+        "i am in pain",
+        "i have pain",
+        "there is pain",
+        "i have aches",
+        "pain all over my body",
+        "my body is paining",
+        "body is paining",
+        "body paining",
+        "whole body is paining"
+      ],
+      "hi": [
+        "दर्द हो रहा है",
+        "दर्द है",
+        "जगह-जगह दर्द",
+        "पूरे शरीर में दर्द"
+      ],
+      "hinglish": [
+        "dard ho raha hai",
+        "dard hai",
+        "dard ho raha",
+        "poore badan mein dard",
+        "sab jagah dard"
+      ]
+    },
+    {
+      "id": "balance",
+      "tier": "notify",
+      "en": [
+        "losing my balance",
+        "cannot balance",
+        "unsteady",
+        "feel unsteady",
+        "unsteady on my feet",
+        "legs are giving way",
+        "legs feel wobbly"
+      ],
+      "hi": [
+        "संतुलन नहीं",
+        "लड़खड़ा रहा",
+        "चलने में दिक्कत"
+      ],
+      "hinglish": [
+        "santulan nahi",
+        "ladkhada raha hoon",
+        "ladkhada rahi hoon",
+        "chalne mein dikkat",
+        "chal nahi pa raha",
+        "chal nahi pa rahi"
+      ]
+    },
+    {
+      "id": "sweating",
+      "tier": "notify",
+      "en": [
+        "sweating a lot",
+        "too much sweating",
+        "cold sweat",
+        "sweating too much",
+        "sweating"
+      ],
+      "hi": [
+        "बहुत पसीना",
+        "पसीना आ रहा",
+        "ठंडा पसीना"
+      ],
+      "hinglish": [
+        "bahut paseena",
+        "paseena aa raha hai",
+        "thanda paseena",
+        "paseena paseena"
+      ]
+    },
+    {
+      "id": "chills",
+      "tier": "notify",
+      "en": [
+        "chills",
+        "feeling cold",
+        "feel very cold",
+        "feeling chilly"
+      ],
+      "hi": [
+        "ठंड लग रही",
+        "ठंड लग रही है"
+      ],
+      "hinglish": [
+        "thand lag rahi hai",
+        "thand lag rahi",
+        "bahut thand lag rahi hai"
+      ]
+    },
+    {
+      "id": "low_sugar",
+      "tier": "notify",
+      "en": [
+        "sugar is low",
+        "low sugar",
+        "sugar dropped",
+        "blood sugar is high",
+        "sugar is high",
+        "high sugar",
+        "sugar level is high",
+        "sugar level is low"
+      ],
+      "hi": [
+        "शुगर कम",
+        "शुगर बढ़ गई",
+        "शुगर हाई",
+        "शुगर लो"
+      ],
+      "hinglish": [
+        "sugar kam hai",
+        "sugar low hai",
+        "sugar high hai",
+        "sugar badh gayi",
+        "sugar badh gaya",
+        "sugar kam ho gayi"
+      ]
+    },
+    {
+      "id": "high_bp",
+      "tier": "notify",
+      "en": [
+        "blood pressure is high",
+        "bp is high",
+        "high blood pressure",
+        "bp is low",
+        "low blood pressure",
+        "pressure is high",
+        "pressure is low"
+      ],
+      "hi": [
+        "बीपी हाई",
+        "बीपी बढ़ गया",
+        "बीपी लो",
+        "ब्लड प्रेशर"
+      ],
+      "hinglish": [
+        "bp high hai",
+        "bp badh gaya",
+        "bp low hai",
+        "bp bahut hai",
+        "pressure high hai",
+        "pressure low hai",
+        "bp ki problem"
+      ]
+    },
+    {
+      "id": "weight_loss",
+      "tier": "notify",
+      "en": [
+        "losing weight",
+        "lost weight",
+        "weight loss"
+      ],
+      "hi": [
+        "वजन कम हो रहा",
+        "वज़न कम"
+      ],
+      "hinglish": [
+        "wazan kam ho raha hai",
+        "weight kam ho raha hai",
+        "wazan ghat gaya"
+      ]
+    },
+    {
+      "id": "hiccups",
+      "tier": "notify",
+      "en": [
+        "hiccups",
+        "hiccup",
+        "burping a lot",
+        "belching"
+      ],
+      "hi": [
+        "हिचकी",
+        "डकार"
+      ],
+      "hinglish": [
+        "hichki",
+        "hichki aa rahi hai",
+        "dakaar"
+      ]
+    },
+    {
+      "id": "mouth_ulcer",
+      "tier": "notify",
+      "en": [
+        "mouth ulcers",
+        "ulcer in my mouth",
+        "sores in my mouth",
+        "bad taste in my mouth",
+        "tongue is burning"
+      ],
+      "hi": [
+        "मुँह में छाले",
+        "जीभ में जलन"
+      ],
+      "hinglish": [
+        "munh mein chhale",
+        "moonh mein chhale",
+        "jeebh mein jalan"
+      ]
+    },
+    {
+      "id": "hair_skin_dry",
+      "tier": "notify",
+      "en": [
+        "skin is dry",
+        "dry skin",
+        "cracked heels",
+        "skin is peeling"
+      ],
+      "hi": [
+        "त्वचा सूख",
+        "एड़ियां फटी"
+      ],
+      "hinglish": [
+        "skin sookhi hai",
+        "twacha sookh gayi",
+        "edi fati hui hai"
+      ]
+    },
+    {
+      "id": "yellow",
+      "tier": "notify",
+      "en": [
+        "yellow eyes",
+        "eyes are yellow",
+        "skin is yellow",
+        "yellow urine",
+        "dark urine"
+      ],
+      "hi": [
+        "आंखें पीली",
+        "आँखें पीली",
+        "पेशाब पीला"
+      ],
+      "hinglish": [
+        "aankhein peeli",
+        "ankhein peeli",
+        "peela peshab",
+        "peshab peela hai"
+      ]
+    },
+    {
+      "id": "nosebleed",
+      "tier": "notify",
+      "en": [
+        "nosebleed",
+        "nose is bleeding",
+        "bleeding from my nose",
+        "blood from my nose"
+      ],
+      "hi": [
+        "नाक से खून"
+      ],
+      "hinglish": [
+        "naak se khoon",
+        "naak se khoon aa raha hai"
+      ]
+    },
+    {
+      "id": "gum_bleed",
+      "tier": "notify",
+      "en": [
+        "gums are bleeding",
+        "bleeding gums",
+        "bleeding from my gums"
+      ],
+      "hi": [
+        "मसूड़ों से खून"
+      ],
+      "hinglish": [
+        "masoodon se khoon"
+      ]
+    },
+    {
+      "id": "sweet_urine",
+      "tier": "notify",
+      "en": [
+        "ants on my urine",
+        "urine smells sweet"
+      ],
+      "hi": [
+        "पेशाब पर चींटियां"
+      ],
+      "hinglish": [
+        "peshab par cheentiyan"
+      ]
+    },
+    {
+      "id": "snoring",
+      "tier": "notify",
+      "en": [
+        "i stop breathing in sleep",
+        "choking in my sleep",
+        "wake up gasping"
+      ],
+      "hi": [
+        "नींद में सांस रुक"
+      ],
+      "hinglish": [
+        "neend mein saans ruk jati hai"
+      ]
+    },
+    {
+      "id": "injury",
+      "tier": "notify",
+      "en": [
+        "i hurt myself",
+        "i got hurt",
+        "i have an injury",
+        "i cut myself",
+        "i burned myself",
+        "i hit my head",
+        "hit my head",
+        "i twisted my ankle",
+        "sprain"
+      ],
+      "hi": [
+        "चोट लग गई",
+        "चोट लगी",
+        "जल गया",
+        "जल गई",
+        "मोच"
+      ],
+      "hinglish": [
+        "chot lag gayi",
+        "chot lagi",
+        "chot lag gayi hai",
+        "jal gaya",
+        "jal gayi",
+        "moch aa gayi"
+      ]
+    },
+    {
+      "id": "insect_bite",
+      "tier": "notify",
+      "en": [
+        "insect bite",
+        "snake bite",
+        "dog bite",
+        "bitten by a dog",
+        "bitten by a snake",
+        "bee sting",
+        "stung by"
+      ],
+      "hi": [
+        "कुत्ते ने काटा",
+        "सांप ने काटा",
+        "कीड़े ने काटा"
+      ],
+      "hinglish": [
+        "kutte ne kata",
+        "saanp ne kata",
+        "keede ne kata"
+      ]
+    },
+    {
+      "id": "medicine_reaction",
+      "tier": "notify",
+      "en": [
+        "medicine is not suiting me",
+        "reaction to the medicine",
+        "side effect",
+        "side effects",
+        "allergic to the tablet",
+        "tablet is giving me problem",
+        "feel bad after the tablet"
+      ],
+      "hi": [
+        "दवा सूट नहीं",
+        "दवा से दिक्कत",
+        "साइड इफेक्ट",
+        "दवाई खाने के बाद तबीयत"
+      ],
+      "hinglish": [
+        "dawa suit nahi kar rahi",
+        "dawai se dikkat",
+        "side effect ho raha hai",
+        "goli khane ke baad tabiyat kharab",
+        "dawai khane ke baad tabiyat"
+      ]
+    },
+    {
+      "id": "unwell",
+      "tier": "notify",
+      "en": [
+        "not feeling well",
+        "i feel unwell",
+        "feeling unwell",
+        "i am not well",
+        "i am sick",
+        "feeling very bad",
+        "feeling terrible",
+        "i feel bad",
+        "i am ill",
+        "i feel ill",
+        "feeling ill",
+        "i am very ill",
+        "i am feeling sick",
+        "feeling very sick",
+        "i feel very sick"
+      ],
+      "hi": [
+        "तबीयत ठीक नहीं",
+        "तबीयत खराब",
+        "ठीक नहीं लग रहा",
+        "अच्छा नहीं लग रहा"
+      ],
+      "hinglish": [
+        "tabiyat theek nahi hai",
+        "tabiyat kharab hai",
+        "tabiyat theek nahi",
+        "theek nahi lag raha",
+        "achha nahi lag raha",
+        "tabiyat bigad gayi hai"
+      ]
+    }
+  ]
 }

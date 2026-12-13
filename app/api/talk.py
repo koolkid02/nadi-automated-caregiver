@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
+from app import debug_trace
 from app.api.calls import _call_row, _expire, _open, _ref, _voiced
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.calls import talk
@@ -164,6 +165,7 @@ async def talk_voice(call_id: int, request: Request) -> dict[str, Any]:
     try:
         transcript = await state.providers.stt.transcribe(audio, file_name=f"rec.{ext}", content_type=mime, language_code=LANG_CODES[language])
         heard = (transcript.text if transcript else "").strip() or None
+        debug_trace.trace("talk_voice", call_id=call_id, lang=language, transcript=heard or "")  # dev trace only (NADI_DEBUG_TRACE)
     except (SarvamError, ProviderUnavailable) as exc:
         log.warning("talk voice not transcribed status=%s", getattr(exc, "status", type(exc).__name__))
     finally:

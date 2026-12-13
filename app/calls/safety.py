@@ -3,7 +3,7 @@
 The dose call uses these here; the setup and test calls use them in plan 03-06. Neither function commits: the caller's
 transaction holds the end of the call, the stop flag and the alerts together, and it publishes the returned events only
 after that commit. Alerts are the fixed alert_warning / alert_stop_calls templates filled with the patient's name only:
-what the patient said (the transcript, the symptom words) is never part of an alert and is never stored (T-03-10).
+what the patient said (the transcript, the symptom words) is never part of the alert this module writes (T-03-10); the caregiver-facing quote is stored separately on the records that need one.
 """
 
 import sqlite3

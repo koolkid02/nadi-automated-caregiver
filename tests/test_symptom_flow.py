@@ -92,3 +92,17 @@ def test_taken_plus_a_symptom_with_checkins_on_records_the_dose_and_never_asks_i
     assert alerts(client), "the caregiver was not told"
     spoken = " ".join(s["text"] for s in done["say"])
     assert "Have you taken your medicines" not in spoken, spoken
+
+
+@pytest.mark.checkins
+def test_no_then_a_new_symptom_clause_alerts_the_caregiver_instead_of_ending_the_call(rx_open):
+    client = open_chat_client(rx_open)
+    use_stt(client, ScriptedSTT("uh No, I am feeling very sick right now."))
+    agree_setup(client)
+    call_id = next_slot(client)["call_id"]
+    turn = reach_meds(client, call_id)
+    done = voice(client, call_id, turn["version"]).json()
+    spoken = " ".join(s["text"] for s in done["say"])
+    assert alerts(client), "the caregiver was not told"
+    assert LINE["en"] in spoken, spoken
+    assert "Goodbye" not in spoken

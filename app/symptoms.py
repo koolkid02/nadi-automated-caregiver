@@ -83,10 +83,17 @@ def _runs(spoken: list[str], phrase: tuple[str, ...]) -> list[int]:
 _FILL = frozenset({"have", "has", "had", "a", "any", "is", "are", "feel", "feeling", "having", "am", "i", "koi", "कोई", "hai", "hain"})
 
 
+_SUBJECT = frozenset({"i", "main", "mujhe", "मैं", "मुझे", "me"})
+
+
 def _negated(spoken: list[str], start: int, end: int) -> bool:
     k = start - 1
+    new_clause = False
     while k >= 0 and spoken[k] in _FILL and start - k <= 3:
+        new_clause = new_clause or spoken[k] in _SUBJECT
         k -= 1
+    if new_clause and k >= 0 and spoken[k] in _NEG_BEFORE:
+        k = -1  # "No, I am feeling sick": the no answered the question; "I ..." starts a new thought
     if k >= 0 and spoken[k] in _NEG_BEFORE:
         return True
     return any(w in _NEG_AFTER_OK for w in spoken[end:end + 2])

@@ -59,3 +59,16 @@ def test_the_chat_and_ask_readers_use_the_same_glossary():
 
     assert events.feeling_labels("my head is aching and my hands are shivering", DATA) == ["headache", "shivering"] or {"headache", "shivering"} <= set(events.feeling_labels("my head is aching and my hands are shivering", DATA))
     assert events.feeling_label("sar dard nahi hai", DATA) is None
+
+
+def test_a_no_to_the_question_does_not_cancel_a_new_symptom_clause():
+    from app import symptoms
+
+    assert symptoms.ids("uh No, I am feeling very sick right now.")
+    assert symptoms.ids("No, I have a headache")
+    assert symptoms.ids("my body is paining")
+    assert symptoms.ids("I am very ill")
+    # real negations still hold
+    assert not symptoms.ids("I have no headache")
+    assert not symptoms.ids("no, I am not feeling sick")
+    assert not symptoms.ids("I don't have a fever")
