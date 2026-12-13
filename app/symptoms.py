@@ -99,6 +99,14 @@ def _negated(spoken: list[str], start: int, end: int) -> bool:
     return any(w in _NEG_AFTER_OK for w in spoken[end:end + 2])
 
 
+_PAST_TO_PRESENT = {"was": "is", "were": "are", "felt": "feel", "got": "get", "tha": "hai", "thi": "hai", "the": "hain", "था": "है", "थी": "है", "थे": "हैं"}
+
+
+def _present(words: list[str]) -> list[str]:
+    """"my head was aching" read as "my head is aching": a symptom told in the past is still worth the caregiver knowing."""
+    return [_PAST_TO_PRESENT.get(w, w) for w in words]
+
+
 def find(text: str, data_dir: Path | str | None = None, *, negation: bool = True) -> list[Match]:
     """Every symptom the words carry, in glossary order (several symptoms in one sentence give several matches)."""
     spoken = _tokens(text)
@@ -106,6 +114,10 @@ def find(text: str, data_dir: Path | str | None = None, *, negation: bool = True
         return []
     stripped = [w for w in spoken if w not in _FILLER]
     readings = [spoken, stripped] if stripped != spoken and stripped else [spoken]
+    for reading in list(readings):  # the same words with the past tense read as present
+        shifted = _present(reading)
+        if shifted != reading:
+            readings.append(shifted)
     found: list[Match] = []
     for entry in entries(data_dir):
         matched = False

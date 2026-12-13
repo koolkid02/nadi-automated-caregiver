@@ -685,7 +685,18 @@
         "pain in my knee",
         "pain in my knees",
         "knees are paining",
-        "knee is paining"
+        "knee is paining",
+        "knee is hurting",
+        "knee hurting",
+        "knee paining",
+        "knee are hurting",
+        "knee are paining",
+        "knees is hurting",
+        "knees hurting",
+        "knees is paining",
+        "knees paining",
+        "knees hurts",
+        "knees are hurting"
       ],
       "hi": [
         "घुटने में दर्द",
@@ -707,7 +718,13 @@
         "pain in my back",
         "back is paining",
         "have back pain",
-        "backache"
+        "backache",
+        "back is hurting",
+        "back hurting",
+        "back paining",
+        "back hurts",
+        "back are hurting",
+        "back are paining"
       ],
       "hi": [
         "कमर में दर्द",
@@ -728,7 +745,13 @@
         "neck pain",
         "neck is paining",
         "pain in my neck",
-        "stiff neck"
+        "stiff neck",
+        "neck is hurting",
+        "neck hurting",
+        "neck paining",
+        "neck hurts",
+        "neck are hurting",
+        "neck are paining"
       ],
       "hi": [
         "गर्दन में दर्द",
@@ -746,7 +769,14 @@
       "en": [
         "shoulder pain",
         "my shoulder hurts",
-        "pain in my shoulder"
+        "pain in my shoulder",
+        "shoulder is hurting",
+        "shoulder hurting",
+        "shoulder is paining",
+        "shoulder paining",
+        "shoulder hurts",
+        "shoulder are hurting",
+        "shoulder are paining"
       ],
       "hi": [
         "कंधे में दर्द"
@@ -784,7 +814,21 @@
         "my hands hurt",
         "hand pain",
         "pain in my hand",
-        "my hand hurts"
+        "my hand hurts",
+        "hand is hurting",
+        "hand hurting",
+        "hand is paining",
+        "hand paining",
+        "hand hurts",
+        "hand are hurting",
+        "hand are paining",
+        "hands is hurting",
+        "hands hurting",
+        "hands is paining",
+        "hands paining",
+        "hands hurts",
+        "hands are hurting",
+        "hands are paining"
       ],
       "hi": [
         "हाथ में दर्द",
@@ -807,7 +851,20 @@
         "my leg hurts",
         "legs are paining",
         "calf pain",
-        "cramps in my legs"
+        "cramps in my legs",
+        "leg is hurting",
+        "leg hurting",
+        "leg is paining",
+        "leg paining",
+        "leg hurts",
+        "leg are hurting",
+        "leg are paining",
+        "legs is hurting",
+        "legs hurting",
+        "legs is paining",
+        "legs paining",
+        "legs hurts",
+        "legs are hurting"
       ],
       "hi": [
         "पैर में दर्द",
@@ -832,7 +889,21 @@
         "pain in my foot",
         "my feet hurt",
         "pain in my feet",
-        "burning in my feet"
+        "burning in my feet",
+        "foot is hurting",
+        "foot hurting",
+        "foot is paining",
+        "foot paining",
+        "foot hurts",
+        "foot are hurting",
+        "foot are paining",
+        "feet is hurting",
+        "feet hurting",
+        "feet is paining",
+        "feet paining",
+        "feet hurts",
+        "feet are hurting",
+        "feet are paining"
       ],
       "hi": [
         "पैर के तलवे में दर्द",
@@ -849,7 +920,14 @@
       "en": [
         "hip pain",
         "pain in my hip",
-        "my hip hurts"
+        "my hip hurts",
+        "hip is hurting",
+        "hip hurting",
+        "hip is paining",
+        "hip paining",
+        "hip hurts",
+        "hip are hurting",
+        "hip are paining"
       ],
       "hi": [
         "कूल्हे में दर्द"
@@ -875,7 +953,17 @@
         "stomach is paining",
         "stomach paining",
         "tummy pain",
-        "tummy is paining"
+        "tummy is paining",
+        "stomach is hurting",
+        "stomach hurting",
+        "stomach are hurting",
+        "stomach are paining",
+        "tummy is hurting",
+        "tummy hurting",
+        "tummy paining",
+        "tummy hurts",
+        "tummy are hurting",
+        "tummy are paining"
       ],
       "hi": [
         "पेट में दर्द",
@@ -1298,7 +1386,21 @@
         "pain in my eyes",
         "red eyes",
         "eyes are watering",
-        "eyes burning"
+        "eyes burning",
+        "eye is hurting",
+        "eye hurting",
+        "eye is paining",
+        "eye paining",
+        "eye hurts",
+        "eye are hurting",
+        "eye are paining",
+        "eyes is hurting",
+        "eyes hurting",
+        "eyes is paining",
+        "eyes paining",
+        "eyes hurts",
+        "eyes are hurting",
+        "eyes are paining"
       ],
       "hi": [
         "आंख में दर्द",
@@ -1323,7 +1425,14 @@
         "ringing in my ears",
         "ear is blocked",
         "cannot hear properly",
-        "hearing problem"
+        "hearing problem",
+        "ear is hurting",
+        "ear hurting",
+        "ear is paining",
+        "ear paining",
+        "ear hurts",
+        "ear are hurting",
+        "ear are paining"
       ],
       "hi": [
         "कान में दर्द",

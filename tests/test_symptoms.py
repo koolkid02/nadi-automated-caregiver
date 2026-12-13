@@ -72,3 +72,13 @@ def test_a_no_to_the_question_does_not_cancel_a_new_symptom_clause():
     assert not symptoms.ids("I have no headache")
     assert not symptoms.ids("no, I am not feeling sick")
     assert not symptoms.ids("I don't have a fever")
+
+
+def test_a_symptom_told_in_the_past_still_counts():
+    from app import symptoms
+
+    for said, expected in (("My head was aching.", "headache"), ("my head was hurting", "headache"), ("my stomach was paining", "stomach_pain"),
+                           ("I felt dizzy", "dizzy"), ("my knee was hurting yesterday", "knee_pain"), ("my back is hurting", "back_pain")):
+        assert expected in symptoms.ids(said), said
+    for said in ("I had no headache", "my head is not aching", "my knee is not hurting"):
+        assert not symptoms.ids(said), said
