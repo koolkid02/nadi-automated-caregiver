@@ -569,7 +569,7 @@ def _escalation(text: str) -> str | None:
         return "no"  # "No, just let my son know": a no to the doctor or hospital, whatever follows
     if words & _RELAY_WHO and words & _RELAY_DO:
         return "no"  # "just let my son know": the caregiver already knows, nobody else is needed
-    if words and words <= (_NO | {"i", "am", "i'm", "main", "mai", "hoon", "hun", "हूँ", "मैं", "ठीक"}) and words & _NO:
+    if words and words <= (_NO | {"i", "am", "m", "i'm", "main", "mai", "hoon", "hun", "हूँ", "मैं", "ठीक"}) and words & _NO:
         return "no"
     return None
 

@@ -98,6 +98,7 @@ _STOCK_NOUNS = {
     "medicine", "medicines", "medication", "medications", "prescription", "prescriptions", "rx", "refill", "refills", "tablet", "tablets", "pill", "pills", "capsule", "capsules",
     "stock", "supply", "dawai", "dawaiyan", "dawa", "goli", "goliyan", "दवाई", "दवा", "दवाइयाँ", "दवाईयाँ", "गोली", "गोलियाँ", "गोलियां",
 }
+_STOCK_NOUNS |= {"दवाइयां", "दवाईयां", "दवाइयाँ", "दवाईयाँ", "गोलियां", "गोलियाँ"}
 _STOCK_GONE = {"over", "finished", "finish", "gone", "empty", "exhausted", "ended", "khatam", "khatm", "खत्म"}
 _STOCK_AUX = {"are", "is", "were", "was", "got", "get", "have", "has", "been", "ho", "gayi", "gaye", "hai", "hain", "हो", "गई", "गए", "है", "हैं"}
 _STOCK_NEG = {"not", "nahi", "nahin", "never", "isnt", "arent", "haven't", "नहीं"}

@@ -30,3 +30,5 @@ The file is `data/runtime/debug_trace.log` (the Docker volume), one JSON object 
 
 Press Copy on the page, or run `scripts/show_trace.sh -n 5`, and paste it. It contains the patient's words and names of
 medicines: remove anything personal first.
+
+To turn a bad turn into a regression case, copy its `heard` text into the routing eval: see [EVALS.md](EVALS.md) (`scripts/run_evals.py`).

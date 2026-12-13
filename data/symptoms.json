@@ -176,19 +176,31 @@
         "cannot move my leg",
         "one side is numb",
         "half my body is numb",
-        "cannot lift my arm"
+        "cannot lift my arm",
+        "arm is numb and i cannot lift it",
+        "can not lift my arm",
+        "my arm is numb",
+        "arm suddenly numb",
+        "arm feels numb and weak",
+        "cannot lift my leg"
       ],
       "hi": [
         "एक तरफ कमजोरी",
         "आधा शरीर सुन्न",
         "हाथ नहीं उठ रहा",
-        "एक तरफ सुन्न"
+        "एक तरफ सुन्न",
+        "हाथ सुन्न हो गया",
+        "हाथ उठा नहीं पा रहा",
+        "हाथ उठा नहीं पा रही"
       ],
       "hinglish": [
         "ek taraf kamzori",
         "aadha sharir sunn",
         "haath nahi utha pa raha",
-        "ek taraf sunn"
+        "ek taraf sunn",
+        "haath sunn ho gaya",
+        "haath utha nahi pa raha",
+        "haath utha nahi pa rahi"
       ]
     },
     {
@@ -858,7 +870,12 @@
         "pain in my stomach",
         "belly pain",
         "pain in my belly",
-        "stomach cramps"
+        "stomach cramps",
+        "my stomach is paining",
+        "stomach is paining",
+        "stomach paining",
+        "tummy pain",
+        "tummy is paining"
       ],
       "hi": [
         "पेट में दर्द",

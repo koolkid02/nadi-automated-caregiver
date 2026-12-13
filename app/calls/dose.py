@@ -457,6 +457,9 @@ def _meal_only(flat: list[str], ref: ReferenceData) -> bool:
     return not words & brands
 
 
+_EATING_WORDS = _norm_set(("kha", "khaya", "khaye", "खा", "खाया", "खाये"))
+
+
 def _taken_strict(flat: list[str], ref: ReferenceData) -> bool:
     return _has(flat, [p for p in list(_TAKEN_PHRASES) + _intent_phrases(ref, "taken") if p not in _WEAK_TAKEN])
 
@@ -479,7 +482,8 @@ def dose_meaning(text: str, ref: ReferenceData) -> str:
     if veto:
         return veto
     if _meal_only(flat, ref):  # "Hi, I did have my breakfast.": a meal, no medicine word: only an explicit "took / taken / le li" counts
-        return "taken" if _taken_strict(flat, ref) else "unclear"
+        no_eating = [w for w in flat if w not in _EATING_WORDS]  # "khana kha liya" is eating, not the medicine
+        return "taken" if _taken_strict(no_eating, ref) else "unclear"
     if _taken_signal(flat, ref):
         return "taken"
     return "not_yet" if _soft_no(flat, ref) else "unclear"
