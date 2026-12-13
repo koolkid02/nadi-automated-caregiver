@@ -77,7 +77,7 @@ def matched(text: str, ref: ReferenceData | None = None, data_dir: Path | str | 
         for name in _PRIORITY
         if name in table and any(dose._has(r, table[name].get(lang, [])) for r in readings for lang in ("en", "hi"))
     ]
-    if "order_request" not in found and "refill_damaged" not in found and _ran_out(spoken):
+    if "order_request" not in found and "refill_damaged" not in found and (_ran_out(spoken) or _wants_order(spoken)):
         found.append("order_request")
     if "urgent_symptom" not in found and ref is not None and dose.find_warning(text, ref) is not None:
         found.insert(0, "urgent_symptom")
@@ -126,6 +126,40 @@ def _ran_out(spoken: list[str]) -> bool:
         "aakhri dawai", "aakhri dawa", "aakhri goli", "aakhri dose", "akhri dawai", "akhri dawa", "akhri goli", "akhri dose",
         "last dawai", "last goli", "आखिरी दवा", "आखिरी दवाई", "आखिरी गोली", "आखरी दवा", "आखरी दवाई", "आखरी गोली", "आखिरी खुराक",
     ))
+
+
+_ORDER_VERBS = {
+    "order", "reorder", "re-order", "refill", "restock", "buy", "purchase", "mangwa", "mangwao", "mangwana", "mangva", "manga", "mangao",
+    "मंगा", "मंगवा", "मँगा", "मँगवा", "मंगाओ", "मंगवाओ", "मंगाना", "मंगवाना", "ख़रीद", "खरीद",
+}
+_MORE_WORDS = {"more", "extra", "another", "aur", "और", "zyada"}
+_ORDER_NEG = {"not", "dont", "don't", "no", "never", "nahi", "nahin", "नहीं", "mat", "मत", "cancel"}
+_ORDER_FILLER = {"of", "my", "the", "some", "few", "a", "all", "these", "those", "meri", "mere", "मेरी", "मेरे", "thodi", "thodi"}
+
+
+def _wants_order(spoken: list[str]) -> bool:
+    """"can you reorder my medicines", "order my tablets", "I need more medicines", "refill my prescription", "dawai mangwa do".
+
+    An ordering word near a medicine word, or "more" straight before one. "tell me more about my medicines" is not an order,
+    and a "not" or "don't" in front cancels it."""
+    for i, word in enumerate(spoken):
+        if word in _ORDER_VERBS:
+            near = spoken[max(0, i - 3): i + 7]
+            if not any(w in _STOCK_NOUNS for w in near):
+                continue
+            if any(w in _ORDER_NEG for w in spoken[max(0, i - 3): i]):
+                continue
+            return True
+        if word in _MORE_WORDS:
+            j = i + 1
+            while j < len(spoken) and spoken[j] in _ORDER_FILLER:
+                j += 1
+            if j < len(spoken) and spoken[j] in _STOCK_NOUNS:
+                before = spoken[max(0, i - 4): i]
+                if any(w in {"about", "tell", "explain", "know", "have", "has", "got", "left", "still", "enough"} for w in before) or any(w in _ORDER_NEG for w in before):
+                    continue
+                return True
+    return False
 
 
 def _fall_is_the_box(spoken: list[str], table: dict[str, dict[str, Any]], ref: ReferenceData | None, text: str) -> bool:

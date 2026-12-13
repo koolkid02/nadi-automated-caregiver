@@ -245,3 +245,21 @@ def test_health_word_reader_unit():
         assert is_health(yes), yes
     for no in ("what is the weather", "why is the sky blue", "tell me a joke", "xyz", ""):
         assert not is_health(no), no
+
+
+def test_can_you_reorder_my_medicines_raises_a_refill_request_and_says_so(client):
+    setup(client)
+    call_id = dial(client)["call_id"]
+    for heard in ("Can you reorder my medicines?", "I need more medicines", "order my tablets"):
+        turn = talk(client, call_id, text=heard)
+        line = said(turn)
+        assert "family" in line and "order" in line, (heard, line)
+        assert "did not catch" not in line
+    assert rows(client, "SELECT 1 FROM alerts WHERE type = 'refill_request'")
+
+
+def test_asking_about_medicines_is_not_an_order(client):
+    setup(client)
+    call_id = dial(client)["call_id"]
+    talk(client, call_id, text="tell me more about my medicines")
+    assert not rows(client, "SELECT 1 FROM alerts WHERE type = 'refill_request'")

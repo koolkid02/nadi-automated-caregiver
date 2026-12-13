@@ -126,3 +126,17 @@ def test_prescriptions_are_over_and_what_did_you_eat_route_sensibly():
     ref = get_reference_data(Settings().nadi_data_dir)
     assert "order_request" in events.matched("My prescriptions are over", ref)
     assert router.route("What did you eat?", ref).intent == "small_talk.eat"
+
+
+def test_order_requests_in_many_wordings_and_the_near_misses():
+    from app.calls import events
+    from app.config import Settings
+    from app.refdata.loader import get_reference_data
+
+    ref = get_reference_data(Settings().nadi_data_dir)
+    for said in ("can you reorder my medicines", "order my tablets", "I need more medicines", "refill my prescription",
+                 "can you place an order for my medicines", "दवाइयां दोबारा मंगा दो", "dawai mangwa do"):
+        assert "order_request" in events.matched(said, ref), said
+    for said in ("tell me more about my medicines", "I do not need more medicines", "don't order my medicines",
+                 "I have more medicines left", "which medicines do I take"):
+        assert "order_request" not in events.matched(said, ref), said
