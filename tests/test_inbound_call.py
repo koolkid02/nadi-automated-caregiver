@@ -263,3 +263,23 @@ def test_asking_about_medicines_is_not_an_order(client):
     call_id = dial(client)["call_id"]
     talk(client, call_id, text="tell me more about my medicines")
     assert not rows(client, "SELECT 1 FROM alerts WHERE type = 'refill_request'")
+
+
+def test_hello_is_greeted_back_never_answered_with_did_not_catch_that(client):
+    setup(client)
+    call_id = dial(client)["call_id"]
+    for heard in ("Hello.", "I said hello.", "hi nadi"):
+        turn = talk(client, call_id, text=heard)
+        line = said(turn)
+        assert "did not catch" not in line and "could not understand" not in line, (heard, line)
+        assert "Nadi" in line and "help" in line, (heard, line)
+        assert turn["ended"] is False
+    assert not rows(client, "SELECT 1 FROM alerts")
+    assert not rows(client, "SELECT 1 FROM family_questions")
+
+
+def test_a_greeting_with_a_symptom_is_still_a_symptom(client):
+    setup(client)
+    call_id = dial(client)["call_id"]
+    turn = talk(client, call_id, text="hello, my head is aching")
+    assert "caregiver" in said(turn)

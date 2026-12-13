@@ -61,9 +61,16 @@ def _words(text: str) -> list[str]:
     return kept.split()
 
 
+_SAID_LEAD = (("i", "said"), ("i", "just", "said"), ("i", "was", "saying"), ("मैंने", "कहा"), ("maine", "kaha"), ("maine", "bola"))
+
+
 def is_greeting(text: str) -> bool:
-    """True when the whole message is a greeting, optionally followed by politeness words only."""
+    """True when the whole message is a greeting, optionally followed by politeness words only ("I said hello" counts)."""
     words = _words(text)
+    for lead in _SAID_LEAD:  # "I said hello": the patient repeating the greeting they were not answered
+        if tuple(words[: len(lead)]) == lead and len(words) > len(lead):
+            words = words[len(lead):]
+            break
     for phrase_words in sorted(_GREETING_WORDS, key=len, reverse=True):
         size = len(phrase_words)
         if tuple(words[:size]) == phrase_words:

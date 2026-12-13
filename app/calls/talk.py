@@ -36,6 +36,7 @@ from app.ask.answers import answer as ask_answer
 from app.ask.answers import scope_reply
 from app.ask import scope
 from app.ask.relay import _quote, relay_to_family
+from app.calls import small_talk
 from app.calls import checkins, compose, dose
 from app.calls import events as call_events
 from app.calls.orchestrator import end_call
@@ -541,6 +542,10 @@ def _answer_question(conn, patient, text: str, now: datetime, ref: ReferenceData
     """Ask Nadi's fixed answer. Not understood and not about health: a gentle ask-again line (a kind closer on the third
     time in a row), nobody alerted. Health-related and not understood: the honest "I'm not sure, I've asked your family"."""
     reply = ask_nadi(conn, patient, text, now=now, ref=ref, data_dir=data_dir, unclear=unclear)
+    if reply is None and small_talk.is_greeting(text):  # a bare "hello" is a greeting to answer, never "I did not catch that"
+        who = (nickname(conn, patient) or "").split()
+        line = phrase(ref, lang, small_talk.GREETING_ID).format(name=who[0] if who else "").replace(" !", "!").replace("  ", " ")
+        return Say(text=line, lang=lang, phrase_id=small_talk.GREETING_ID)
     if reply is None:
         reply = ask_answer(conn, patient, text, ask_router.Route(ask_router.UNKNOWN, "none"), rows=[], now=now, ref=ref, data_dir=data_dir,
                            unclear=unclear)
