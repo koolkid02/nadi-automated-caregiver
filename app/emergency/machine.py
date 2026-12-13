@@ -123,6 +123,10 @@ def acknowledge(conn: sqlite3.Connection, emergency_id: int, now: datetime, by: 
     events: Events = [("emergency.acknowledged", {"id": emergency_id, "by": by}), ("emergency.changed", {"id": emergency_id})]
     if by == "caregiver" and em["alert_id"] and set_status(conn, int(em["alert_id"]), "handled", stamp):
         events.append(("alert.acknowledged", {"id": int(em["alert_id"])}))
+    # "Nobody answered" is no longer true once a human has it: close that card too, so the screen does not contradict itself
+    for row in conn.execute("SELECT id FROM alerts WHERE dedup_key LIKE ? AND status = 'open'", (f"%emergency_unreached@{emergency_id}|%",)).fetchall():
+        if set_status(conn, int(row["id"]), "handled", stamp):
+            events.append(("alert.acknowledged", {"id": int(row["id"])}))
     return events
 
 

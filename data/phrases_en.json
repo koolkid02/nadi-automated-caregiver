@@ -135,7 +135,7 @@
   "meal_plain_dinner": "dinner",
   "call_warning": "Please see a doctor right now. If it is serious, call 108.",
   "alert_missed_doses": "{patient} has missed two doses in a row. Please check on them.",
-  "alert_warning": "{patient} mentioned a warning sign on a call. Nadi told them to see a doctor right now.",
+  "alert_warning": "{patient} mentioned a warning sign on a call. Nadi is alerting you and told them to call 108 if it feels serious.",
   "alert_stop_calls": "{patient} asked Nadi to stop calling. Nadi will not call until the demo is reset.",
   "chat_calls_stopped_asked": "{patient} asked Nadi to stop calling, so Nadi will not call. Nothing is saved.",
   "app_calling": "Thank you for sending the prescription. You'll get a call shortly, and everything will be asked there.",

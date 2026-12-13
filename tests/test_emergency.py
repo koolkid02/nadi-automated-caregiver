@@ -466,3 +466,14 @@ def test_the_patient_phone_has_the_demo_controls_and_the_strip():
     assert "innerHTML" not in demo and "/api/emergency/state" in demo
     assert "appendEmergencyDemo" in main and "mountEmergencyStrip" in main and '"emergency"' in main
     assert "emergency:" in Path("app/web/js/phone_call.js").read_text()
+
+
+def test_acknowledging_after_unreached_also_closes_the_could_not_reach_card(rx_open):
+    """The Railway demo showed 'nobody answered' still open and urgent after the caregiver connected and pressed I'm with her."""
+    client = make_client(rx_open)
+    simulate(client)
+    step(client, 61)  # the ladder runs out: the unreached card is written
+    assert any(a["title"] == "Could not reach family" and a["status"] == "open" for a in urgent_alerts(client))
+    assert client.post(f"/api/emergency/{em(client)['id']}/acknowledge").status_code == 200
+    still_open = [a for a in urgent_alerts(client) if a["title"] == "Could not reach family" and a["status"] == "open"]
+    assert still_open == [], still_open

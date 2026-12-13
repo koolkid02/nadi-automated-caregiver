@@ -15,7 +15,7 @@ from tests.test_setup_paths import walk_to_plan
 from tests.test_setup_voice import AUDIO, InnerLLM, ScriptedSTT, ring_and_answer, speak, use_llm, use_stt
 
 NAME = "Test Patient"
-WARNING_ALERT = f"{NAME} mentioned a warning sign on a call. Nadi told them to see a doctor right now."
+WARNING_ALERT = f"{NAME} mentioned a warning sign on a call. Nadi is alerting you and told them to call 108 if it feels serious."
 STOP_ALERT = f"{NAME} asked Nadi to stop calling. Nadi will not call until the demo is reset."
 SERIOUS_WORDS = "seene mein dard hai"
 
