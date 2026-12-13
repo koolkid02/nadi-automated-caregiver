@@ -95,6 +95,11 @@
       "hinglish": ["aap kaun ho", "aap kaun hain", "tum kaun ho", "tum kaun hai", "aap kon ho", "aap kon hain", "tum kon ho", "kya aap insaan ho", "kya tum insaan ho", "kya aap robot ho", "kya tum robot ho", "nadi kaun hai", "nadi kya hai", "aap kya kar sakte ho", "aap kya kar sakti ho", "tum kya kar sakte ho", "aap meri kya madad karoge"],
       "hi": ["आप कौन हो", "आप कौन हैं", "तुम कौन हो", "तुम कौन है", "आप कौन हो आप", "क्या आप इंसान हो", "क्या तुम इंसान हो", "क्या आप रोबोट हो", "क्या तुम रोबोट हो", "नादी कौन है", "नादी क्या है", "आप क्या कर सकते हो", "आप क्या कर सकती हो", "तुम क्या कर सकते हो", "आप मेरी क्या मदद करोगे"]
     },
+    "small_talk.eat": {
+      "en": ["what did you eat", "what do you eat", "have you eaten", "did you eat", "did you have lunch", "did you have dinner", "did you have breakfast", "are you hungry", "do you eat", "what are you eating"],
+      "hinglish": ["aapne kya khaya", "tumne kya khaya", "aapne khana khaya", "tumne khana khaya", "kya aapne khana khaya", "aap kya khate ho"],
+      "hi": ["आपने क्या खाया", "तुमने क्या खाया", "आपने खाना खाया", "तुमने खाना खाया", "आप क्या खाते हो"]
+    },
     "small_talk.age": {
       "en": ["how old are you", "how old are u", "what is your age", "whats your age", "what age are you", "your age"],
       "hinglish": ["aapki umar kya hai", "aapki age kya hai", "tumhari umar kya hai", "aap kitne saal ke ho", "aap kitne saal ki ho", "tum kitne saal ke ho"],

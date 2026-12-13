@@ -95,7 +95,7 @@ def matched(text: str, ref: ReferenceData | None = None, data_dir: Path | str | 
 
 
 _STOCK_NOUNS = {
-    "medicine", "medicines", "medication", "medications", "tablet", "tablets", "pill", "pills", "capsule", "capsules",
+    "medicine", "medicines", "medication", "medications", "prescription", "prescriptions", "rx", "refill", "refills", "tablet", "tablets", "pill", "pills", "capsule", "capsules",
     "stock", "supply", "dawai", "dawaiyan", "dawa", "goli", "goliyan", "दवाई", "दवा", "दवाइयाँ", "दवाईयाँ", "गोली", "गोलियाँ", "गोलियां",
 }
 _STOCK_GONE = {"over", "finished", "finish", "gone", "empty", "exhausted", "ended", "khatam", "khatm", "खत्म"}

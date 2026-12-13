@@ -37,6 +37,7 @@ TABLE = {
     "small_talk.date": ["what is the date today", "aaj kaun sa din hai"],
     "small_talk.who": ["who are you", "are you a robot", "aap kaun ho"],
     "small_talk.age": ["how old are you", "aapki umar kya hai"],
+    "small_talk.eat": ["what did you eat", "aapne kya khaya"],
     "small_talk.name": ["what is your name", "aapka naam kya hai"],
     "small_talk.my_name": ["my name is Yash", "मेरा नाम यश है"],
     "memory.told_family": ["did you tell my son", "kya aapne bete ko bataya"],

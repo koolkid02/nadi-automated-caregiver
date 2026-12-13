@@ -115,3 +115,14 @@ def test_identity_small_talk_never_alerts_or_relays(client):
 def rows_of(client, sql):
     conn = connect(client.app.state.settings.db_path)
     return conn.execute(sql).fetchall()
+
+
+def test_prescriptions_are_over_and_what_did_you_eat_route_sensibly():
+    from app.ask import router
+    from app.calls import events
+    from app.config import Settings
+    from app.refdata.loader import get_reference_data
+
+    ref = get_reference_data(Settings().nadi_data_dir)
+    assert "order_request" in events.matched("My prescriptions are over", ref)
+    assert router.route("What did you eat?", ref).intent == "small_talk.eat"

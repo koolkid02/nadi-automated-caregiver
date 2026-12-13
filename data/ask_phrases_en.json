@@ -89,6 +89,7 @@
     "nice_to_meet_name": "Nice to meet you, {name}.",
     "nice_to_meet_name_2": "Pleased to meet you, {name}.",
     "nice_to_meet": "Nice to meet you.",
-    "nice_to_meet_2": "Pleased to meet you."
+    "nice_to_meet_2": "Pleased to meet you.",
+    "ident_eat": "I am an automated assistant, so I do not eat. Have you had something to eat today?"
   }
 }

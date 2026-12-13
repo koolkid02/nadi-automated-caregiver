@@ -43,7 +43,7 @@ URGENT = "urgent"
 FEELING = "feeling"
 UNKNOWN = "unknown"
 GREETING = "small_talk.greeting"
-IDENTITY = ("small_talk.who", "small_talk.age", "small_talk.name", "small_talk.my_name")  # about Nadi (or her name): never an out-of-scope redirect
+IDENTITY = ("small_talk.who", "small_talk.age", "small_talk.name", "small_talk.my_name", "small_talk.eat")  # about Nadi (or her name): never an out-of-scope redirect
 
 
 def skips_scope(route: "Route") -> bool:

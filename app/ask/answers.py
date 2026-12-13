@@ -455,6 +455,8 @@ def _small_talk(conn, patient, route: Route, text, lang, now, dd) -> Reply:
     second = "_2" if len(text or "") % 2 else ""  # two honest variants, never a model
     if sub in ("age", "name"):
         return Reply(phrases.line(lang, f"ident_{sub}{second}", dd), "talk", route.intent, "phrase")
+    if sub == "eat":
+        return Reply(phrases.line(lang, "ident_eat", dd), "talk", route.intent, "phrase")
     if sub == "my_name":
         said = _name_said(text)
         known = {w for full in (patient.get("name") or "", profile_settings.nickname(conn, patient) or "") for w in _words(full)}
