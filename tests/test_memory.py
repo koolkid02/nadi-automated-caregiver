@@ -498,3 +498,34 @@ def test_the_trace_records_the_items_considered_and_why_none(client, monkeypatch
     second = conn.execute("SELECT * FROM calls WHERE id = ?", (seed_call(conn),)).fetchone()
     memory.plan_followup(conn, second, PATIENT, NOW, REF)
     assert seen["memory"]["why"] == "chosen" and seen["memory"]["items"][0]["symptom"] == "headache"
+
+
+def seed_urgent(conn, hours_ago: float, label="chest_pain", *, now=NOW, quote=None):
+    """An urgent report `hours_ago` before `now`: the urgent alert, and the feeling row the call records with its symptom label."""
+    at = now - timedelta(hours=hours_ago)
+    conn.execute("INSERT INTO activity_events (patient_id, kind, value, at, label) VALUES (1, 'feeling', 'unwell', ?, ?)", (at.isoformat(), label))
+    create_alert(conn, type="urgent", severity="urgent", now_iso=at.isoformat(), subject="urgent", title="u", body="b", kind="urgent", quote=quote)
+    conn.commit()
+
+
+def test_a_chest_pain_just_reported_is_named_before_an_older_knee_pain(client):
+    conn = db(client)
+    seed_symptom(conn, 48, "knee_pain")  # the old story from the demo history
+    seed_urgent(conn, 0.2)  # chest pain a few minutes ago
+    ctx = memory.recent_context(conn, PATIENT, NOW)
+    assert ctx.items[0].kind == "urgent" and ctx.items[0].symptom == "chest_pain"
+    assert ask_line(conn, "what did I tell you") == "You told me this morning about your chest pain."
+    assert "chest pain" in ask_line(conn, "did you tell my son")
+    assert "knee" not in ask_line(conn, "did you tell my son")
+    assert "सीने में दर्द" in ask_line(conn, "what did I tell you", "hi")
+
+
+def test_an_urgent_alert_without_a_feeling_row_is_named_from_its_quote(client):
+    conn = db(client)
+    seed_urgent_quote = "I have chest pain"
+    at = NOW - timedelta(hours=1)
+    create_alert(conn, type="urgent", severity="urgent", now_iso=at.isoformat(), subject="urgent", title="u", body="b", kind="urgent",
+                 quote=seed_urgent_quote)
+    conn.commit()
+    ctx = memory.recent_context(conn, PATIENT, NOW)
+    assert ctx.items[0].symptom == "chest_pain"

@@ -276,6 +276,58 @@
     "unwell": {
       "en": "discomfort",
       "hi": "तबीयत की परेशानी"
+    },
+    "chest_pain": {
+      "en": "chest pain",
+      "hi": "सीने में दर्द"
+    },
+    "breathless": {
+      "en": "trouble breathing",
+      "hi": "सांस लेने में तकलीफ़"
+    },
+    "fainting": {
+      "en": "fainting",
+      "hi": "बेहोशी"
+    },
+    "fall_injury": {
+      "en": "a fall",
+      "hi": "गिरना"
+    },
+    "stroke_face": {
+      "en": "your face drooping",
+      "hi": "चेहरे का टेढ़ा होना"
+    },
+    "stroke_speech": {
+      "en": "trouble speaking",
+      "hi": "बोलने में तकलीफ़"
+    },
+    "one_side_weak": {
+      "en": "weakness on one side",
+      "hi": "एक तरफ़ कमज़ोरी"
+    },
+    "heavy_bleeding": {
+      "en": "bleeding",
+      "hi": "खून बहना"
+    },
+    "severe_headache": {
+      "en": "a severe headache",
+      "hi": "तेज़ सिर दर्द"
+    },
+    "seizure": {
+      "en": "a seizure",
+      "hi": "दौरा"
+    },
+    "vomit_blood": {
+      "en": "vomiting blood",
+      "hi": "खून की उल्टी"
+    },
+    "choking": {
+      "en": "choking",
+      "hi": "दम घुटना"
+    },
+    "palpitation_urgent": {
+      "en": "a racing heart",
+      "hi": "धड़कन तेज़ होना"
     }
   },
   "fallback_symptom": {

@@ -179,6 +179,28 @@ def _escalation_of(conn: sqlite3.Connection, call_id: int | None) -> str | None:
     return _ESCALATION.get(row["intent"]) if row else None
 
 
+def _urgent_label(conn: sqlite3.Connection, pid: int, created: datetime, quote: str | None, tiers: dict[str, str],
+                  data_dir: Path | str | None) -> str | None:
+    """The urgent symptom an urgent alert was about: the feeling row written within ten minutes of it, else the words in its quote."""
+    best: tuple[float, str] | None = None
+    for row in conn.execute("SELECT label, at FROM activity_events WHERE patient_id = ? AND kind = 'feeling' AND label IS NOT NULL "
+                            "ORDER BY id DESC LIMIT 60", (pid,)):
+        if tiers.get(row["label"]) != "urgent":
+            continue
+        at = _parse(row["at"])
+        if at is None:
+            continue
+        gap = abs((at - created).total_seconds())
+        if gap <= 600 and (best is None or gap < best[0]):
+            best = (gap, row["label"])
+    if best is not None:
+        return best[1]
+    for match in symptoms.find(quote or "", data_dir):
+        if match.tier == "urgent":
+            return match.id
+    return None
+
+
 def recent_context(conn: sqlite3.Connection, patient: dict[str, Any] | None, now: datetime,
                    data_dir: Path | str | None = None) -> Context:
     """The health items of the last 72 hours, newest first, each with its recency weight and flags. Reads only."""
@@ -205,12 +227,13 @@ def recent_context(conn: sqlite3.Connection, patient: dict[str, Any] | None, now
         slot = pending.setdefault(key, {"kind": "symptom", "symptom": label, "created": created, "call_id": row["call_id"], "alert": None})
         if created > slot["created"]:
             slot["created"], slot["call_id"] = created, row["call_id"]
-    for row in conn.execute("SELECT id, type, severity, created_at, status, dedup_key FROM alerts WHERE patient_id = ? "
+    for row in conn.execute("SELECT id, type, severity, created_at, status, dedup_key, quote FROM alerts WHERE patient_id = ? "
                             "AND type IN ('family_message', 'urgent') ORDER BY id DESC LIMIT 300", (pid,)):
         created = _parse(row["created_at"])
         if row["type"] == "urgent":
             if within(created):
-                pending[f"urgent:{row['id']}"] = {"kind": "urgent", "symptom": None, "created": created, "call_id": None, "alert": row}
+                pending[f"urgent:{row['id']}"] = {"kind": "urgent", "symptom": _urgent_label(conn, pid, created, row["quote"], tiers, data_dir),
+                                                  "created": created, "call_id": None, "alert": row}
             continue
         for label in _symptom_ids_of(row["dedup_key"]):
             if tiers.get(label) != "notify" or label in MILD or not within(created):

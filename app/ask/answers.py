@@ -487,7 +487,7 @@ def _memory(conn: sqlite3.Connection, patient: dict[str, Any], route: Route, lan
     """"Did you tell my son?", "what did I tell you?", "have you informed the doctor?": answered from the alert rows of the last
     72 hours (app/memory.py). Never claims a caregiver was told without an alert row, and never says a doctor was contacted."""
     ctx = memory.recent_context(conn, patient, now, dd)
-    symptom_items = [i for i in ctx.items if i.kind == "symptom"]
+    symptom_items = [i for i in ctx.items if i.kind in ("symptom", "urgent")]  # newest first: a chest pain just now beats an older knee pain
     who = memory.who_told(patient, lang, dd)
 
     def slots(item: memory.Item) -> dict[str, str]:
