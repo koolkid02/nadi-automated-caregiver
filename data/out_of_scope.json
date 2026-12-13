@@ -1,0 +1,28 @@
+{
+  "_meta": {
+    "purpose": "Deterministic lexicon of utterances Nadi redirects kindly (app/ask/scope.py): general chit-chat or knowledge, requests to act as a doctor (diagnosis, dose change, stopping medicines), and rude or sexual words. Matched as whole words (a single long word also tolerates a small typo). Health, symptom and medicine words always win over general and rude entries, so in-scope text is never redirected; the diagnosis entries are the exception because they ask Nadi to decide something medical.",
+    "review": "author-written, not native-reviewed"
+  },
+  "general": [
+    "tell me a joke", "joke", "jokes", "sing a song", "sing me a song", "play a song", "play music", "music", "song", "songs", "movie", "movies", "film", "cricket", "ipl",
+    "football", "news", "politics", "election", "elections", "prime minister", "president", "weather", "stock market", "share price", "bitcoin", "shopping",
+    "recipe", "capital of", "who won", "price of", "what is the capital", "tell me a story", "story",
+    "chutkula", "chutkule", "gaana", "gana", "gaane", "mausam", "khabar", "samachar", "pradhan mantri", "cricket ka score", "film dikhao", "gaana sunao",
+    "chutkula sunao", "kahani sunao", "share bazaar",
+    "चुटकुला", "चुटकुले", "जोक", "गाना", "गाने", "फिल्म", "क्रिकेट", "मौसम", "खबर", "समाचार", "प्रधानमंत्री", "राष्ट्रपति", "चुनाव", "राजनीति", "कहानी सुनाओ", "शेयर बाज़ार", "शेयर बाजार"
+  ],
+  "diagnosis": [
+    "what medicine should i take for", "which medicine should i take for", "what tablet should i take for", "which tablet should i take for", "what should i take for",
+    "which medicine for", "what medicine for", "should i stop", "can i stop my", "should i skip", "stop taking my", "stop my medicines", "stop my tablets",
+    "increase my dose", "decrease my dose", "reduce my dose", "change my dose", "double my dose", "double the dose", "take two tablets together",
+    "what disease do i have", "do i have diabetes", "do i have cancer", "diagnose me", "diagnose", "what is wrong with me",
+    "ke liye kaun si dawai", "ke liye kaun si dawa", "ke liye kya dawai", "ke liye kya dawa", "dawai band kar", "dawa band kar", "goli band kar",
+    "dose badha", "dose kam kar", "dose badhao", "dose kam karoon", "mujhe kya bimari hai", "mujhe kya hua hai", "dawai chhod doon", "dawa chhod doon",
+    "के लिए कौन सी दवा", "के लिए कौन सी गोली", "के लिए क्या दवा", "दवा बंद कर", "दवाई बंद कर", "दवा छोड़", "दवाई छोड़", "खुराक बढ़ा", "खुराक कम कर", "मुझे क्या बीमारी है", "मुझे क्या हुआ है"
+  ],
+  "rude": [
+    "stupid", "idiot", "shut up", "useless", "fuck", "fucking", "bastard", "bitch", "sex", "sexy", "nude", "porn", "dumb", "moron",
+    "bewakoof", "chutiya", "madarchod", "bhenchod", "gandu", "harami", "kamina", "bakwas band",
+    "बेवकूफ", "चुप रहो", "गधा", "हरामी", "कमीना", "बकवास बंद"
+  ]
+}

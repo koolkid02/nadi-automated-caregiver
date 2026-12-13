@@ -99,7 +99,7 @@ def _all():
 
 def _safe_fallback(r):
     """"I'm not sure, I've asked your family": a miss, never a wrong answer."""
-    return r["got_intent"] == "unknown" and r["got_source"] == "relay"
+    return r["got_intent"] in ("unknown", "out_of_scope") and r["got_source"] in ("relay", "phrase")
 
 
 def test_hard_checks_no_wrong_answer():

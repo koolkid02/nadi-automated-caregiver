@@ -112,7 +112,7 @@ def answer_line(conn: sqlite3.Connection, patient: dict[str, Any], text: str, re
         reply = ask_answer(conn, patient, text, routed, rows=[], now=now, ref=ref, data_dir=data_dir)
     else:
         reply = ask_nadi(conn, patient, text, now=now, ref=ref, data_dir=data_dir)
-    if reply is None:
+    if reply is None or reply.unsure:  # a gentle ask-again belongs to the Ask flow, never inside a composed dose reply
         return None
     events_out += reply.events
     return Say(text=reply.text, lang=lang, phrase_id=None)

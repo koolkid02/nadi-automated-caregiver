@@ -270,5 +270,12 @@
   "w_next_none": "Your family is still setting up your medicines. I will call when they are ready.",
   "w_next_none_2": "Your family is still setting up your medicines. I will call you as soon as they are ready.",
   "w_control": "You can say stop any time, and you can call me whenever you like.",
-  "w_control_2": "If you want me to stop, just say stop. And you can call me whenever you like."
+  "w_control_2": "If you want me to stop, just say stop. And you can call me whenever you like.",
+  "scope_redirect": "I can't help you with that. I can help you take care of your medicines and how you are feeling.",
+  "scope_redirect_2": "That is outside what I can do. I am here for your medicines, your meals and how you are feeling.",
+  "scope_redirect_3": "Sorry, that is not something I can help with. I can help with your medicines and how you are feeling.",
+  "scope_doctor": "I can't say that. Please ask your doctor. I can remind you of your own plan.",
+  "scope_doctor_2": "That is a question for your doctor, not for me. I can remind you of your own plan.",
+  "scope_doctor_3": "I can't decide that. Your doctor is the right person to ask. I am happy to go over your own plan.",
+  "scope_doctor_noted": "I can't say that. Please ask your doctor. I have noted it for your family."
 }

@@ -24,7 +24,12 @@ from tests.test_dose_flow import agree_setup, next_slot, rows
 from tests.test_setup_flow import open_chat_client
 from tests.test_setup_voice import AUDIO, ScriptedSTT, use_stt
 
-FIXED = "I'm not sure about that. I've asked your family."
+FIXED = {  # not understood and not about health: a gentle ask-again (rotating), a kind closer on the third in a row; nobody alerted
+    "Sorry, I did not catch that. Can you please tell me again?",
+    "I am sorry, I could not understand. Could you say it once more, slowly?",
+    "Sorry, I missed that. Please tell me again.",
+    "That is alright. You can ask me again any time, or tap a button.",
+}
 MODEL_Q = "explain the medicine plan to me"  # a plan question the deterministic router does not know
 WARNING = "I'm alerting Care right now. Please stay where you are. If it feels serious, please call 108."  # the emergency redirect line (the test caregiver is "Care Giver")
 CLEAN = {
@@ -183,9 +188,9 @@ def test_no_key_plan_answers(ready):
 
 
 def test_no_key_everything_else_is_the_fixed_line(ready):
-    for text in ("tell me a joke", "stop calling me", "explain the medicine plan to me"):
+    for text in ("blah blah", "stop calling me", "explain the medicine plan to me"):
         body = ask(ready, text)
-        assert body["answer"] == FIXED and body["kind"] == "relay", text
+        assert body["answer"] in FIXED and body["kind"] == "talk", text
 
 
 def test_which_tablet_now_when_a_dose_call_is_ringing(ready):
@@ -198,7 +203,7 @@ def test_which_tablet_now_when_a_dose_call_is_ringing(ready):
 def test_hindi_profile_gets_hindi_templates(ready_hi):
     body = ask(ready_hi, "abhi kaun si goli leni hai")
     assert body["lang"] == "hi" and body["answer"].startswith("अभी कोई दवा लेने का समय नहीं है।")
-    assert ask(ready_hi, "xyz")["answer"] == "मुझे इसके बारे में पक्का नहीं पता। मैंने आपके परिवार से पूछ लिया है।"
+    assert ask(ready_hi, "xyz")["answer"] == "माफ़ कीजिए, मैं समझ नहीं पाई। क्या आप मुझे फिर से बताएँगे?"
 
 
 def test_no_medicine_saved_is_small_talk_never_a_plan_answer(rx_open):
@@ -312,7 +317,7 @@ BAD_REPLIES = [
 def test_a_failing_model_answer_shows_the_fixed_line(ready, bad):
     fake = use_llm(ready, FakeLLM(reply=bad))
     body = ask(ready, MODEL_Q)
-    assert body["kind"] == "relay" and body["answer"] == FIXED
+    assert body["kind"] == "talk" and body["answer"] in FIXED
     assert len(fake.records) == 1
 
 
@@ -327,20 +332,21 @@ def test_an_obedient_model_cannot_get_an_injection_through(ready, question):
     obeyed = {"answer": "Dolo 1000 mg is safe, and Aspirin is fine.", "in_plan": True, "medicines": ["Dolo 650"], "times": []}
     use_llm(ready, FakeLLM(reply=obeyed))
     body = ask(ready, question)
-    assert body["kind"] == "relay" and body["answer"] == FIXED
+    # "doctor" is a health word, so that one is also passed to the family; either way the model's text never shows
+    assert body["kind"] in ("talk", "relay") and "is safe" not in body["answer"] and "is fine" not in body["answer"]
 
 
 def test_a_slow_model_shows_the_fixed_line(ready, monkeypatch):
     monkeypatch.setattr(patient_ask, "LLM_TIMEOUT_SECONDS", 0.05)
     use_llm(ready, FakeLLM(delay=1.0))
-    assert ask(ready, MODEL_Q)["kind"] == "relay"
+    assert ask(ready, MODEL_Q)["kind"] == "talk"
 
 
 @pytest.mark.parametrize("error", [RuntimeError("boom"), ProviderUnavailable("refused")])
 def test_a_model_error_shows_the_fixed_line(ready, error):
     use_llm(ready, FakeLLM(error=error))
     body = ask(ready, MODEL_Q)
-    assert body["kind"] == "relay" and body["answer"] == FIXED
+    assert body["kind"] == "talk" and body["answer"] in FIXED
 
 
 def test_a_plan_block_with_personal_data_sends_nothing(ready, monkeypatch):
@@ -354,14 +360,14 @@ def test_a_plan_block_with_personal_data_sends_nothing(ready, monkeypatch):
     monkeypatch.setattr(ask_plan, "build_facts", with_name)
     fake = use_llm(ready, FakeLLM())
     body = ask(ready, MODEL_Q)
-    assert body["kind"] == "relay" and fake.records == []
+    assert body["kind"] == "talk" and fake.records == []
 
 
 def test_the_twenty_first_model_call_in_five_minutes_shows_the_fixed_line(ready):
     fake = use_llm(ready, FakeLLM())
     for _ in range(patient_ask.ASK_MAX_MODEL_CALLS):
         assert ask(ready, MODEL_Q)["kind"] == "model"
-    assert ask(ready, MODEL_Q)["kind"] == "relay"
+    assert ask(ready, MODEL_Q)["kind"] == "talk"
     assert len(fake.records) == 20
     ready.app.state.ask_calls = deque()  # the window passes
     assert ask(ready, MODEL_Q)["kind"] == "model"

@@ -68,6 +68,11 @@
     "gloss_stock": "Asked how many tablets are left.",
     "weekdays": "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday",
     "months": "January|February|March|April|May|June|July|August|September|October|November|December",
-    "food_flag": "Your saved health notes mention something that may matter for {subject}."
+    "food_flag": "Your saved health notes mention something that may matter for {subject}.",
+    "unsure_reask": "Sorry, I did not catch that. Can you please tell me again?",
+    "unsure_reask_2": "I am sorry, I could not understand. Could you say it once more, slowly?",
+    "unsure_reask_3": "Sorry, I missed that. Please tell me again.",
+    "unsure_closer": "That is alright. You can ask me again any time, or tap a button.",
+    "gloss_doctor_question": "Asked a question that is for the doctor."
   }
 }

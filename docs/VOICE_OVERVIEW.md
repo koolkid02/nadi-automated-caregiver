@@ -149,7 +149,7 @@ What each step really does (all in `app/api/dose.py`, `app/calls/dose.py`):
 `app/calls/compose.py` does not read anything. The existing readers have already run once; the composer orders their fixed lines:
 
 1. the dose outcome line, 2. the order line (only if the refill alert card really exists today), 3. an answer to a question asked in
-the same breath (from the patient's own records, or "I am not sure. I have asked your family."), 4. a feeling acknowledgement.
+the same breath (from the patient's own records; an unknown question inside a dose reply is no longer relayed), 4. a feeling acknowledgement.
 Then the next question of the call, once. When an order or an answer is present the lines are capped at **3 sentences**, trimming
 from the feeling line first. Duplicates are dropped. Safety first: if the words hold an urgent word, a stop word or a non-mild
 symptom, nothing is composed and the existing flow runs. The tired / sleepy symptoms are "mild": acknowledged, not alerted.
@@ -195,12 +195,14 @@ flowchart TD
     E -->|"urgent word"| U["Emergency redirect, call ends"]
     E -->|"symptom"| S["Acknowledge + caregiver alert<br/>+ doctor / hospital / no"]
     E -->|"question"| Q["Ask Nadi router,<br/>fixed answers from her records"]
-    Q -->|"unknown"| R["I am not sure. I have asked<br/>your family = alert"]
+    Q -->|"unknown, health words"| R["I am not sure. I have asked<br/>your family = alert"]
+    Q -->|"unknown, not health"| R2["Sorry, tell me again<br/>(twice), then a kind closer. No alert"]
+    E -->|"chit-chat, doctor's decision, rude"| O["Fixed kind redirect.<br/>No alert (info note for a doctor's decision)"]
     E -->|"bye / stop"| G["Goodbye"]
 ```
 
 Listen-first means Nadi stays silent for `LISTEN_FIRST_MS` = 2500 ms with the microphone open, so a patient who starts talking is not
-talked over. This is also the call that supports barge-in. In the inbound call, a question Nadi cannot answer always goes to the family.
+talked over. This is also the call that supports barge-in. In the inbound call, a question Nadi cannot answer goes to the family only when it is about health (symptom, reaction, doctor, hospital, pain, feeling bad) or is an explicit "tell my son ...". Out-of-scope talk (jokes, news, a request for a diagnosis or dose change, rude words) gets a fixed kind redirect, and anything else unclear is asked again (twice, then a kind closer); neither alerts anyone. On a dose call an out-of-scope remark gets the redirect plus the pending question once. See [ASK_NADI.md](ASK_NADI.md).
 
 ### F. A symptom, and an urgent word
 

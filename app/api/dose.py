@@ -36,7 +36,8 @@ from app.providers.base import ProviderUnavailable
 from app.providers.sarvam.client import SarvamError
 from app.refdata.loader import ReferenceData, phrase
 from app.rx.llm_fallback import LLM_TIMEOUT_SECONDS
-from app import debug_trace
+from app import debug_trace, trace_readings
+from app.ask import scope
 from app.stt_answer import transcribe_answer
 
 log = logging.getLogger("nadi")
@@ -80,6 +81,8 @@ def _write_turns(
     lands on the same position and the unique index refuses it (ux_turn_seq): that is a stale reply, a 409.
     """
     seq = conn.execute("SELECT COALESCE(MAX(seq), 0) AS n FROM call_turns WHERE call_id = ?", (call_id,)).fetchone()["n"]
+    debug_trace.note(call_id=call_id, call_kind="dose", decision=patient[0], source=patient[1], tap=patient[2])  # dev trace only
+    debug_trace.said(says)
     try:
         conn.execute(
             "INSERT INTO call_turns (call_id, seq, speaker, intent, intent_source, text, created_at) "
@@ -463,6 +466,8 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
     stop = heard is not None and dose.wants_stop(heard, ref)
     debug_trace.trace("dose_parse", call_id=call_id, warning=warning, stop=stop,
                       events=call_events.classify(heard, ref) if heard else None)
+    debug_trace.note(heard=heard if heard is not None else "(silence)", lang=lang)
+    debug_trace.reading(warning=warning, stop=stop, **trace_readings.of(heard, ref))
 
     # D-P7: only when the deterministic reading is unclear at the meal or medicine question and a live key exists, the model
     # may choose one meaning from a closed list. It is never asked about a warning, a stop, a tap, silence or the food question.
@@ -477,6 +482,7 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
             conn.close()
         if conv.step in ("meal", "meds") and _heard_intent(heard, conv, script, ref) == "unclear":
             llm_intent = await _understand(request, conv.step, script, heard, patient_now, ref)
+            debug_trace.reading(llm_helper_used=True, llm_helper_returned=llm_intent)
 
     conn = _open(request)
     try:
@@ -485,6 +491,8 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
         if version != expected_version:
             raise HTTPException(status_code=409, detail=MOVED_ON)
         now = state.clock.now()
+        if debug_trace.enabled():
+            debug_trace.note(step=dose_store.conversation(conn, row, ref)[1].step)
         events: Events = []
         outcome: str | None = None
         no_words = False
@@ -524,6 +532,11 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
                 source = "silence" if heard is None else "llm" if llm_intent else "stt"
                 pre_events: Events = []
                 acks = [] if intent == "repeat" or intent.startswith("which_one") else checkins.ack_ids(conn, heard, ref, lang, call_id + version)
+                scope_kind = scope.classify(heard) if intent == "unclear" and conv.step != "escalate" else None
+                if scope_kind is not None and not talk.has_symptom(heard):  # chit-chat or a doctor's decision: a kind redirect, then the question again
+                    base = "scope_doctor" if scope_kind == "diagnosis" else "scope_redirect"
+                    acks = [base if (call_id + version) % 3 == 0 else f"{base}_{(call_id + version) % 3 + 1}"]
+                    debug_trace.reading(out_of_scope=scope_kind)
                 if conv.step != "escalate" and talk.has_symptom(heard):
                     if conv.step == "meds" and intent == "taken":
                         # "I took it but I feel dizzy": the dose is recorded AND the caregiver is told
@@ -544,6 +557,8 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
                     log.exception("recording call events failed")
                 turn, events, outcome = _apply_intent(conn, row, script, conv, version, intent, source, None, now, ref, heard, acks)
                 events = [*pre_events, *events]
+                if scope_kind is not None:
+                    debug_trace.note(decision="out_of_scope")
     finally:
         conn.close()
     if no_words:

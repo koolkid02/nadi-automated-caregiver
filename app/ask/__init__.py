@@ -36,6 +36,7 @@ def ask(
     ref: ReferenceData,
     due: Any = None,
     data_dir: Path | str | None = None,
+    unclear: int = 0,
 ) -> Reply | None:
     routed = route(text, ref, data_dir)
-    return answer(conn, patient, text, routed, rows=active_medicines(conn, 1), now=now, ref=ref, due=due, data_dir=data_dir)
+    return answer(conn, patient, text, routed, rows=active_medicines(conn, 1), now=now, ref=ref, due=due, data_dir=data_dir, unclear=unclear)

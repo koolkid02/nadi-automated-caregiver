@@ -152,7 +152,7 @@ def test_hi_before_any_prescription_is_answered_and_creates_nothing(rx_open):
     [
         ("I went to the doctor", EN[small_talk.HEALTH]),
         ("dawai", EN[small_talk.HEALTH]),
-        ("what is the weather", EN[small_talk.OTHER]),
+        ("blah blah", EN[small_talk.OTHER]),
         ("1-0-1 after food", EN[small_talk.OTHER]),
     ],
 )
@@ -234,5 +234,5 @@ def test_a_bare_greeting_after_a_saved_plan_greets_back_and_other_questions_stay
     agree_setup(client)
     body = ask(client, "Hi")
     assert (body["kind"], body["answer"]) == ("talk", "Hi Test! I'm Nadi. How can I help you today?")
-    fixed = ask(client, "tell me about the weather")
-    assert (fixed["kind"], fixed["answer"]) == ("relay", "I'm not sure about that. I've asked your family.")
+    fixed = ask(client, "xyz abc")
+    assert (fixed["kind"], fixed["answer"]) == ("talk", "Sorry, I did not catch that. Can you please tell me again?")

@@ -224,3 +224,10 @@ def test_a_non_welcome_test_call_still_ends_on_ok(client):
     call_id = ring(client)
     client.post(f"/api/calls/{call_id}/answer")
     assert client.post(f"/api/calls/{call_id}/reply", json={"type": "choice", "value": "OK"}).json()["ended"] is True
+
+
+def test_an_unclear_welcome_answer_is_reasked_softly_and_nobody_is_alerted(client):
+    call_id, _ = start(client)
+    turn = talk(client, call_id, "blah blah")
+    assert "family" not in said(turn).lower() and "Sorry" in said(turn)
+    assert not rows(client, "SELECT 1 FROM alerts")

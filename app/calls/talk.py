@@ -33,6 +33,8 @@ from app.ask import ask as ask_nadi
 from app.ask import phrases as ask_phrases
 from app.ask import router as ask_router
 from app.ask.answers import answer as ask_answer
+from app.ask.answers import scope_reply
+from app.ask import scope
 from app.ask.relay import _quote, relay_to_family
 from app.calls import checkins, compose, dose
 from app.calls import events as call_events
@@ -102,6 +104,28 @@ def _trailing(history: list[sqlite3.Row], intent: str) -> int:
             break
         count += 1
     return count
+
+
+UNSURE_INTENTS = ("unclear", "out_of_scope")
+
+
+def _trailing_unsure(history: list[sqlite3.Row]) -> int:
+    """Patient turns in a row that Nadi could not use: asked again (unclear) or kindly redirected (out of scope)."""
+    count = 0
+    for row in reversed([r for r in history if r["speaker"] == "patient"]):
+        if row["intent"] not in UNSURE_INTENTS:
+            break
+        count += 1
+    return count
+
+
+def scope_turn(conn, patient, text: str, kind: str, now: datetime, ref: ReferenceData, lang: str, history, out: Out) -> Out:
+    """An out-of-scope utterance: a fixed kind redirect (nothing alerted); the family note only for a doctor's-decision request."""
+    reply = scope_reply(conn, patient, text, kind, now=now, ref=ref, unclear=_trailing_unsure(history))
+    out.events += reply.events
+    out.intent = "out_of_scope"
+    out.say = [Say(text=reply.text, lang=lang, phrase_id=None)]
+    return out
 
 
 def _pick(history: list[sqlite3.Row], ref: ReferenceData, lang: str, base: str) -> Say:
@@ -351,6 +375,14 @@ def welcome_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
         out.intent = "escalate_no" if choice == "no" else "escalate_back"
         out.say = ([_fixed(ref, lang, "in_no")] if choice == "no" else []) + ([_fixed(ref, lang, question)] if question else [])
         return out
+    if text and stage not in (None, "w_family_what"):
+        found = scope.classify(text, data_dir)
+        if found is not None:
+            scope_turn(conn, patient, text, found, now, ref, lang, history, out)
+            asked = next((r["phrase_id"] for r in reversed(history) if r["speaker"] == "nadi" and _base(r["phrase_id"]) == stage), None)
+            if asked and _trailing_unsure(history) < 2:  # the pending question once more, kindly
+                out.say.append(_fixed(ref, lang, asked))
+            return out
     if text and stage not in (None, "w_family_what", "w_ask_go") and has_symptom(text, data_dir):
         return symptom_turn(conn, call, patient, text, now, ref, data_dir, out)
     done = _said(history)
@@ -400,8 +432,12 @@ def welcome_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
         out.intent = "ask_offer"
     elif stage == "w_ask_go":
         if text:
-            out.say.append(_answer_question(conn, patient, text, now, ref, lang, out, data_dir))
-            out.intent = "ask"
+            out.say.append(_answer_question(conn, patient, text, now, ref, lang, out, data_dir, _trailing_unsure(history)))
+            if out.intent == "unclear":
+                if _trailing(history, "unclear") < 2:
+                    return out  # ask again in place: nobody is alerted
+            else:
+                out.intent = "ask"
         else:
             understood = False
 
@@ -431,11 +467,16 @@ def welcome_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
     return out
 
 
-def _answer_question(conn, patient, text: str, now: datetime, ref: ReferenceData, lang: str, out: Out, data_dir) -> Say:
-    """Ask Nadi's fixed answer, or the honest "I'm not sure, I've asked your family" (which really tells the family)."""
-    reply = ask_nadi(conn, patient, text, now=now, ref=ref, data_dir=data_dir)
+def _answer_question(conn, patient, text: str, now: datetime, ref: ReferenceData, lang: str, out: Out, data_dir,
+                     unclear: int = 0) -> Say:
+    """Ask Nadi's fixed answer. Not understood and not about health: a gentle ask-again line (a kind closer on the third
+    time in a row), nobody alerted. Health-related and not understood: the honest "I'm not sure, I've asked your family"."""
+    reply = ask_nadi(conn, patient, text, now=now, ref=ref, data_dir=data_dir, unclear=unclear)
     if reply is None:
-        reply = ask_answer(conn, patient, text, ask_router.Route(ask_router.UNKNOWN, "none"), rows=[], now=now, ref=ref, data_dir=data_dir)
+        reply = ask_answer(conn, patient, text, ask_router.Route(ask_router.UNKNOWN, "none"), rows=[], now=now, ref=ref, data_dir=data_dir,
+                           unclear=unclear)
+    if reply.unsure:
+        out.intent = "out_of_scope" if reply.scope else "unclear"
     out.events += reply.events
     return Say(text=reply.text, lang=lang, phrase_id=None)
 
@@ -532,6 +573,9 @@ def inbound_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
         out.say = [_fixed(ref, lang, "in_still")]
         return out
 
+    found = scope.classify(text, data_dir)  # chit-chat, a doctor's decision, rude words: a kind redirect, nobody alerted
+    if found is not None and ask_router.route(text, ref, data_dir).parent != "reach_family":
+        return scope_turn(conn, patient, text, found, now, ref, lang, history, out)
     if has_symptom(text, data_dir):  # an issue: acknowledge it, tell the caregiver for real, offer the next step
         return symptom_turn(conn, call, patient, text, now, ref, data_dir, out)
     category = checkins._category(conn, text, ref, data_dir)
@@ -546,7 +590,7 @@ def inbound_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
             out.events += composed.events
             return out
     out.intent = "ask"
-    out.say = [_answer_question(conn, patient, text, now, ref, lang, out, data_dir)]
+    out.say = [_answer_question(conn, patient, text, now, ref, lang, out, data_dir, _trailing_unsure(history))]
     return out
 
 

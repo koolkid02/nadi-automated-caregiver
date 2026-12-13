@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
-from app import debug_trace
+from app import debug_trace, trace_readings
 from app.api.calls import _call_row, _expire, _open, _ref, _voiced
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.calls import talk
@@ -99,11 +99,19 @@ async def _run(request: Request, call_id: int, text: str | None, option: str | N
         patient = get_patient(conn)
         now = state.clock.now()
         data_dir = state.settings.nadi_data_dir
+        if debug_trace.enabled():  # dev trace: the state before the turn and what the readers make of the words
+            debug_trace.note(
+                call_id=call_id, call_kind=debug_trace.kind_label(row), lang=row["language"],
+                step=talk._stage(talk._history(conn, call_id)), heard=text, tap=option, source=source,
+            )
+            debug_trace.reading(**trace_readings.of(text, ref, data_dir))
         if row["kind"] == talk.INBOUND_KIND:
             out = talk.inbound_step(conn, row, patient, text, option, source, now, ref, data_dir)
         else:
             out = talk.welcome_step(conn, row, patient, text, source, now, ref, data_dir)
         talk.write_out(conn, call_id, now, out, source if (text or option) else "none")
+        debug_trace.note(decision=out.intent, ended=out.ended or None, outcome=out.outcome)
+        debug_trace.said(out.say)
         conn.commit()
     finally:
         conn.close()

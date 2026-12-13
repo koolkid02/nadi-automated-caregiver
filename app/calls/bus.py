@@ -12,6 +12,8 @@ dose slot moved), alert.created ({id, kind} plus message when the caregiver may 
 import asyncio
 from typing import Any
 
+from app import debug_trace
+
 
 class EventBus:
     QUEUE_SIZE = 100
@@ -30,6 +32,7 @@ class EventBus:
 
     def publish(self, event_type: str, data: dict[str, Any] | None = None) -> int:
         self._next_id += 1
+        debug_trace.event(event_type, data)  # dev trace only; a no-op unless NADI_DEBUG_TRACE=1
         event = {"id": self._next_id, "type": event_type, "data": data or {}}
         for queue in self._queues:
             if queue.full():

@@ -31,13 +31,14 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.datastructures import UploadFile
 
-from app import emergency
+from app import debug_trace, emergency, trace_readings
 from app.api.calls import _open, _ref
 from app.api.dose import _declared_length
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.api.rx import build_ctx
 from app.ask import answers as ask_answers
 from app.ask import router as ask_router
+from app.ask import scope as ask_scope
 from app.calls import ask_plan, safety, small_talk
 from app.calls.dose import DoseItem
 from app.calls.dose_store import meal_times
@@ -101,6 +102,8 @@ def _redact_values(patient: dict[str, Any]) -> list[str]:
 def _reply(
     answer: str, lang: str, kind: str, heard: str | None, voice: str | None, intent: str | None = None, source: str | None = None
 ) -> dict[str, Any]:
+    debug_trace.note(call_id=None, call_kind="ask_page", lang=lang, decision=f"{kind}:{intent}" if intent else kind, source=source)
+    debug_trace.said([answer])
     return {"answer": answer, "lang": lang, "kind": kind, "heard": heard, "voice": voice, "intent": intent, "source": source}
 
 
@@ -157,6 +160,9 @@ async def answer_question(
     """Answer one question (typed, tapped or transcribed). Shared by both routes; see the module docstring for the order."""
     state = request.app.state
     ref = _ref(request)
+    if debug_trace.enabled():
+        debug_trace.note(heard=text, tap=None, step="ask")
+        debug_trace.reading(**trace_readings.of(text, ref), llm_live=state.providers.llm.live)
     conn = _open(request)
     events: Events = []
     made: ask_answers.Reply | None = None
@@ -173,6 +179,12 @@ async def answer_question(
             conn.commit()
             lead = emergency.warning_line(conn, patient, lang)  # "I'm alerting {caregiver} right now ... call 108", or the plain 108 line
             kind, answer = "warning", lead.text if lead is not None else phrase(ref, lang, "call_warning")
+        elif (kind_out := ask_scope.classify(text)) is not None and ask_router.route(text, ref).parent != "reach_family":
+            made = ask_answers.scope_reply(
+                conn, patient, text, kind_out, now=now, ref=ref, unclear=getattr(state, "ask_unclear", 0)
+            )
+            conn.commit()
+            kind, answer = "", ""
         else:
             rows = active_medicines(conn, 1)
             if not rows:
@@ -184,7 +196,7 @@ async def answer_question(
                     return _reply("", lang, "medicines", heard, voice)
                 routed = ask_router.route(text, ref)
                 if routed.intent not in (ask_router.UNKNOWN, ask_router.GREETING) and routed.parent not in _PLAN_PARENTS:
-                    made = ask_answers.answer(conn, patient, text, routed, rows=[], now=now, ref=ref)
+                    made = ask_answers.answer(conn, patient, text, routed, rows=[], now=now, ref=ref, unclear=getattr(state, "ask_unclear", 0))
                 if made is None:
                     greeted = routed.intent == ask_router.GREETING
                     return _reply(
@@ -202,7 +214,8 @@ async def answer_question(
                         return _reply(found.text, lang, found.kind, heard, voice, _LEGACY_INTENT.get(ask_plan.detect(text, facts, ref)), "record")
                 routed = ask_router.route(text, ref)
                 if not (live and routed.intent == ask_router.UNKNOWN):
-                    made = ask_answers.answer(conn, patient, text, routed, rows=rows, now=now, ref=ref, due=_due_group(conn))
+                    made = ask_answers.answer(conn, patient, text, routed, rows=rows, now=now, ref=ref, due=_due_group(conn),
+                                               unclear=getattr(state, "ask_unclear", 0))
                     if made is not None:
                         conn.commit()
             kind, answer = "", ""
@@ -213,6 +226,7 @@ async def answer_question(
     if kind == "warning":
         return _reply(answer, lang, kind, heard, voice, "urgent", "phrase")
     if made is not None:
+        state.ask_unclear = (getattr(state, "ask_unclear", 0) + 1) if made.unsure else 0
         for event_type, data in made.events:
             state.bus.publish(event_type, data)
         return _from(made, lang, heard, voice)
@@ -220,20 +234,24 @@ async def answer_question(
     # Only here: a live model and a question the router did not know. The model never writes freely: its reply is shown
     # only after ask_plan.check_answer; otherwise the question goes to the family like any unknown question.
     written = await _ask_model(request, facts, patient, text, ref) if state.providers.llm.live else None
+    debug_trace.reading(llm_answer_used=written is not None)
     if written is not None:
         return _reply(written, lang, "model", heard, voice, "model", "model")
     return _from(_relay_unknown(request, text), lang, heard, voice)
 
 
 def _relay_unknown(request: Request, text: str) -> "ask_answers.Reply":
-    """The honest "I'm not sure" line, with the question passed to the family (deduped per day)."""
+    """Not understood. About health: the honest "I'm not sure" line, with the question passed to the family (deduped per day).
+    Not about health: a gentle ask-again line (a kind closer on the third in a row), nobody alerted."""
     state = request.app.state
     conn = _open(request)
     try:
         patient = get_patient(conn)
         made = ask_answers.answer(
-            conn, patient, text, ask_router.Route(ask_router.UNKNOWN, "none"), rows=[], now=state.clock.now(), ref=_ref(request)
+            conn, patient, text, ask_router.Route(ask_router.UNKNOWN, "none"), rows=[], now=state.clock.now(), ref=_ref(request),
+            unclear=getattr(state, "ask_unclear", 0),
         )
+        state.ask_unclear = (getattr(state, "ask_unclear", 0) + 1) if made is not None and made.unsure else 0
         conn.commit()
     finally:
         conn.close()

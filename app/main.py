@@ -19,6 +19,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 import app.api as api_package
+from app import debug_trace
 from app.calls.bus import EventBus
 from app.calls.orchestrator import tick
 from app.clock import Clock
@@ -178,6 +179,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.providers = build_providers(settings, app.state.bus)
     app.state.scheduler = None
     include_api_routers(app)
+    app.add_middleware(debug_trace.TraceMiddleware)  # dev trace: a pass-through unless NADI_DEBUG_TRACE=1
     app.add_middleware(HostOriginGuard, allowed_hosts=settings.allowed_hosts)
     app.mount("/static", RevalidatingStaticFiles(directory=_WEB), name="static")
     return app

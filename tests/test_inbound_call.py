@@ -60,10 +60,11 @@ def test_silence_in_the_listen_first_window_gets_the_fixed_greeting(client):
 def test_speaking_in_the_window_is_answered_without_a_greeting(client):
     setup(client)
     call_id = dial(client)["call_id"]
-    turn = talk(client, call_id, text="what is the weather")
+    turn = talk(client, call_id, text="blah blah")
     assert "Hello, this is Nadi" not in said(turn)
-    assert said(turn) == "I'm not sure about that. I've asked your family."
-    assert rows(client, "SELECT 1 FROM alerts WHERE type = 'family_message'")  # unknown goes to the family for real
+    assert said(turn) == "Sorry, I did not catch that. Can you please tell me again?"
+    assert not rows(client, "SELECT 1 FROM alerts WHERE type = 'family_message'")  # not health: nobody is alerted
+    assert not rows(client, "SELECT 1 FROM family_questions")
 
 
 def test_a_second_call_while_one_is_open_gets_the_busy_line(client):
@@ -173,3 +174,74 @@ def test_the_phone_page_has_the_call_nadi_button_labelled_simulated(client):
     js = client.get("/static/js/phone_main.js").text
     assert "ph-dial" in js and "Simulate patient calling Nadi" in js
     assert "Simulated call" in client.get("/static/js/phone_text.js").text
+
+
+REASK = [
+    "Sorry, I did not catch that. Can you please tell me again?",
+    "I am sorry, I could not understand. Could you say it once more, slowly?",
+    "Sorry, I missed that. Please tell me again.",
+]
+CLOSER = "That is alright. You can ask me again any time, or tap a button."
+
+
+def test_unclear_non_health_rotates_the_reask_then_a_kind_closer_and_alerts_nobody(client):
+    setup(client)
+    call_id = dial(client)["call_id"]
+    lines = [talk(client, call_id, text=t) for t in ("blah blah", "zzz qqq", "qqq zzz")]
+    assert [said(t) for t in lines] == [REASK[0], REASK[1], CLOSER]
+    assert all(t["ended"] is False for t in lines)
+    assert "family" not in " ".join(said(t) for t in lines)
+    assert not rows(client, "SELECT 1 FROM alerts") and not rows(client, "SELECT 1 FROM family_questions")
+    assert said(talk(client, call_id, text="more nonsense here")) == CLOSER  # it stops re-asking, it does not hang up
+
+
+def test_an_understood_turn_resets_the_unclear_count(client):
+    setup(client)
+    call_id = dial(client)["call_id"]
+    talk(client, call_id, text="blah blah")
+    assert said(talk(client, call_id, text="what time is it")).startswith("It is ")
+    assert said(talk(client, call_id, text="zzz qqq")) in REASK
+
+
+def test_a_health_utterance_nadi_cannot_read_still_goes_to_the_family(client):
+    setup(client)
+    call_id = dial(client)["call_id"]
+    turn = talk(client, call_id, text="the doctor was rude to me yesterday")
+    assert "asked your family" in said(turn)
+    assert rows(client, "SELECT 1 FROM alerts WHERE type = 'family_message'")
+
+
+def test_an_explicit_message_to_the_family_is_still_relayed(client):
+    setup(client)
+    call_id = dial(client)["call_id"]
+    turn = talk(client, call_id, text="tell my son to call me")
+    assert said(turn) == "I've told your family."
+    assert rows(client, "SELECT 1 FROM alerts WHERE type = 'family_message'")
+
+
+def test_a_symptom_still_alerts_and_offers_the_doctor_question(client):
+    setup(client)
+    call_id = dial(client)["call_id"]
+    turn = talk(client, call_id, text="my knee is paining a lot")
+    assert [o["id"] for o in turn["options"]] == ["doctor", "hospital", "no"]
+    assert rows(client, "SELECT 1 FROM alerts WHERE type = 'family_message'")
+
+
+def test_hindi_unclear_reasks_and_hinglish_health_is_alerted(client):
+    setup(client, lang="hi")
+    call_id = dial(client)["call_id"]
+    first = said(talk(client, call_id, text="xyz abc"))
+    assert first == "माफ़ कीजिए, मैं समझ नहीं पाई। क्या आप मुझे फिर से बताएँगे?"
+    assert not rows(client, "SELECT 1 FROM alerts")
+    talk(client, call_id, text="mujhe bahut dard hai")
+    assert rows(client, "SELECT 1 FROM alerts WHERE type = 'family_message'")
+
+
+def test_health_word_reader_unit():
+    from app.ask.health import is_health
+
+    for yes in ("my medicine gave me a rash", "I cannot swallow the tablet", "dawai khatam ho gayi", "मेरी तबीयत ठीक नहीं", "I want to see the doctor",
+                "my head is paining"):
+        assert is_health(yes), yes
+    for no in ("what is the weather", "why is the sky blue", "tell me a joke", "xyz", ""):
+        assert not is_health(no), no

@@ -1118,6 +1118,7 @@ async def _setup_voice(call_id: int, request: Request, timing: dict[str, float])
         else:
             heard = transcript.text.strip()
             debug_trace.trace("setup_voice", call_id=call_id, lang=language, transcript=heard)
+            debug_trace.note(heard=heard, lang=language)
     except (SarvamError, ProviderUnavailable) as exc:
         log.warning("setup voice not transcribed status=%s", getattr(exc, "status", type(exc).__name__))
     finally:

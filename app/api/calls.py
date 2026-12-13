@@ -13,7 +13,7 @@ from starlette.datastructures import UploadFile
 
 from app.api.chat import setup_turn
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
-from app import debug_trace, emergency
+from app import debug_trace, emergency, trace_readings
 from app.calls import checkins, dose_store, talk
 from app.calls.dose import DOSE_KIND, find_warning, wants_stop
 from app.calls.orchestrator import TEST_KIND, end_call, expire_ringing
@@ -232,6 +232,8 @@ async def reply_to_call(call_id: int, body: ReplyIn, request: Request) -> TurnOu
             raise HTTPException(status_code=409, detail="call is not active")
         received = Received(kind="tap", text=body.value, note="Reply received")
         turn = closing_turn(call_id, _ref(request), row["language"], received)
+        debug_trace.note(call_id=call_id, call_kind=debug_trace.kind_label(row), step="opening", tap=body.value, decision="ack", source="tap")
+        debug_trace.said(turn.say)
         conn.execute(
             "INSERT INTO call_turns (call_id, seq, speaker, intent, intent_source, text, created_at) "
             "VALUES (?, 2, 'patient', 'ack', 'tap', ?, ?)",
@@ -377,6 +379,10 @@ async def reply_voice(call_id: int, request: Request) -> TurnOut:
             if stop:
                 events += stop_all(conn, ref, patient, now_iso)
         intent = "stop" if stop else "warning" if warned else "voice"
+        debug_trace.note(call_id=call_id, call_kind=debug_trace.kind_label(row), lang=language,
+                         step="opening", heard=transcript_text if transcript_text else "(silence)", decision=intent, source="stt")
+        debug_trace.reading(warning=warned, stop=stop, **trace_readings.of(transcript_text, ref))
+        debug_trace.said(turn.say)
         conn.execute(
             "INSERT INTO call_turns (call_id, seq, speaker, intent, intent_source, text, created_at) "
             "VALUES (?, 2, 'patient', ?, ?, NULL, ?)",

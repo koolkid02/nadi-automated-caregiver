@@ -67,7 +67,7 @@ All fourteen are in `.env.example`. Empty means "not set".
 | `APP_BIND` | `0.0.0.0` | Host address the port is bound to | `docker-compose.yml` |
 | `NADI_ENABLE_PROBE` | `false` | `true` enables the `/probe` developer page | `app/config.py`, Compose |
 | `NADI_DEBUG_VOICE` | empty | Temporary, local only: `1` adds the first 40 characters of a spoken answer's transcript to the voice routes' log line (otherwise only its length, language and script) | `app/stt_answer.py`, Compose |
-| `NADI_DEBUG_TRACE` | empty | Local developer trace: `1` logs each setup and dose-call turn (raw transcript, parser result, why a meal time was refused) to the terminal and to `data/runtime/debug_trace.log`. Never stored in the database | `app/debug_trace.py`, Compose |
+| `NADI_DEBUG_TRACE` | empty | **DEV ONLY, records patient words.** `1` writes one readable record per patient turn of every call type and Ask Nadi to `data/runtime/debug_trace.log` and serves `/debug/trace` (404 when off). See [docs/TESTING_LOGS.md](docs/TESTING_LOGS.md). Never stored in the database | `app/debug_trace.py`, Compose |
 | `ALLOWED_HOSTS` | `*` (any) | Extra Host names, comma-separated, for a tunnel such as `*.trycloudflare.com` | `app/config.py`, `app/security.py`, Compose |
 | `LOG_LEVEL` | `info` | debug, info, warning or error | `app/config.py`, Compose |
 | `WEB_CONCURRENCY` | `1` (set by Compose) | Must stay 1: the scheduler and event bus are in-process, so a second worker would ring every call twice | `docker-compose.yml`, Dockerfile |

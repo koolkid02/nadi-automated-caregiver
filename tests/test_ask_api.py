@@ -140,15 +140,15 @@ def test_a_hindi_quote_keeps_the_words_and_an_english_gloss(hi):
 
 def test_the_same_question_twice_in_a_day_makes_one_card_and_one_question(en):
     for _ in range(3):
-        assert ask(en, "tell me a joke")["answer"] == "I'm not sure about that. I've asked your family."
+        assert ask(en, "the doctor was rude to me yesterday")["answer"] == "I'm not sure about that. I've asked your family."
     [card] = cards(en)
     assert card["count"] == 3 and len(questions(en)) == 1
-    ask(en, "tell me another joke")
+    ask(en, "the doctor was rude to me today")
     assert len(cards(en)) == 2 and len(questions(en)) == 2
 
 
 def test_the_caregiver_alerts_screen_lists_the_card_in_needs_now(en):
-    ask(en, "tell me a joke")
+    ask(en, "the doctor was rude to me yesterday")
     listed = en.get("/api/alerts").json()
     assert any(a["type"] == "family_message" and a["tab"] == "alerts" for a in listed["alerts"])
 
@@ -169,7 +169,7 @@ def test_without_the_caregiver_view_consent_nothing_is_written_and_nothing_is_pr
     body = ask(client, "tell my daughter to call me")
     assert body["answer"].startswith("I can't reach your family from here")
     assert cards(client) == [] and questions(client) == []
-    assert ask(client, "tell me a joke")["answer"] == "I'm not sure about that. Please ask your family or your doctor."
+    assert ask(client, "the doctor was rude to me yesterday")["answer"] == "I'm not sure about that. Please ask your family or your doctor."
 
 
 # -- small talk, feelings, urgent ------------------------------------------------------------------------------------

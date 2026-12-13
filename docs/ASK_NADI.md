@@ -17,7 +17,18 @@ without passing `ask_plan.check_answer`. English and Hindi only. The chat stays 
 5. Only with a key and only when the router returned `unknown`: sarvam-105b with a plan-only prompt behind the PII
    scrubber; its reply is shown only if `ask_plan.check_answer` passes (see "Gaps": this is the one place a model writes
    words).
-6. Anything else: "I'm not sure about that. I've asked your family." and the question goes to the family.
+6. Anything else, in this order (`app/ask/answers.py`, `app/ask/scope.py`, `app/ask/health.py`):
+   - **Out of scope** (jokes, news, weather, cricket, a request to act as a doctor such as "should I stop my tablets", rude words;
+     lexicon `data/out_of_scope.json`, whole words, one small typo tolerated in long words; health words beat general and rude
+     entries, "diagnosis" entries beat health words): a fixed kind redirect (`scope_redirect`, 3 variants; for a doctor's decision
+     `scope_doctor`, 3 variants). Only for a doctor's-decision request, and only with caregiver-view consent, an info-level family
+     note is written (`scope_doctor_noted`). Nothing else is ever alerted. Third redirect in a row: the kind closer.
+   - **Health-related but not understood** (any symptom, medicine reaction, doctor, hospital, pain, injury, feeling-bad words):
+     "I'm not sure about that. I've asked your family." and the question goes to the family (alert + family question).
+   - **Anything else not understood**: "Sorry, I did not catch that. Can you please tell me again?" (3 rotating variants; the
+     first and second time), then the closer "That is alright. You can ask me again any time, or tap a button." Never an alert or
+     a family question. An unclear utterance that merely sounds like a question is not health-related.
+   An explicit "tell my son ..." is a relay request (step above), never a fallback.
 
 ## Coverage table (after this change)
 
@@ -45,7 +56,7 @@ saved health notes; `phrase` = fixed line in `data/ask_phrases_{en,hi}.json`; `c
 | "Who are you" | `small_talk.who` | phrase | "I'm Nadi, an automated assistant." |
 | "I'm lonely", "nobody talks to me" | `small_talk.lonely` | phrase + relay | the family is told only when the family's "feeling" switch is on |
 | Urgent words | `urgent` | phrase: fixed 108 line + alert | never routed to anything else |
-| Everything else | `unknown` | relay | "I'm not sure about that. I've asked your family." Deduped per day per identical question |
+| Everything else | `unknown` | health: relay, otherwise a gentle ask-again | health words: "I'm not sure about that. I've asked your family." (deduped per day per identical question); otherwise "Sorry, I did not catch that..." and nothing is written |
 
 ## Before and after
 

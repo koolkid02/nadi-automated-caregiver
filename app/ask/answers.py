@@ -24,6 +24,7 @@ from typing import Any
 
 from app import profile_rules, profile_settings
 from app.ask import phrases
+from app.ask import health, scope
 from app.ask.relay import relay_to_family
 from app.ask.router import FEELING, GREETING, UNKNOWN, URGENT, Route, _words
 from app.calls import ask_plan, events
@@ -55,6 +56,8 @@ class Reply:
     intent: str
     source: str
     relayed: bool = False  # the family was told (a card exists)
+    scope: bool = False  # out of scope (chit-chat, a doctor's decision, rude words): a fixed kind redirect, nobody alerted
+    unsure: bool = False  # Nadi did not understand and it was not about health: a gentle ask-again line, nobody alerted
     events: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
 
 
@@ -453,6 +456,26 @@ def _small_talk(conn, patient, route: Route, text, lang, now, dd) -> Reply:
     return Reply(phrases.line(lang, key, dd), "talk", route.intent, "phrase")
 
 
+def _variant(ref: ReferenceData, lang: str, base: str, n: int) -> str:
+    table = ref.phrases[lang]
+    names = [base] + [f"{base}_{k}" for k in (2, 3) if f"{base}_{k}" in table]
+    return table[names[n % len(names)]]
+
+
+def scope_reply(conn, patient, text: str, kind: str, *, now: datetime, ref: ReferenceData, unclear: int = 0) -> Reply:
+    """The fixed kind redirect for an out-of-scope utterance; the kind closer after three in a row. A request for a doctor's
+    decision (kind "diagnosis") says the doctor is the right person and, only when the family may see notes, writes an
+    info-level family note (never a health alert). General and rude words write nothing at all."""
+    lang = patient["language"]
+    if unclear >= 3:
+        return Reply(phrases.line(lang, "unsure_closer"), "talk", "out_of_scope", "phrase", unsure=True, scope=True)
+    if kind != "diagnosis":
+        return Reply(_variant(ref, lang, "scope_redirect", unclear), "talk", "out_of_scope", "phrase", unsure=True, scope=True)
+    sent, evs = _relay(conn, patient, text, lang, "doctor_question", now)
+    line = ref.phrases[lang]["scope_doctor_noted"] if sent else _variant(ref, lang, "scope_doctor", unclear)
+    return Reply(line, "talk", "out_of_scope", "phrase", relayed=sent, events=evs, unsure=True, scope=True)
+
+
 # -- entry -------------------------------------------------------------------------------------------------------
 
 
@@ -467,13 +490,21 @@ def answer(
     ref: ReferenceData,
     due: Any = None,
     data_dir: Path | str | None = None,
+    unclear: int = 0,
 ) -> Reply | None:
     """The reply for a routed question, or None when the caller keeps its own flow (urgent, greeting, no plan for a plan question)."""
     dd = data_dir
     lang = patient["language"]
     if route.intent in (URGENT, GREETING):
         return None
+    if route.parent != "reach_family":
+        kind = scope.classify(text, dd)
+        if kind is not None:
+            return scope_reply(conn, patient, text, kind, now=now, ref=ref, unclear=unclear)
     if route.intent == UNKNOWN:
+        if not health.is_health(text, dd):  # not understood and not about health: ask again, tell nobody
+            key = "unsure_closer" if unclear >= 2 else ("unsure_reask", "unsure_reask_2", "unsure_reask_3")[unclear % 3]
+            return Reply(phrases.line(lang, key, dd), "talk", UNKNOWN, "phrase", unsure=True)
         sent, evs = _relay(conn, patient, text, lang, "unknown", now)
         return Reply(phrases.line(lang, "unknown_relay" if sent else "unknown_no_family", dd), "relay", UNKNOWN, "relay", sent, evs)
     if route.intent == FEELING:

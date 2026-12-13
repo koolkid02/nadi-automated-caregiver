@@ -32,7 +32,7 @@ MAX_QUOTE_CHARS = 200
 ALERT_TYPE = "family_message"
 
 # reason -> (alert kind of card, gloss key). `lonely` has its own gentle card.
-REASONS = ("reach_family", "unknown", "no_info", "lonely", "stock")
+REASONS = ("reach_family", "unknown", "no_info", "lonely", "stock", "doctor_question")
 
 
 @dataclass(frozen=True)

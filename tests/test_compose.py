@@ -78,11 +78,11 @@ def test_feeling_and_a_question_without_a_dose_answer_it_and_ask_the_dose_again(
     assert rows(client, "SELECT status FROM dose_slots")[0]["status"] != "taken"
 
 
-def test_an_unknown_question_is_passed_to_the_family_honestly(rx_open):
+def test_an_unknown_non_health_question_is_not_passed_to_the_family(rx_open):
     client, _, body = call(rx_open, "I took it, and why is the sky blue?")
     assert body["say"][0]["phrase_id"].startswith("dose_taken")
-    assert "not sure" in texts(body)[1] and "asked your family" in texts(body)[1]
-    assert rows(client, "SELECT 1 FROM alerts WHERE type = 'family_message'")
+    assert "asked your family" not in " ".join(texts(body)) and "not sure" not in " ".join(texts(body))
+    assert not rows(client, "SELECT 1 FROM alerts WHERE type = 'family_message'")
 
 
 def test_three_meanings_are_trimmed_to_three_sentences_feeling_goes_first(rx_open):
