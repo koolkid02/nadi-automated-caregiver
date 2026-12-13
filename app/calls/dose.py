@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from app import memory
 from app.calls.turns import OptionOut, Say
 from app.calls.yes_reading import says_yes
 from app.refdata.loader import ReferenceData, phrase
@@ -22,11 +23,12 @@ DOSE_KIND = "dose"
 DOSE_OPTIONS = ("taken", "not_yet")
 
 # The conversation steps of D-P5 (plan 03-05): the meal question, then the medicine question (the "What did you have?" step was dropped).
-Step = Literal["meal", "meds", "checkin_feeling", "checkin_walk", "checkin_water", "escalate"]
+Step = Literal["meal", "meds", "checkin_feeling", "checkin_walk", "checkin_water", "escalate", "followup"]
 STEP_OPTIONS: dict[str, tuple[str, ...]] = {
     "meal": ("eaten", "not_eaten"),
     "meds": ("taken", "not_yet"),
     "escalate": ("esc_doctor", "esc_hospital", "esc_no"),  # after a symptom: tell the caregiver to contact the doctor / the hospital / neither
+    "followup": ("fu_better", "fu_same"),  # the memory follow-up ("how is your headache now?", app/memory.py)
 }
 # A reply that means "nothing was said" (D-P7: sent by the phone's hands-free loop after its no-speech timeout). It is
 # accepted at every step, never shown as a tap, and is never Taken.
@@ -38,9 +40,11 @@ MEAL_QUESTION_MEALS = ("breakfast", "lunch", "dinner")
 # Tap labels as a code constant, like SETUP_LABELS. Hindi is not native-reviewed.
 DOSE_LABELS = {
     "en": {"taken": "Taken", "not_yet": "Not yet", "eaten": "Eaten", "not_eaten": "Not yet", "skip": "Skip",
-           "esc_doctor": "Doctor", "esc_hospital": "Hospital", "esc_no": "No, I'm fine"},
+           "esc_doctor": "Doctor", "esc_hospital": "Hospital", "esc_no": "No, I'm fine",
+           "fu_better": "Better", "fu_same": "Same or worse"},
     "hi": {"taken": "ले ली", "not_yet": "अभी नहीं", "eaten": "खा लिया", "not_eaten": "अभी नहीं", "skip": "आगे बढ़ें",
-           "esc_doctor": "डॉक्टर", "esc_hospital": "अस्पताल", "esc_no": "नहीं, मैं ठीक हूँ"},
+           "esc_doctor": "डॉक्टर", "esc_hospital": "अस्पताल", "esc_no": "नहीं, मैं ठीक हूँ",
+           "fu_better": "बेहतर", "fu_same": "वैसा ही या ज़्यादा"},
 }
 
 
@@ -327,6 +331,32 @@ def _flat(text: str) -> list[str]:
     return [word for token in _tokens(text or "") for word in re.split(r"[-./]+", token) if word]
 
 
+# A "not" that belongs to how the patient FEELS ("I have taken them but I'm not feeling really well") is not a refusal.
+_WELLBEING = (
+    "not feeling really well", "not feeling very well", "not feeling so well", "not feeling that well", "not feeling too well",
+    "not feeling well", "not feeling good", "not feeling great", "not feeling right", "not feeling really good", "not feeling so good",
+    "not really well", "not very well", "not that well", "not so well", "not too well", "not well", "not really good", "not very good",
+    "not that good", "not so good", "not too good", "not good", "not that bad", "not so bad", "not too bad", "not bad", "not fine",
+    "theek nahi lag raha", "theek nahi lag rahi", "thik nahi lag raha", "thik nahi lag rahi", "achha nahi lag raha", "achha nahi lag rahi",
+    "accha nahi lag raha", "accha nahi lag rahi", "acha nahi lag raha", "tabiyat theek nahi", "tabiyat thik nahi", "tabiyat achhi nahi",
+    "ठीक नहीं लग रहा", "ठीक नहीं लग रही", "अच्छा नहीं लग रहा", "अच्छा नहीं लग रही", "तबीयत ठीक नहीं", "तबीयत अच्छी नहीं",
+)
+
+
+def _strip_wellbeing(flat: list[str]) -> list[str]:
+    """The words without the wellbeing phrases ("not feeling well", "theek nahi lag raha"), longest first. "I have not taken it" stays."""
+    kept = list(flat)
+    for entry in sorted(_WELLBEING, key=lambda e: -len(e.split())):
+        words = _tokens(entry)
+        i = 0
+        while words and i <= len(kept) - len(words):
+            if kept[i : i + len(words)] == words:
+                del kept[i : i + len(words)]
+            else:
+                i += 1
+    return kept
+
+
 def _veto(flat: list[str], ref: ReferenceData) -> str | None:
     """not_yet when a HARD VETO was said (a negation, "later", "will", a miss ...); unclear for a doubt or a question; else None.
 
@@ -335,6 +365,7 @@ def _veto(flat: list[str], ref: ReferenceData) -> str | None:
     """
     if _has(flat, list(_UNSURE_PHRASES)):
         return "unclear"
+    flat = _strip_wellbeing(flat)
     if _later(flat, ref) or set(flat) & _VETO_WORDS or _has(flat, list(_VETO_PHRASES)):
         return "not_yet"
     if _question(flat):
@@ -412,6 +443,24 @@ def _eaten_signal(flat: list[str], ref: ReferenceData) -> bool:
     )
 
 
+_WEAK_TAKEN = ("i did", "yes i did", "had them")
+
+
+def _meal_only(flat: list[str], ref: ReferenceData) -> bool:
+    """The reply names a meal and no medicine word and no prescribed brand."""
+    words = set(flat)
+    if not words & (_MEAL_NOUNS - {"it"}):
+        return False
+    if words & (_MEDICINE_NOUNS - {"it", "them"}):
+        return False
+    brands = {b.split()[0] for b in ref.drugs_by_brand if b}
+    return not words & brands
+
+
+def _taken_strict(flat: list[str], ref: ReferenceData) -> bool:
+    return _has(flat, [p for p in list(_TAKEN_PHRASES) + _intent_phrases(ref, "taken") if p not in _WEAK_TAKEN])
+
+
 def dose_meaning(text: str, ref: ReferenceData) -> str:
     """taken, not_yet or unclear: at least one positive signal and no HARD VETO is taken (CALL-10, threat T-03-07).
 
@@ -429,6 +478,8 @@ def dose_meaning(text: str, ref: ReferenceData) -> str:
     veto = _veto(flat, ref)
     if veto:
         return veto
+    if _meal_only(flat, ref):  # "Hi, I did have my breakfast.": a meal, no medicine word: only an explicit "took / taken / le li" counts
+        return "taken" if _taken_strict(flat, ref) else "unclear"
     if _taken_signal(flat, ref):
         return "taken"
     return "not_yet" if _soft_no(flat, ref) else "unclear"
@@ -570,6 +621,7 @@ class Script:
     lang: str
     name: str
     checkin: tuple[str, ...] = ()  # the check-in questions planned for this call (feeling, walk, water), in order; usually empty
+    followup: tuple[str, ...] = ()  # (phrase id, symptom id, when key) of the memory follow-up that opens this call; usually empty
 
 
 @dataclass(frozen=True)
@@ -647,8 +699,21 @@ def _before_open(script: Script, ref: ReferenceData) -> Say:
     )
 
 
+def _after_followup(script: Script, ref: ReferenceData) -> tuple[Step, list[Say]]:
+    """The first routine question once the memory follow-up is done (the greeting was already said): meal chat, else the medicines."""
+    step = first_step(script)
+    return step, [_meal_ask(script, ref) if step == "meal" else _meds_line(script, ref)]
+
+
 def start(script: Script, ref: ReferenceData) -> Conv:
-    """The call as it opens: greeting and meal question, or straight to the medicines (before-food, bedtime, re-call)."""
+    """The call as it opens: greeting and meal question, or straight to the medicines (before-food, bedtime, re-call).
+    With a memory follow-up planned: the greeting, then the one follow-up line, before any routine question."""
+    if script.followup:
+        phrase_id, symptom, when = script.followup
+        greet = "dose_greet_morning" if _morning(script.meal) else "dose_greet"
+        last = [_say(ref, script.lang, greet, name=(script.name.split() or [""])[0]),
+                memory.followup_say(ref, script.lang, phrase_id, symptom or None, when)]
+        return Conv(step="followup", unclear=0, last=tuple(last))
     step = first_step(script)
     if step == "meal":
         greet = "dose_greet_morning" if _morning(script.meal) else "dose_greet"
@@ -714,8 +779,10 @@ def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData, soft: i
         say = [*about_lines(_which_items(intent, script), lang, ref), _short_question(conv, script, ref)]
         return Advance(replace(conv, last=tuple(say)), say)
 
-    if intent == "symptom":  # a symptom was mentioned: acknowledge, tell the caregiver (the caller), offer the closed choice
+    if intent in ("symptom", "fu_same", "symptom_not_yet"):  # a symptom was mentioned (or the follow-up answer was "same or worse"): acknowledge, tell the caregiver (the caller), offer the closed choice
         back = conv.back if conv.step == "escalate" else conv.step
+        if intent == "symptom_not_yet":
+            back = "not_yet"  # she already answered the medicine question ("not yet"): never ask it again after the symptom flow
         say = [_say(ref, lang, "sym_alert"), _say(ref, lang, "in_escalate")]
         return Advance(Conv("escalate", conv.unclear, tuple(say), back), say)  # type: ignore[arg-type]
     if conv.step == "escalate":
@@ -723,14 +790,24 @@ def advance(conv: Conv, intent: str, script: Script, ref: ReferenceData, soft: i
             say = [_say(ref, lang, "in_doctor")]
             return Advance(replace(conv, last=tuple(say)), say)
         back = conv.back
-        if back == "meal":
-            question = _meal_ask(script, ref)
+        if back == "not_yet":  # the medicine answer was given with the symptom: close as a normal not yet (the caller adds the memory line)
+            say = ([_say(ref, lang, "in_no")] if intent == "esc_no" else []) + closing("not_yet", script.attempt, lang, ref, script.meal, script.phase)
+            return Advance(replace(conv, last=tuple(say)), say, "not_yet")
+        if back == "followup":  # the follow-up is done: on to the first routine question
+            back, questions = _after_followup(script, ref)
+        elif back == "meal":
+            questions = [_meal_ask(script, ref)]
         elif back in CHECKIN_STEPS:
-            question = _say(ref, lang, back)
+            questions = [_say(ref, lang, back)]
         else:
-            question = _say(ref, lang, "dose_ask_again")
-        say = ([_say(ref, lang, "in_no")] if intent == "esc_no" else []) + [question]
+            questions = [_say(ref, lang, "dose_ask_again")]
+        say = ([_say(ref, lang, "in_no")] if intent == "esc_no" else []) + questions
         return Advance(Conv(back, 0, tuple(say)), say)  # type: ignore[arg-type]
+
+    if conv.step == "followup":  # better: a glad line; unclear, silence or a tap to skip: just move on. Either way the first question follows
+        step, questions = _after_followup(script, ref)
+        say = ([_say(ref, lang, "ack_feeling_good")] if intent == "fu_better" else []) + questions
+        return Advance(Conv(step, 0, tuple(say)), say)
 
     if conv.step == "meal":
         if intent == "eaten":

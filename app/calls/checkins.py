@@ -120,6 +120,30 @@ def meaning(text: str | None, kind: str, ref: ReferenceData | None, data_dir: Pa
     return "unclear"
 
 
+_SAME_PHRASES = [
+    "same", "still", "worse", "worst", "not better", "no better", "not good", "not well", "not fine", "no change", "wahi", "waisa hi",
+    "vaisa hi", "abhi bhi", "zyada", "jyada", "theek nahi", "thik nahi", "aram nahi", "aaram nahi", "kam nahi",
+    "वही", "वैसा ही", "वैसी ही", "अभी भी", "ज़्यादा", "ज्यादा", "बदतर", "ठीक नहीं", "आराम नहीं", "कम नहीं",
+]
+_BETTER_PHRASES = ["better", "gone", "no pain", "much better", "all good", "recovered", "bahut accha", "aram hai", "aaram hai", "kam hai",
+                   "bilkul theek", "theek hai", "thik hai", "बेहतर", "आराम है", "कम है", "ठीक हो गया", "ठीक हो गई", "ठीक है", "बिल्कुल ठीक"]
+
+
+def followup_meaning(text: str | None, ref: ReferenceData | None, data_dir: Path | str | None = None) -> str:
+    """better, same or unclear: what a spoken (or typed) answer to the memory follow-up ("how is your headache now?") meant.
+    "Same / still / worse / not better" wins over a good word, so "not better" is never read as better. Word lists only."""
+    quote = (text or "").strip()
+    if not quote:
+        return "unclear"
+    spoken = dose._tokens(quote)
+    if dose._has(spoken, _SAME_PHRASES):
+        return "same"
+    if dose._has(spoken, _BETTER_PHRASES):
+        return "better"
+    meant = meaning(quote, "feeling", ref, data_dir)
+    return "better" if meant == "ci_yes" else "same" if meant == "ci_no" else "unclear"
+
+
 def topic_in(text: str | None, kind: str, ref: ReferenceData | None, data_dir: Path | str | None = None) -> bool:
     """True when the words themselves name the topic (so process_transcript records them and no plain note is added)."""
     quote = (text or "").strip()

@@ -221,7 +221,37 @@ erDiagram
 
 Owners: `app/api/calls.py`, `app/api/dose.py`, `app/api/talk.py`, `app/api/chat.py`, `app/calls/talk.py` write calls and call_turns;
 `app/calls/events.py` writes call_events and activity_events; `app/calls/checkins.py` and `talk.py` write `checkin_asked`
-(UNIQUE per day and kind, so a restart never asks twice). `call_events.call_id` and `activity_events.call_id` have no declared key.
+(UNIQUE per day and kind, so a restart never asks twice); `app/memory.py` writes `memory_followups` (PRIMARY KEY per remembered item). `call_events.call_id` and `activity_events.call_id` have no declared key.
+
+### Recency memory (`memory_followups`)
+
+One tiny table, `memory_followups` (`item_key` primary key, `asked_at`, `call_id`, `symptom`, `phrase_id`, `when_key`, `answer`), written
+only by `app/memory.py`. It holds ids and a meaning (`better|same|unclear|symptom`), never words. The memory itself is **not** stored:
+it is read on demand from `alerts` (symptom family notes with `dedup_key` subject `symptom:<ids>`, urgent alerts and their status),
+`activity_events` (kind feeling with a symptom label) and `call_turns.intent` (escalate_doctor / esc_hospital / escalate_no). Window 72 h.
+
+```mermaid
+flowchart LR
+    AL["alerts<br/>(symptom family note,<br/>urgent alert, status)"] --> RC
+    AE["activity_events<br/>(feeling + symptom id)"] --> RC
+    CT["call_turns<br/>(doctor / hospital / no meaning)"] --> RC
+    MF["memory_followups<br/>(asked once)"] --> RC
+    RC["recent_context()<br/>last 72 h, fresh / aging"] --> PK["pick_followup()<br/>one item, or why none"]
+    PK --> OP["Call opening<br/>after the greeting,<br/>before the first question"]
+    OP --> AN["Answer: better / same / unclear"]
+    AN -->|better| GL["Glad line, no alert"]
+    AN -->|same or worse| SY["Existing symptom flow:<br/>alert (or 'already told')<br/>then doctor / hospital / no"]
+    AN -->|unclear or silence| MV["Move on"]
+    RC --> CF["call_facts()<br/>this call only"] --> CL["Closing line:<br/>'I have told your caregiver<br/>about your headache.'"]
+    RC --> AK["Ask Nadi:<br/>did you tell my son?"]
+```
+
+| Remembered | From | For how long | Used for |
+|---|---|---|---|
+| Symptom the patient reported | `activity_events.label`, `alerts` (family_message) | 72 h (fresh 24 h) | One follow-up question; the closing line; Ask Nadi |
+| Whether the caregiver was told, and whether they handled it | `alerts` row and `status` | 72 h | "I told Ravi this morning ..."; the handled variant |
+| Doctor / hospital / no choice | `call_turns.intent` of that call | 72 h | Item flag only (not spoken) |
+| That a follow-up was asked | `memory_followups` | Until the volume is deleted | Never asking twice |
 
 ### Alerts, family questions, orders
 

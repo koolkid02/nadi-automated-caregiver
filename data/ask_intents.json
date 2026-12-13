@@ -55,6 +55,21 @@
       "hinglish": ["kya main kha sakta", "kya main kha sakti", "kya main kha sakte", "kya kha sakta", "kya kha sakti", "kya kha sakte", "kha sakta hoon", "kha sakti hoon", "kha sakte hain", "kha sakta hun", "kha sakti hun", "kha loon", "kha lun", "kya main pee sakta", "kya main pee sakti", "kya pi sakta", "kya pi sakti", "pi sakta hoon", "pi sakti hoon", "pi sakti hun", "pee sakti hoon", "pee sakta hoon", "kya main le sakta", "kya main le sakti", "le sakta hoon", "le sakti hoon", "le sakti hun", "le sakta hun", "ke saath le sakta", "ke saath le sakti", "ke saath lun", "ke saath loon", "ke sath le sakta", "ke sath le sakti", "dudh ke saath", "dudh ke sath", "chai ke saath", "chai ke sath", "kya khana chahiye", "kya nahi khana chahiye", "kya nahi khana", "mithai kha sakti", "mithai kha sakta", "achar kha sakti", "achar kha sakta", "nahi khana chahiye"],
       "hi": ["क्या मैं खा सकता", "क्या मैं खा सकती", "क्या मैं खा सकते", "क्या खा सकता", "क्या खा सकती", "खा सकता हूं", "खा सकती हूं", "खा सकते हैं", "खा लूं", "क्या मैं पी सकता", "क्या मैं पी सकती", "क्या पी सकता", "क्या पी सकती", "पी सकता हूं", "पी सकती हूं", "क्या मैं ले सकता", "क्या मैं ले सकती", "ले सकता हूं", "ले सकती हूं", "के साथ ले सकता", "के साथ ले सकती", "के साथ लूं", "दूध के साथ", "चाय के साथ", "क्या खाना चाहिए", "क्या नहीं खाना चाहिए", "क्या नहीं खाना", "मिठाई खा सकती", "मिठाई खा सकता", "अचार खा सकती", "अचार खा सकता", "नहीं खाना चाहिए"]
     },
+    "memory.told_family": {
+      "en": ["did you tell my son", "did you tell my daughter", "did you tell my family", "did you tell my caregiver", "did you tell them", "did you tell anyone", "have you told my son", "have you told my daughter", "have you told my family", "have you told my caregiver", "have you told anyone", "did you let my son know", "did you let my family know", "did you inform my son", "did you inform my family", "have you informed my family", "have you informed my son", "have you informed my caregiver"],
+      "hinglish": ["kya aapne beta ko bataya", "kya aapne bete ko bataya", "kya aapne beti ko bataya", "kya aapne parivar ko bataya", "kya aapne ghar walon ko bataya", "kya tumne bete ko bataya", "bete ko bataya kya", "beti ko bataya kya", "parivar ko bataya kya", "kya aapne kisi ko bataya", "kya kisi ko bataya"],
+      "hi": ["क्या आपने बेटे को बताया", "क्या आपने बेटी को बताया", "क्या आपने परिवार को बताया", "क्या आपने घर वालों को बताया", "क्या आपने किसी को बताया", "बेटे को बताया क्या", "बेटी को बताया क्या", "परिवार को बताया क्या", "क्या तुमने बेटे को बताया"]
+    },
+    "memory.what_told": {
+      "en": ["what did i tell you", "what did i say to you", "what did i tell you earlier", "what did i tell you yesterday", "what did i tell you today", "what did i say earlier", "do you remember what i told you"],
+      "hinglish": ["maine kya bataya tha", "maine kya kaha tha", "maine aapko kya bataya tha", "maine tumhe kya bataya tha", "kya aapko yaad hai maine kya bataya"],
+      "hi": ["मैंने क्या बताया था", "मैंने क्या कहा था", "मैंने आपको क्या बताया था", "मैंने तुम्हें क्या बताया था", "क्या आपको याद है मैंने क्या बताया"]
+    },
+    "memory.told_doctor": {
+      "en": ["have you informed the doctor", "did you inform the doctor", "have you told the doctor", "did you tell the doctor", "did you tell my doctor", "have you told my doctor", "did you call the doctor", "have you called the doctor", "have you informed my doctor"],
+      "hinglish": ["kya aapne doctor ko bataya", "kya aapne doctor ko bataya hai", "doctor ko bataya kya", "kya aapne doctor ko phone kiya", "doctor ko phone kiya kya"],
+      "hi": ["क्या आपने डॉक्टर को बताया", "डॉक्टर को बताया क्या", "क्या आपने डॉक्टर को फोन किया", "डॉक्टर को फोन किया क्या"]
+    },
     "reach_family": {
       "en": ["tell my daughter", "tell my son", "tell my family", "tell my husband", "tell my wife", "tell my grandson", "tell my granddaughter", "tell my brother", "tell my sister", "tell my caregiver", "tell them to call me", "tell her to call me", "tell him to call me", "ask my daughter to call", "ask my son to call", "ask my family to call", "ask them to call me", "ask her to call me", "ask him to call me", "call my daughter", "call my son", "call my family", "call my husband", "call my wife", "call my grandson", "call my brother", "call my sister", "please call my daughter", "please call my son", "i want to talk to my daughter", "i want to talk to my son", "i want to speak to my daughter", "i want to speak to my son", "i want to talk to my family", "i want my daughter", "i want my son", "ask the doctor about", "ask my doctor about", "ask doctor about", "ask the doctor if", "ask my doctor if", "ask the doctor whether", "i want to ask the doctor", "i want to ask my doctor", "i want to see the doctor", "i need to see the doctor", "i want to meet the doctor", "i want to meet my doctor", "message my daughter", "message my son", "message my family", "send a message to my daughter", "send a message to my son", "let my family know", "let my daughter know", "let my son know", "let them know"],
       "hinglish": ["meri beti ko bolo", "meri beti ko batao", "mere bete ko bolo", "mere bete ko batao", "beti ko bolo", "beti ko batao", "bete ko bolo", "bete ko batao", "beti ko phone karne ko bolo", "bete ko phone karne ko bolo", "beti ko call karne ko bolo", "bete ko call karne ko bolo", "beti ko phone karo", "bete ko phone karo", "beti ko call karo", "bete ko call karo", "meri beti ko phone karo", "mere bete ko phone karo", "meri beti ko call karo", "mere bete ko call karo", "beti ko fone karo", "bete ko fone karo", "ghar walon ko bolo", "ghar walon ko batao", "parivar ko bolo", "parivar ko batao", "unko bolo ki phone kare", "unhe bolo phone kare", "doctor se pucho", "doctor se puchna", "doctor se poochna", "doctor se pooch", "doctor se baat karni hai", "doctor ko dikhana hai", "doctor ko dikhani hai", "mujhe doctor se baat karni hai", "mujhe doctor ko dikhana hai", "meri beti se baat karni hai", "mere bete se baat karni hai", "beti se baat karni hai", "bete se baat karni hai", "beti se baat karwao", "bete se baat karwao"],
@@ -79,6 +94,21 @@
       "en": ["who are you", "what are you", "who is this", "who am i talking to", "who am i speaking to", "are you a person", "are you a real person", "are you a robot", "are you human", "are you real", "what is nadi", "who is nadi", "what can you do", "what do you do", "how can you help me"],
       "hinglish": ["aap kaun ho", "aap kaun hain", "tum kaun ho", "tum kaun hai", "aap kon ho", "aap kon hain", "tum kon ho", "kya aap insaan ho", "kya tum insaan ho", "kya aap robot ho", "kya tum robot ho", "nadi kaun hai", "nadi kya hai", "aap kya kar sakte ho", "aap kya kar sakti ho", "tum kya kar sakte ho", "aap meri kya madad karoge"],
       "hi": ["आप कौन हो", "आप कौन हैं", "तुम कौन हो", "तुम कौन है", "आप कौन हो आप", "क्या आप इंसान हो", "क्या तुम इंसान हो", "क्या आप रोबोट हो", "क्या तुम रोबोट हो", "नादी कौन है", "नादी क्या है", "आप क्या कर सकते हो", "आप क्या कर सकती हो", "तुम क्या कर सकते हो", "आप मेरी क्या मदद करोगे"]
+    },
+    "small_talk.age": {
+      "en": ["how old are you", "how old are u", "what is your age", "whats your age", "what age are you", "your age"],
+      "hinglish": ["aapki umar kya hai", "aapki age kya hai", "tumhari umar kya hai", "aap kitne saal ke ho", "aap kitne saal ki ho", "tum kitne saal ke ho"],
+      "hi": ["आपकी उम्र क्या है", "तुम्हारी उम्र क्या है", "आप कितने साल के हो", "आप कितने साल की हो", "तुम कितने साल के हो"]
+    },
+    "small_talk.name": {
+      "en": ["what is your name", "whats your name", "what's your name", "may i know your name", "do you have a name", "what should i call you", "what do i call you"],
+      "hinglish": ["aapka naam kya hai", "aap ka naam kya hai", "tumhara naam kya hai", "tumhaara naam kya hai", "aapka nam kya hai"],
+      "hi": ["आपका नाम क्या है", "आप का नाम क्या है", "तुम्हारा नाम क्या है"]
+    },
+    "small_talk.my_name": {
+      "en": ["my name is", "my name's", "i am called", "you can call me"],
+      "hinglish": ["mera naam", "mera nam", "mujhe bolte hain", "mujhe bulate hain"],
+      "hi": ["मेरा नाम", "मुझे बुलाते हैं"]
     },
     "small_talk.how_are_you": {
       "en": ["how are you", "how are you nadi", "how are you today", "how do you do", "are you fine", "are you well", "how is your day"],

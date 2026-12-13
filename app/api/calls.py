@@ -13,7 +13,7 @@ from starlette.datastructures import UploadFile
 
 from app.api.chat import setup_turn
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
-from app import debug_trace, emergency, trace_readings
+from app import debug_trace, emergency, memory, trace_readings
 from app.calls import checkins, dose_store, talk
 from app.calls.dose import DOSE_KIND, find_warning, wants_stop
 from app.calls.orchestrator import TEST_KIND, end_call, expire_ringing
@@ -174,6 +174,8 @@ async def answer_call(call_id: int, request: Request) -> TurnOut:
         if row["kind"] == SETUP_KIND:
             turn = setup_turn(request, conn, row)
         elif row["kind"] == DOSE_KIND:
+            if row["attempt_no"] == 1:  # a recent symptom may open the call with one follow-up (app/memory.py); the re-call never does
+                memory.plan_followup(conn, row, get_patient(conn), state.clock.now(), _ref(request), state.settings.nadi_data_dir)
             turn = dose_store.current_turn(conn, row, _ref(request))
         elif row["kind"] == emergency.EMERGENCY_KIND:
             turn = emergency.call_turn(conn, row)

@@ -248,6 +248,43 @@ Timings are constants in `app/emergency/model.py` (`RING_SECONDS` 60, `FOLLOWUP_
 travel to the caregiver phone as the alert quote. One emergency runs at a time. The new emergency lines have no committed Bulbul
 audio unless generated with a key (see [ALERTS.md](ALERTS.md)).
 
+### H. Recency memory (72 hours)
+
+`app/memory.py`, explained for mentors in [MEMORY.md](MEMORY.md). Nadi remembers only what is already in the database: the symptom
+family notes and urgent alerts (`alerts`), the symptom labels of feelings (`activity_events`), the doctor / hospital / no meaning
+(`call_turns.intent`) and which items were already followed up (`memory_followups`). Nothing the patient says is stored for this.
+
+```mermaid
+flowchart LR
+    AL["alerts<br/>(symptom family note,<br/>urgent alert, status)"] --> RC
+    AE["activity_events<br/>(feeling + symptom id)"] --> RC
+    CT["call_turns<br/>(doctor / hospital / no meaning)"] --> RC
+    MF["memory_followups<br/>(asked once)"] --> RC
+    RC["recent_context()<br/>last 72 h, fresh / aging"] --> PK["pick_followup()<br/>one item, or why none"]
+    PK --> OP["Call opening<br/>after the greeting,<br/>before the first question"]
+    OP --> AN["Answer: better / same / unclear"]
+    AN -->|better| GL["Glad line, no alert"]
+    AN -->|same or worse| SY["Existing symptom flow:<br/>alert (or 'already told')<br/>then doctor / hospital / no"]
+    AN -->|unclear or silence| MV["Move on"]
+    RC --> CF["call_facts()<br/>this call only"] --> CL["Closing line:<br/>'I have told your caregiver<br/>about your headache.'"]
+    RC --> AK["Ask Nadi:<br/>did you tell my son?"]
+```
+
+- **Window:** up to 24 h an item is fresh, 24 to 72 h aging, older is ignored.
+- **One follow-up per item, one per call.** It is planned when a dose call (first attempt) is answered, when an inbound call opens in
+  silence, and on the welcome call before its first question. The line is a fixed phrase (`fu_open*`, `fu_handled*`, `fu_urgent`)
+  with the symptom's spoken name (`data/memory_words.json`) and a time word ("this morning", "yesterday") as slots.
+- **Answers** are read by word lists (`checkins.followup_meaning`): better, same or worse, or unclear. Better gets the glad line and
+  no alert. Same or worse (or any symptom) runs the existing symptom flow; if the same note is already open today the call says
+  "I have already told your caregiver about your headache" instead of making a second one. Silence or unclear: the call moves on.
+- **An urgent item** is followed up only after the caregiver has acknowledged it, and then only with "I hope you are feeling better".
+- **Closing:** after a symptom on the call, if an alert row for it exists, the goodbye becomes "I have told your caregiver about your
+  headache. Take care." (`mem_close`, or `mem_close_dose` on the last "not yet"). Without the caregiver-view consent there is no alert
+  row, so the line is never said.
+- **Ask Nadi** (`memory.told_family`, `memory.what_told`, `memory.told_doctor`) answers from the same rows, with "I have not told
+  anyone about that" when there is nothing.
+- **Trace:** with `NADI_DEBUG_TRACE=1` each turn records `memory` (items considered, the chosen follow-up, or the reason none).
+
 ### G. Worked example
 
 The patient, at the medicine question of a dose call, says: **"I'm feeling good, I took my medicines, and I need to order more."**

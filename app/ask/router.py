@@ -12,6 +12,7 @@ Order (every step can only narrow what the patient sees):
 4. a feeling or symptom (data/event_phrases.json, read through app.calls.events): the feeling acknowledgement;
 5. unknown.
 
+The memory parent (did you tell my son, what did I tell you) is answered from the alert rows (app/memory.py).
 Leaf names are "parent.sub" (her_day.next) or a bare parent (reach_family). `Route.parent` is the answer family.
 """
 
@@ -36,12 +37,18 @@ FUZZY_CUTOFF = 90.0  # mean per-word ratio of the phrase against the best window
 FUZZY_WORD_FLOOR = 75.0  # every word must reach this on its own
 FUZZY_MIN_CHARS = 4  # a shorter word must match exactly
 FUZZY_MARGIN = 3.0  # the winner must beat the best other intent by this much
-PARENT_ORDER = ("reach_family", "food_and_mixing", "her_medicines", "her_day", "small_talk")
+PARENT_ORDER = ("memory", "reach_family", "food_and_mixing", "her_medicines", "her_day", "small_talk")
 
 URGENT = "urgent"
 FEELING = "feeling"
 UNKNOWN = "unknown"
 GREETING = "small_talk.greeting"
+IDENTITY = ("small_talk.who", "small_talk.age", "small_talk.name", "small_talk.my_name")  # about Nadi (or her name): never an out-of-scope redirect
+
+
+def skips_scope(route: "Route") -> bool:
+    """The routes the out-of-scope redirect must not take over: passing a message on, memory questions, and who or what Nadi is."""
+    return route.parent in ("reach_family", "memory") or route.intent in IDENTITY
 
 
 @dataclass(frozen=True)
@@ -154,6 +161,8 @@ def route(text: str, ref: ReferenceData | None = None, data_dir: Path | str | No
     if small_talk.is_greeting(text):
         return Route(GREETING, "greeting", 100.0)
     found = _lexicon_route(spoken, data_dir)
+    if found is not None and found.intent == "small_talk.my_name" and len(spoken) > 6:
+        found = None  # "my name is ... explain my plan": a long sentence is a question, not an introduction
     if found is not None:
         return found
     try:

@@ -1,0 +1,317 @@
+{
+  "_meta": {
+    "purpose": "Spoken words for the recency memory (app/memory.py): a symptom's name, a relative-time word and who was told. Slot values for the fixed lines in phrases_*.json (fu_*, mem_*) and ask_phrases_*.json (mem_*); never free text.",
+    "review": "author-written; Hindi not native-reviewed",
+    "note": "The symptom names read after 'your' in English and before 'के बारे में' in Hindi."
+  },
+  "symptoms": {
+    "headache": {
+      "en": "headache",
+      "hi": "सिर दर्द"
+    },
+    "dizzy": {
+      "en": "dizziness",
+      "hi": "चक्कर आना"
+    },
+    "nausea": {
+      "en": "nausea",
+      "hi": "मतली"
+    },
+    "vomiting": {
+      "en": "vomiting",
+      "hi": "उल्टी"
+    },
+    "shivering": {
+      "en": "shivering",
+      "hi": "कंपकंपी"
+    },
+    "fever": {
+      "en": "fever",
+      "hi": "बुखार"
+    },
+    "cough": {
+      "en": "cough",
+      "hi": "खांसी"
+    },
+    "cold": {
+      "en": "cold",
+      "hi": "जुकाम"
+    },
+    "sore_throat": {
+      "en": "sore throat",
+      "hi": "गले का दर्द"
+    },
+    "weak": {
+      "en": "weakness",
+      "hi": "कमज़ोरी"
+    },
+    "tired_morning": {
+      "en": "morning tiredness",
+      "hi": "सुबह की थकान"
+    },
+    "tired": {
+      "en": "tiredness",
+      "hi": "थकान"
+    },
+    "knee_pain": {
+      "en": "knee pain",
+      "hi": "घुटने का दर्द"
+    },
+    "back_pain": {
+      "en": "back pain",
+      "hi": "कमर दर्द"
+    },
+    "neck_pain": {
+      "en": "neck pain",
+      "hi": "गर्दन का दर्द"
+    },
+    "shoulder_pain": {
+      "en": "shoulder pain",
+      "hi": "कंधे का दर्द"
+    },
+    "joint_pain": {
+      "en": "joint pain",
+      "hi": "जोड़ों का दर्द"
+    },
+    "hand_pain": {
+      "en": "hand pain",
+      "hi": "हाथ का दर्द"
+    },
+    "leg_pain": {
+      "en": "leg pain",
+      "hi": "पैर का दर्द"
+    },
+    "foot_pain": {
+      "en": "foot pain",
+      "hi": "तलवे का दर्द"
+    },
+    "hip_pain": {
+      "en": "hip pain",
+      "hi": "कूल्हे का दर्द"
+    },
+    "stomach_pain": {
+      "en": "stomach pain",
+      "hi": "पेट दर्द"
+    },
+    "acidity": {
+      "en": "acidity",
+      "hi": "एसिडिटी"
+    },
+    "bloating": {
+      "en": "bloating",
+      "hi": "पेट फूलना"
+    },
+    "constipation": {
+      "en": "constipation",
+      "hi": "कब्ज़"
+    },
+    "diarrhoea": {
+      "en": "diarrhoea",
+      "hi": "दस्त"
+    },
+    "black_stool": {
+      "en": "black stool",
+      "hi": "काला मल"
+    },
+    "urine_burning": {
+      "en": "burning when passing urine",
+      "hi": "पेशाब में जलन"
+    },
+    "frequent_urine": {
+      "en": "frequent urination",
+      "hi": "बार-बार पेशाब"
+    },
+    "no_urine": {
+      "en": "trouble passing urine",
+      "hi": "पेशाब न आना"
+    },
+    "swelling_feet": {
+      "en": "swollen feet",
+      "hi": "पैरों की सूजन"
+    },
+    "swelling_face": {
+      "en": "swollen face",
+      "hi": "चेहरे की सूजन"
+    },
+    "poor_sleep": {
+      "en": "trouble sleeping",
+      "hi": "नींद की परेशानी"
+    },
+    "sleepy": {
+      "en": "sleepiness",
+      "hi": "सुस्ती"
+    },
+    "low_appetite": {
+      "en": "low appetite",
+      "hi": "भूख की कमी"
+    },
+    "thirst": {
+      "en": "thirst",
+      "hi": "प्यास"
+    },
+    "itching": {
+      "en": "itching",
+      "hi": "खुजली"
+    },
+    "rash": {
+      "en": "rash",
+      "hi": "त्वचा पर दाने"
+    },
+    "skin_wound": {
+      "en": "wound",
+      "hi": "घाव"
+    },
+    "blurred_vision": {
+      "en": "blurred vision",
+      "hi": "धुंधला दिखना"
+    },
+    "eye_pain": {
+      "en": "eye pain",
+      "hi": "आँख का दर्द"
+    },
+    "ear_pain": {
+      "en": "ear trouble",
+      "hi": "कान की तकलीफ़"
+    },
+    "toothache": {
+      "en": "toothache",
+      "hi": "दांत का दर्द"
+    },
+    "palpitations": {
+      "en": "racing heartbeat",
+      "hi": "धड़कन तेज़ होना"
+    },
+    "anxiety": {
+      "en": "anxiety",
+      "hi": "घबराहट"
+    },
+    "low_mood": {
+      "en": "low mood",
+      "hi": "उदासी"
+    },
+    "confusion": {
+      "en": "confusion",
+      "hi": "उलझन"
+    },
+    "numbness": {
+      "en": "numbness",
+      "hi": "सुन्न होना"
+    },
+    "cramps": {
+      "en": "cramps",
+      "hi": "ऐंठन"
+    },
+    "body_ache": {
+      "en": "body ache",
+      "hi": "बदन दर्द"
+    },
+    "balance": {
+      "en": "balance trouble",
+      "hi": "संतुलन की परेशानी"
+    },
+    "sweating": {
+      "en": "sweating",
+      "hi": "पसीना"
+    },
+    "chills": {
+      "en": "chills",
+      "hi": "ठंड लगना"
+    },
+    "low_sugar": {
+      "en": "sugar trouble",
+      "hi": "शुगर की परेशानी"
+    },
+    "high_bp": {
+      "en": "blood pressure trouble",
+      "hi": "बीपी की परेशानी"
+    },
+    "weight_loss": {
+      "en": "weight loss",
+      "hi": "वज़न कम होना"
+    },
+    "hiccups": {
+      "en": "hiccups",
+      "hi": "हिचकी"
+    },
+    "mouth_ulcer": {
+      "en": "mouth ulcer",
+      "hi": "मुँह के छाले"
+    },
+    "hair_skin_dry": {
+      "en": "dry skin",
+      "hi": "त्वचा का सूखापन"
+    },
+    "yellow": {
+      "en": "yellowness",
+      "hi": "पीलापन"
+    },
+    "nosebleed": {
+      "en": "nosebleed",
+      "hi": "नाक से खून"
+    },
+    "gum_bleed": {
+      "en": "bleeding gums",
+      "hi": "मसूड़ों से खून"
+    },
+    "sweet_urine": {
+      "en": "urine trouble",
+      "hi": "पेशाब की परेशानी"
+    },
+    "snoring": {
+      "en": "trouble breathing in sleep",
+      "hi": "नींद में सांस की परेशानी"
+    },
+    "injury": {
+      "en": "injury",
+      "hi": "चोट"
+    },
+    "insect_bite": {
+      "en": "insect bite",
+      "hi": "कीड़े का काटना"
+    },
+    "medicine_reaction": {
+      "en": "medicine reaction",
+      "hi": "दवा की परेशानी"
+    },
+    "unwell": {
+      "en": "discomfort",
+      "hi": "तबीयत की परेशानी"
+    }
+  },
+  "fallback_symptom": {
+    "en": "discomfort",
+    "hi": "तकलीफ़"
+  },
+  "when": {
+    "today_morning": {
+      "en": "this morning",
+      "hi": "आज सुबह"
+    },
+    "today_afternoon": {
+      "en": "this afternoon",
+      "hi": "आज दोपहर"
+    },
+    "today_evening": {
+      "en": "this evening",
+      "hi": "आज शाम"
+    },
+    "today_night": {
+      "en": "tonight",
+      "hi": "आज रात"
+    },
+    "yesterday": {
+      "en": "yesterday",
+      "hi": "कल"
+    },
+    "days": {
+      "en": "a couple of days ago",
+      "hi": "कुछ दिन पहले"
+    }
+  },
+  "who": {
+    "fallback": {
+      "en": "your caregiver",
+      "hi": "आपके देखभाल करने वाले"
+    }
+  }
+}

@@ -73,6 +73,22 @@
     "unsure_reask_2": "I am sorry, I could not understand. Could you say it once more, slowly?",
     "unsure_reask_3": "Sorry, I missed that. Please tell me again.",
     "unsure_closer": "That is alright. You can ask me again any time, or tap a button.",
-    "gloss_doctor_question": "Asked a question that is for the doctor."
+    "gloss_doctor_question": "Asked a question that is for the doctor.",
+    "mem_told_yes": "Yes, I told {who} {when} about your {symptom}.",
+    "mem_told_seen": "Yes, I told {who} {when} about your {symptom}. They have seen it.",
+    "mem_told_none": "I have not told anyone about that.",
+    "mem_what_one": "You told me {when} about your {symptom}.",
+    "mem_what_none": "I do not have anything recent from you.",
+    "mem_doctor_yes": "I asked {who} {when} to contact your doctor. I cannot call a doctor myself.",
+    "mem_doctor_no": "I have not contacted your doctor. I cannot call a doctor myself, but I can tell your caregiver.",
+    "who_2": "I'm Nadi, an automated assistant. I am not a person. I help with your medicines and answer from your prescription.",
+    "ident_age": "I am Nadi, an automated assistant. I do not have an age. I am here to help with your medicines and how you are feeling.",
+    "ident_age_2": "I do not have an age, because I am an automated assistant called Nadi. I am here to help with your medicines and how you are feeling.",
+    "ident_name": "My name is Nadi. I am an automated assistant, here to help with your medicines and how you are feeling.",
+    "ident_name_2": "I am called Nadi. I am an automated assistant, not a person, and I am here to help with your medicines.",
+    "nice_to_meet_name": "Nice to meet you, {name}.",
+    "nice_to_meet_name_2": "Pleased to meet you, {name}.",
+    "nice_to_meet": "Nice to meet you.",
+    "nice_to_meet_2": "Pleased to meet you."
   }
 }

@@ -27,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from app import emergency, symptoms
+from app import emergency, memory, symptoms
 from app.alerts.service import create_alert
 from app.ask import ask as ask_nadi
 from app.ask import phrases as ask_phrases
@@ -52,7 +52,8 @@ Events = list[tuple[str, dict[str, Any]]]
 
 STAGE_ORDER = ("w_feeling", "w_family")  # walk, water and "ask about medicines" are not part of the short welcome call
 KIND = {"w_feeling": "feeling", "w_walk": "walk", "w_water": "water"}
-STAGES = frozenset({*STAGE_ORDER, "w_family_what", "w_ask_go", "in_hello", "in_escalate", "in_still"})
+FU_STAGES = frozenset({"fu_open", "fu_handled", "fu_urgent"})  # the memory follow-up question (app/memory.py)
+STAGES = frozenset({*STAGE_ORDER, "w_family_what", "w_ask_go", "in_hello", "in_escalate", "in_still", *FU_STAGES})
 
 _FAREWELL = frozenset({"bye", "goodbye", "alvida", "namaste", "अलविदा", "नमस्ते"})
 _FAREWELL_RUNS = (("thank", "you"), ("that", "is", "all"), ("that's", "all"), ("bas",), ("बस",), ("धन्यवाद",), ("शुक्रिया",), ("dhanyavaad",), ("shukriya",))
@@ -69,6 +70,7 @@ class Out:
     outcome: str | None = None
     events: Events = field(default_factory=list)
     intent: str = "other"
+    already: list[str] = field(default_factory=list)  # symptom ids whose family note already existed today (not made twice)
 
 
 # -- small helpers -----------------------------------------------------------------------------------------------
@@ -206,14 +208,15 @@ def has_symptom(text: str | None, data_dir: Path | str | None = None) -> bool:
 
 
 def report_symptom(conn: sqlite3.Connection, patient: dict[str, Any], call_id: int, lang: str, text: str, now: datetime,
-                   ref: ReferenceData, data_dir: Path | str | None, out: Out, *, record: bool = True) -> bool:
+                   ref: ReferenceData, data_dir: Path | str | None, out: Out, *, record: bool = True,
+                   labels: list[str] | None = None) -> bool:
     """Tell the caregiver (one family_message alert listing every symptom, with the patient's own words) and, when `record`,
     write the call events and the activity log. True when the caregiver can see it (the caregiver-view consent is on)."""
     if record:
         out.events += call_events.process_transcript(conn, patient, call_id, text, lang, now, ref, data_dir)
     if not patient.get("consent_caregiver_view"):
         return False
-    labels = symptoms.ids(text, data_dir)
+    labels = list(labels) if labels else symptoms.ids(text, data_dir)
     who = nickname(conn, patient) or "Patient"
     names = ", ".join(i.replace("_", " ") for i in labels)
     quote = _quote(text, patient, lang)
@@ -226,7 +229,16 @@ def report_symptom(conn: sqlite3.Connection, patient: dict[str, Any], call_id: i
     )
     if alert.created:
         out.events.append(("alert.created", {"id": alert.id, "kind": "family_message"}))
+    else:
+        out.already = list(labels)  # the same note is already open today: say so honestly instead of "I am letting them know"
     return True
+
+
+def told_line(conn, call, ref: ReferenceData, out: Out, data_dir) -> Say:
+    """"I am letting your caregiver know" for a new note, "I have already told your caregiver about your headache" for one that exists."""
+    if out.already:
+        return memory.already_told_say(ref, call["language"], out.already, data_dir)
+    return _fixed(ref, call["language"], "sym_alert")
 
 
 def symptom_turn(conn, call, patient, text: str, now: datetime, ref: ReferenceData, data_dir, out: Out) -> Out:
@@ -234,7 +246,33 @@ def symptom_turn(conn, call, patient, text: str, now: datetime, ref: ReferenceDa
     lang = call["language"]
     sent = report_symptom(conn, patient, call["id"], lang, text, now, ref, data_dir, out)
     out.intent = "symptom"
-    out.say = [_fixed(ref, lang, "sym_alert") if sent else _ask_line(lang, "told_family_no_family", data_dir), _fixed(ref, lang, "in_escalate")]
+    out.say = [told_line(conn, call, ref, out, data_dir) if sent else _ask_line(lang, "told_family_no_family", data_dir), _fixed(ref, lang, "in_escalate")]
+    out.options = escalation_options(ref, lang)
+    return out
+
+
+def _greeting(conn, call, patient, ref: ReferenceData) -> Say:
+    name = (nickname(conn, patient) or "").split()
+    return Say(text=phrase(ref, call["language"], "dose_greet").format(name=name[0] if name else "").replace(" ,", ","),
+               lang=call["language"], phrase_id="dose_greet")
+
+
+def _followup_open(conn, call, patient, now: datetime, ref: ReferenceData, data_dir) -> Say | None:
+    """The memory follow-up line for the opening of this call (decided once per call, app/memory.py), or None."""
+    if memory.plan_followup(conn, call, patient, now, ref, data_dir).item is None:
+        return None
+    row = memory.followup_for_call(conn, call["id"])
+    return memory.followup_say(ref, call["language"], row["phrase_id"], row["symptom"], row["when_key"], data_dir)
+
+
+def same_turn(conn, call, patient, text: str, now: datetime, ref: ReferenceData, data_dir, out: Out) -> Out:
+    """The follow-up answer was "same or worse": the existing symptom flow (alert, or the honest 'already told', then doctor / hospital / no)."""
+    lang = call["language"]
+    row = memory.followup_for_call(conn, call["id"])
+    labels = [(row["symptom"] if row is not None and row["symptom"] else "unwell")]
+    sent = report_symptom(conn, patient, call["id"], lang, text or "", now, ref, data_dir, out, record=False, labels=labels)
+    out.intent = "symptom"
+    out.say = [told_line(conn, call, ref, out, data_dir) if sent else _ask_line(lang, "told_family_no_family", data_dir), _fixed(ref, lang, "in_escalate")]
     out.options = escalation_options(ref, lang)
     return out
 
@@ -270,7 +308,12 @@ def _redirect(conn, call, patient, now, ref, text: str, source: str, out: Out) -
 
 
 def _bye(conn, call, now, ref, history, out: Out, base: str) -> Out:
-    out.say = [*out.say, _pick(history, ref, call["language"], base)]
+    """The goodbye. When a symptom was reported on this call and the caregiver really has the note, the memory closing line
+    replaces the plain one ("I have told your caregiver about your headache. Take care.")."""
+    from app.db.repo import get_patient
+
+    closing = memory.closing_say(ref, call["language"], memory.call_facts(conn, call["id"], get_patient(conn), now))
+    out.say = [*out.say, closing or _pick(history, ref, call["language"], base)]
     return _finish(conn, call, now, out, "replied")
 
 
@@ -359,6 +402,12 @@ def welcome_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
         if text and _farewell(text):
             out.intent = "farewell"
             return _bye(conn, call, now, ref, history, out, "w_bye")
+    if stage is None:  # the first question: a memory follow-up first, when something recent is worth asking about
+        asked = _followup_open(conn, call, patient, now, ref, data_dir)
+        if asked is not None:
+            out.say = [asked]
+            out.intent = "followup_ask"
+            return out
     if stage == "in_escalate":
         choice = _escalation(text)
         if choice == "doctor":
@@ -372,6 +421,10 @@ def welcome_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
         before = next((_base(r["phrase_id"]) for r in reversed(history) if r["speaker"] == "nadi"
                        and _base(r["phrase_id"]) in STAGES and _base(r["phrase_id"]) not in ("in_escalate",)), None)
         question = next((r["phrase_id"] for r in reversed(history) if r["speaker"] == "nadi" and _base(r["phrase_id"]) == before), None)
+        if before in FU_STAGES:  # the follow-up is done: on to the check-in, never the follow-up again
+            out.intent = "escalate_no" if choice == "no" else "escalate_back"
+            out.say = [_fixed(ref, lang, "in_no")] if choice == "no" else []
+            return _go_next(conn, call, patient, now, ref, history, out, _said(history) | {"w_feeling"})
         out.intent = "escalate_no" if choice == "no" else "escalate_back"
         out.say = ([_fixed(ref, lang, "in_no")] if choice == "no" else []) + ([_fixed(ref, lang, question)] if question else [])
         return out
@@ -405,6 +458,16 @@ def welcome_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
             out.say += composed.says
             out.events += composed.events
             out.intent = f"checkin_{kind}"
+    elif stage in FU_STAGES:
+        answer = checkins.followup_meaning(text, ref, data_dir) if text else "unclear"
+        memory.set_answer(conn, call_id, answer)
+        out.intent = f"followup_{answer}"
+        if answer == "same":
+            return same_turn(conn, call, patient, text, now, ref, data_dir, out)
+        if answer == "better":
+            out.events += call_events.process_transcript(conn, patient, call_id, text, lang, now, ref, data_dir)
+            out.say.append(_fixed(ref, lang, "ack_feeling_good"))
+            done.add("w_feeling")  # she just told us how she feels
     elif stage == "w_family":
         meaning = _yes_no(text, ref, data_dir) if text else "unclear"
         if meaning == "ci_yes":
@@ -453,13 +516,19 @@ def welcome_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
             return out
         out.intent = "unclear_skip"
     done.add(stage or "")
+    return _go_next(conn, call, patient, now, ref, history, out, done, forced)
+
+
+def _go_next(conn, call, patient, now: datetime, ref: ReferenceData, history, out: Out, done: set[str], forced: str | None = None) -> Out:
+    """The next question of the welcome call (or the wrap-up when nothing is left)."""
+    lang, call_id = call["language"], call["id"]
     nxt = forced or _next_stage(conn, done, now)
     if nxt is None:
         return _wrap_up(conn, call, patient, now, ref, history, out, done)
     if nxt in KIND:
         conn.execute(
             "INSERT OR IGNORE INTO checkin_asked (day, kind, call_id, asked_at) VALUES (?, ?, ?, ?)",
-            (checkins._day(now).isoformat(), KIND[nxt], call_id, now_iso),
+            (checkins._day(now).isoformat(), KIND[nxt], call_id, now.isoformat(timespec="microseconds")),
         )
     if nxt == "w_family" and "w_next" not in done and "w_next_none" not in done:
         out.say.append(schedule_summary(conn, patient, history, ref, lang))
@@ -551,6 +620,11 @@ def inbound_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
     if not text and not option:
         out.intent = "silence"
         if stage is None:
+            asked = _followup_open(conn, call, patient, now, ref, data_dir)
+            if asked is not None:  # a recent symptom is worth one question first; "how can I help" follows her answer
+                out.say = [_greeting(conn, call, patient, ref), asked]
+                out.intent = "followup_ask"
+                return out
             out.say = [_pick(history, ref, lang, "in_hello")]
             return out
         if _trailing(history, "silence") >= 2:
@@ -583,10 +657,23 @@ def inbound_step(conn: sqlite3.Connection, call: sqlite3.Row, patient: dict[str,
         out.say = [_fixed(ref, lang, "in_still")]
         return out
 
+    mem_question = ask_router.route(text, ref, data_dir).parent == "memory"  # "did you tell my son?": answered from the alert rows below
+    if stage in FU_STAGES and not mem_question and not has_symptom(text, data_dir):
+        answer = checkins.followup_meaning(text, ref, data_dir)
+        if answer in ("better", "same"):
+            memory.set_answer(conn, call["id"], answer)
+            if answer == "same":
+                return same_turn(conn, call, patient, text, now, ref, data_dir, out)
+            out.events += call_events.process_transcript(conn, patient, call["id"], text, lang, now, ref, data_dir)
+            out.intent = "followup_better"
+            out.say = [_fixed(ref, lang, "ack_feeling_good"), _fixed(ref, lang, "in_still")]
+            return out
+        memory.set_answer(conn, call["id"], "unclear")  # not an answer: nothing more is asked, the words go on as a normal question
+
     found = scope.classify(text, data_dir)  # chit-chat, a doctor's decision, rude words: a kind redirect, nobody alerted
-    if found is not None and ask_router.route(text, ref, data_dir).parent != "reach_family":
+    if found is not None and not ask_router.skips_scope(ask_router.route(text, ref, data_dir)):
         return scope_turn(conn, patient, text, found, now, ref, lang, history, out)
-    if has_symptom(text, data_dir):  # an issue: acknowledge it, tell the caregiver for real, offer the next step
+    if has_symptom(text, data_dir) and not mem_question:  # an issue: acknowledge it, tell the caregiver for real, offer the next step
         return symptom_turn(conn, call, patient, text, now, ref, data_dir, out)
     category = checkins._category(conn, text, ref, data_dir)
     asks_order = any(n in ("order_request", "refill_damaged") for n in call_events.matched(text, ref, data_dir))

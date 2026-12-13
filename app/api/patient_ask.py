@@ -179,7 +179,7 @@ async def answer_question(
             conn.commit()
             lead = emergency.warning_line(conn, patient, lang)  # "I'm alerting {caregiver} right now ... call 108", or the plain 108 line
             kind, answer = "warning", lead.text if lead is not None else phrase(ref, lang, "call_warning")
-        elif (kind_out := ask_scope.classify(text)) is not None and ask_router.route(text, ref).parent != "reach_family":
+        elif (kind_out := ask_scope.classify(text)) is not None and not ask_router.skips_scope(ask_router.route(text, ref)):
             made = ask_answers.scope_reply(
                 conn, patient, text, kind_out, now=now, ref=ref, unclear=getattr(state, "ask_unclear", 0)
             )

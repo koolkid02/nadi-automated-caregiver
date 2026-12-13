@@ -26,7 +26,7 @@ from starlette.datastructures import UploadFile
 from app.api.calls import _call_row, _expire, _open, _ref, _voiced
 from app.api.probe import EXT_BY_MIME, MAX_AUDIO_BYTES, MAX_BODY_BYTES
 from app.api.rx import MAX_ANSWER_CHARS
-from app import emergency
+from app import emergency, memory
 from app.calls import checkins, compose, dose, dose_store, safety, talk
 from app.calls import events as call_events
 from app.calls.orchestrator import end_call
@@ -167,8 +167,14 @@ def _apply_intent(
 
         events = _conclude(conn, call_id, "warning", (intent, source, text), says, now, ref, write_hospital)
         return _ended_turn(call_id, says, version + 1), events, "warning"
-    if intent == "symptom" and heard:
+    if conv.step == "followup":  # the memory follow-up: its answer is kept as a meaning, and the mood words are not acknowledged twice
+        ack_ids = []
+        memory.set_answer(conn, call_id, {"fu_better": "better", "fu_same": "same", "symptom": "symptom"}.get(intent, "unclear"))
+    if intent in ("symptom", "symptom_not_yet") and heard:
         sent = talk.report_symptom(conn, person, call_id, lang, heard, now, ref, None, out, record=False)
+    elif intent == "fu_same":  # still the same or worse: the existing symptom flow (a note to the caregiver unless one is already open today)
+        sent = talk.report_symptom(conn, person, call_id, lang, heard or "", now, ref, None, out, record=False,
+                                   labels=[(script.followup[1] if len(script.followup) > 1 else "") or "unwell"])
     elif intent == "esc_doctor":
         sent = talk._doctor_alert(conn, person, row, now, out)
     if intent == "taken" and conv.step == "meds" and not script.checkin:
@@ -184,7 +190,8 @@ def _apply_intent(
     soft = call_id + version if ack_ids and intent == "unclear" else None  # a mood reply: ask again gently, not as a failure
     adv = dose.advance(conv, intent, script, ref, soft)
     feeling = [dose._say(ref, lang, phrase_id) for phrase_id in (ack_ids or [])]
-    spoken_intent = bool(heard) and intent not in ("symptom", "repeat") and not intent.startswith(("which_one", "esc_"))
+    spoken_intent = (bool(heard) and intent not in ("symptom", "symptom_not_yet", "repeat") and not intent.startswith(("which_one", "esc_"))
+                     and conv.step != "followup")
     if spoken_intent and not compose.symptomatic(heard):
         # One utterance, several meanings: dose, order, answer, feeling, then the next question (calls/compose.py).
         ended = adv.outcome is not None and conv.step not in dose.CHECKIN_STEPS  # "checkin_end" is a goodbye, not the dose outcome
@@ -200,6 +207,10 @@ def _apply_intent(
         says = [*feeling, *adv.say]
     if not sent and says:  # the family cannot see alerts: never say "I am letting your caregiver know"
         says[0] = talk._ask_line(lang, "told_family_no_family")
+    elif out.already and says and intent in ("symptom", "fu_same", "symptom_not_yet"):  # the same note is already open today: say so honestly
+        says[0] = memory.already_told_say(ref, lang, out.already)
+    if adv.outcome is not None:
+        says = _with_memory_close(conn, call_id, person, now, ref, lang, script, adv.outcome, says)
     patient = (intent, source, text)
     now_iso = now.isoformat(timespec="microseconds")
     if adv.outcome is not None:
@@ -222,6 +233,22 @@ def _apply_intent(
         version=version + 1,
     )
     return turn, events, None
+
+
+def _with_memory_close(conn: sqlite3.Connection, call_id: int, person: dict[str, Any], now: datetime, ref: ReferenceData, lang: str,
+                       script: dose.Script, outcome: str, says: list[Say]) -> list[Say]:
+    """A call that ends after a symptom was reported (and the caregiver really has the note) closes with the fixed memory line
+    ("I have told your caregiver about your headache. Take care.") instead of a bare goodbye. Never claims it without the alert row."""
+    if outcome not in ("taken", "not_yet", "not_eaten") or any((s.phrase_id or "").startswith("mem_close") for s in says):
+        return says
+    facts = memory.call_facts(conn, call_id, person, now)
+    debug_trace.reading(memory_call=facts.__dict__)
+    if outcome == "not_yet" and script.attempt != 1:  # the final goodbye ("please take them when you can. Goodbye.") becomes the memory line
+        closing = memory.closing_say(ref, lang, facts, dose=True)
+        if closing is not None and any(s.phrase_id == "dose_not_yet_final" for s in says):
+            return [closing if s.phrase_id == "dose_not_yet_final" else s for s in says]
+    closing = memory.closing_say(ref, lang, facts)
+    return [*says, closing] if closing is not None else says
 
 
 @router.post("/api/calls/{call_id}/dose-reply")
@@ -312,6 +339,8 @@ def _heard_intent(heard: str | None, conv: dose.Conv, script: dose.Script, ref: 
         return f"esc_{choice}" if choice else "esc_other"
     if dose.wants_repeat(heard, ref):
         return "repeat"
+    if conv.step == "followup":  # "how is your headache now?": better, same or worse, or not an answer (the call moves on)
+        return {"better": "fu_better", "same": "fu_same"}.get(checkins.followup_meaning(heard, ref), "unclear")
     which = None if conv.step in dose.CHECKIN_STEPS else dose.which_one(heard, list(script.items), ref)
     if which is not None:
         return f"which_one:{which}"
@@ -544,9 +573,11 @@ async def _dose_voice(call_id: int, request: Request, timing: dict[str, float]) 
                         told = talk.report_symptom(conn, get_patient(conn) or {}, call_id, lang, heard, now, ref, None, side, record=False)
                         acks = ["sym_alert"] if told else []
                         pre_events += side.events
+                    elif conv.step == "meds" and intent == "not_yet":
+                        intent, acks = "symptom_not_yet", []  # "I didn't take it, I have a headache": both are kept, the question is not asked again
                     else:
                         intent, acks = "symptom", []
-                reading = intent if intent in ("taken", "not_yet", "eaten", "not_eaten") else None  # what the call understood
+                reading = {"symptom_not_yet": "not_yet"}.get(intent, intent if intent in ("taken", "not_yet", "eaten", "not_eaten") else None)  # what the call understood
                 # The events and alerts are written first, in this transaction, so the spoken order line can only claim a
                 # card that really exists (calls/compose.py). A failure here never stops the call.
                 try:

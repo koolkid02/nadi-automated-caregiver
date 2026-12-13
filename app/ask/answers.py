@@ -22,11 +22,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from app import profile_rules, profile_settings
+from app import memory, profile_rules, profile_settings
 from app.ask import phrases
 from app.ask import health, scope
 from app.ask.relay import relay_to_family
-from app.ask.router import FEELING, GREETING, UNKNOWN, URGENT, Route, _words
+from app.ask.router import FEELING, GREETING, UNKNOWN, URGENT, Route, _words, skips_scope
 from app.calls import ask_plan, events
 from app.calls.dose_store import meal_times
 from app.clock import IST
@@ -452,8 +452,58 @@ def _small_talk(conn, patient, route: Route, text, lang, now, dd) -> Reply:
         if profile_settings.rule_on(conn, "feeling"):  # the family's "feeling" switch: off -> nothing is passed on
             told, evs = _relay(conn, patient, text, lang, "lonely", now)
         return Reply(phrases.line(lang, "lonely_told" if told else "lonely", dd), "talk", route.intent, "phrase", told, evs)
+    second = "_2" if len(text or "") % 2 else ""  # two honest variants, never a model
+    if sub in ("age", "name"):
+        return Reply(phrases.line(lang, f"ident_{sub}{second}", dd), "talk", route.intent, "phrase")
+    if sub == "my_name":
+        said = _name_said(text)
+        known = {w for full in (patient.get("name") or "", profile_settings.nickname(conn, patient) or "") for w in _words(full)}
+        if said and said in known:
+            return Reply(phrases.line(lang, f"nice_to_meet_name{second}", dd, name=said.capitalize() if lang == "en" else said), "talk", route.intent, "phrase")
+        return Reply(phrases.line(lang, f"nice_to_meet{second}", dd), "talk", route.intent, "phrase")
     key = {"thanks": "thanks", "who": "who", "how_are_you": "how_are_you", "bye": "bye"}[sub]
-    return Reply(phrases.line(lang, key, dd), "talk", route.intent, "phrase")
+    return Reply(phrases.line(lang, key + (second if key == "who" else ""), dd), "talk", route.intent, "phrase")
+
+
+_NAME_MARKERS = {"name", "naam", "nam", "नाम", "called", "me"}
+_NAME_SKIP = {"is", "hai", "है", "mera", "मेरा", "my", "s", "the", "just", "you", "can", "call", "a", "hain", "हैं"}
+
+
+def _name_said(text: str) -> str:
+    """The first name word after "my name is" / "mera naam" / "call me" (lower case), else ''."""
+    words = _words(text)
+    for i, word in enumerate(words):
+        if word in _NAME_MARKERS:
+            for after in words[i + 1:]:
+                if after not in _NAME_SKIP:
+                    return after
+            return ""
+    return ""
+
+
+def _memory(conn: sqlite3.Connection, patient: dict[str, Any], route: Route, lang: str, now: datetime, dd) -> Reply:
+    """"Did you tell my son?", "what did I tell you?", "have you informed the doctor?": answered from the alert rows of the last
+    72 hours (app/memory.py). Never claims a caregiver was told without an alert row, and never says a doctor was contacted."""
+    ctx = memory.recent_context(conn, patient, now, dd)
+    symptom_items = [i for i in ctx.items if i.kind == "symptom"]
+    who = memory.who_told(patient, lang, dd)
+
+    def slots(item: memory.Item) -> dict[str, str]:
+        return {"who": who, "when": memory.spoken_when(item.when, lang, dd), "symptom": memory.spoken_symptom(item.symptom, lang, dd)}
+
+    if route.sub == "told_family":
+        told = next((i for i in symptom_items if i.caregiver_told), None) if patient.get("consent_caregiver_view") else None
+        if told is None:
+            return Reply(phrases.line(lang, "mem_told_none", dd), "talk", route.intent, "record")
+        return Reply(phrases.line(lang, "mem_told_seen" if told.handled else "mem_told_yes", dd, **slots(told)), "talk", route.intent, "record")
+    if route.sub == "what_told":
+        if not symptom_items:
+            return Reply(phrases.line(lang, "mem_what_none", dd), "talk", route.intent, "record")
+        return Reply(phrases.line(lang, "mem_what_one", dd, **slots(symptom_items[0])), "talk", route.intent, "record")
+    stamp = memory.doctor_alert_when(conn, patient, now) if patient.get("consent_caregiver_view") else None  # told_doctor
+    if stamp is None:
+        return Reply(phrases.line(lang, "mem_doctor_no", dd), "talk", route.intent, "record")
+    return Reply(phrases.line(lang, "mem_doctor_yes", dd, who=who, when=memory.spoken_when(memory.when_key(stamp, now), lang, dd)), "talk", route.intent, "record")
 
 
 def _variant(ref: ReferenceData, lang: str, base: str, n: int) -> str:
@@ -497,7 +547,7 @@ def answer(
     lang = patient["language"]
     if route.intent in (URGENT, GREETING):
         return None
-    if route.parent != "reach_family":
+    if not skips_scope(route):
         kind = scope.classify(text, dd)
         if kind is not None:
             return scope_reply(conn, patient, text, kind, now=now, ref=ref, unclear=unclear)
@@ -511,6 +561,8 @@ def answer(
         return _feeling(text, lang, dd)
     if route.parent == "small_talk":
         return _small_talk(conn, patient, route, text, lang, now, dd)
+    if route.parent == "memory":
+        return _memory(conn, patient, route, lang, now, dd)
     if route.parent == "reach_family":
         sent, evs = _relay(conn, patient, text, lang, "reach_family", now)
         return Reply(phrases.line(lang, "told_family" if sent else "told_family_no_family", dd), "relay", route.intent, "relay", sent, evs)

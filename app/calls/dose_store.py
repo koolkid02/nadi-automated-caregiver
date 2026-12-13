@@ -366,6 +366,7 @@ def script_for(conn: sqlite3.Connection, call_row: sqlite3.Row) -> dose.Script:
     """The call's script from its slot snapshot (items, meal, phase), the attempt and the patient's name (D-P5)."""
     slot = conn.execute("SELECT * FROM dose_slots WHERE id = ?", (call_row["group_id"],)).fetchone()
     patient = get_patient(conn) or {}
+    follow = conn.execute("SELECT phrase_id, symptom, when_key FROM memory_followups WHERE call_id = ? ORDER BY asked_at LIMIT 1", (call_row["id"],)).fetchone()
     return dose.Script(
         items=tuple(dose.DoseItem(**entry) for entry in json.loads(slot["items_json"])),
         meal=slot["meal"],
@@ -376,6 +377,7 @@ def script_for(conn: sqlite3.Connection, call_row: sqlite3.Row) -> dose.Script:
         checkin=tuple(
             row["kind"] for row in conn.execute("SELECT kind FROM checkin_asked WHERE call_id = ? ORDER BY id", (call_row["id"],))
         ),
+        followup=(follow["phrase_id"], follow["symptom"] or "", follow["when_key"] or "days") if follow is not None else (),
     )
 
 

@@ -277,5 +277,14 @@
   "scope_doctor": "I can't say that. Please ask your doctor. I can remind you of your own plan.",
   "scope_doctor_2": "That is a question for your doctor, not for me. I can remind you of your own plan.",
   "scope_doctor_3": "I can't decide that. Your doctor is the right person to ask. I am happy to go over your own plan.",
-  "scope_doctor_noted": "I can't say that. Please ask your doctor. I have noted it for your family."
+  "scope_doctor_noted": "I can't say that. Please ask your doctor. I have noted it for your family.",
+  "fu_open": "{When} you told me about your {symptom}. How are you feeling now?",
+  "fu_open_2": "I remember you mentioned your {symptom} {when}. Is it any better now?",
+  "fu_open_3": "How is your {symptom} now? You told me about it {when}.",
+  "fu_handled": "Your caregiver has seen what you told me about your {symptom} {when}. How are you feeling now?",
+  "fu_handled_2": "{When} you told me about your {symptom}, and your caregiver has seen it. How is it now?",
+  "fu_urgent": "{When} you were not well, and your caregiver has seen it. I hope you are feeling better. How are you now?",
+  "mem_already": "I have already told your caregiver about your {symptom}.",
+  "mem_close": "I have told your caregiver about your {symptom}. Take care.",
+  "mem_close_dose": "Okay, please take your medicines when you can. I have told your caregiver about your {symptom}. Take care."
 }

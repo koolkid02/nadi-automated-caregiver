@@ -325,3 +325,16 @@ CREATE TABLE IF NOT EXISTS caregiver_calls (
     ended_at TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_caregiver_calls_em ON caregiver_calls (emergency_id, state);
+
+-- Recency memory (app/memory.py): one row per health item Nadi has already followed up, so a follow-up is asked at most once.
+-- Only ids, never words: the symptom id and the fixed phrase id that was said. The answer is a meaning (better|same|unclear).
+CREATE TABLE IF NOT EXISTS memory_followups (
+    item_key TEXT PRIMARY KEY,     -- sym:<symptom id>:<IST date> or urgent:<alert id>
+    asked_at TEXT NOT NULL,
+    call_id INTEGER,
+    symptom TEXT,                  -- symptom id (NULL for an urgent item)
+    phrase_id TEXT,                -- the fixed phrase said, so a replayed call says the same line
+    when_key TEXT,                 -- the relative-time word key (today_morning, yesterday, ...)
+    answer TEXT                    -- better | same | unclear | NULL (not answered yet)
+);
+CREATE INDEX IF NOT EXISTS ix_memory_followups_call ON memory_followups (call_id);

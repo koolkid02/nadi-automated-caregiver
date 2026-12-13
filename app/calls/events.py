@@ -118,7 +118,13 @@ def _ran_out(spoken: list[str]) -> bool:
             if word in {"empty", "gone", "khatam", "khatm", "खत्म"} or any(w in _STOCK_AUX for w in spoken[max(0, i - 3):i]):
                 return True
     joined = " ".join(spoken)
-    return any(p in joined for p in ("no more tablets", "no more medicine", "no more pills", "none left", "nothing left", "no tablets left", "no medicine left"))
+    return any(p in joined for p in (
+        "no more tablets", "no more medicine", "no more pills", "none left", "nothing left", "no tablets left", "no medicine left",
+        "last medicine", "last tablet", "last pill", "last dose", "last capsule", "last strip", "last one i have", "last one left",
+        "last one that i have", "last medicines", "last tablets", "last pills",
+        "aakhri dawai", "aakhri dawa", "aakhri goli", "aakhri dose", "akhri dawai", "akhri dawa", "akhri goli", "akhri dose",
+        "last dawai", "last goli", "आखिरी दवा", "आखिरी दवाई", "आखिरी गोली", "आखरी दवा", "आखरी दवाई", "आखरी गोली", "आखिरी खुराक",
+    ))
 
 
 def _fall_is_the_box(spoken: list[str], table: dict[str, dict[str, Any]], ref: ReferenceData | None, text: str) -> bool:
