@@ -106,3 +106,13 @@ def test_no_then_a_new_symptom_clause_alerts_the_caregiver_instead_of_ending_the
     assert alerts(client), "the caregiver was not told"
     assert LINE["en"] in spoken, spoken
     assert "Goodbye" not in spoken
+
+
+def test_a_no_with_more_words_or_a_just_tell_my_son_is_a_no_to_the_doctor():
+    from app.calls import talk
+
+    for said in ("um No, just let my son know.", "No thank you, I am okay", "just tell my family", "नहीं, बेटे को बता दो", "nahi bas beta ko bata do"):
+        assert talk._escalation(said) == "no", said
+    assert talk._escalation("No, call the doctor") == "doctor"
+    assert talk._escalation("no I need the hospital") == "hospital"
+    assert talk._escalation("what is the weather") is None

@@ -484,12 +484,22 @@ def _answer_question(conn, patient, text: str, now: datetime, ref: ReferenceData
 # -- inbound call ------------------------------------------------------------------------------------------------
 
 
+_LEAD_FILLER = frozenset({"um", "uh", "umm", "hmm", "well", "oh", "so", "ah", "haan", "हाँ", "अच्छा"})
+_RELAY_WHO = frozenset({"son", "daughter", "family", "caregiver", "wife", "husband", "beta", "beti", "bete", "parivar", "बेटे", "बेटा", "बेटी", "परिवार"})
+_RELAY_DO = frozenset({"know", "tell", "inform", "told", "bata", "batao", "bol", "bolo", "बता", "बताओ", "बोलो", "बोल"})
+
+
 def _escalation(text: str) -> str | None:
     words = set(dose._flat(text))
     if words & _HOSPITAL:
         return "hospital"
     if words & _DOCTOR:
         return "doctor"
+    ordered = [w for w in dose._flat(text) if w not in _LEAD_FILLER]
+    if ordered and ordered[0] in {"no", "nahi", "nahin", "नहीं", "नही"}:
+        return "no"  # "No, just let my son know": a no to the doctor or hospital, whatever follows
+    if words & _RELAY_WHO and words & _RELAY_DO:
+        return "no"  # "just let my son know": the caregiver already knows, nobody else is needed
     if words and words <= (_NO | {"i", "am", "i'm", "main", "mai", "hoon", "hun", "हूँ", "मैं", "ठीक"}) and words & _NO:
         return "no"
     return None
